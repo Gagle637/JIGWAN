@@ -2,6 +2,8 @@ import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { create } from 'zustand';
 
+import type { Radius } from '@/types/insight';
+
 interface SelectionOriginState {
   wasSelectedByClick: boolean;
   setWasSelectedByClick: (value: boolean) => void;
@@ -12,10 +14,14 @@ const useSelectionOriginStore = create<SelectionOriginState>((set) => ({
   setWasSelectedByClick: (value) => set({ wasSelectedByClick: value }),
 }));
 
-export type Radius = 500 | 1000;
-
 function parseRadius(value: string | null): Radius {
   return value === '1000' ? 1000 : 500;
+}
+
+function parseBuildingId(value: string | null): number | null {
+  if (value === null) return null;
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
 }
 
 export function useBuildingSelection() {
@@ -23,8 +29,7 @@ export function useBuildingSelection() {
   const wasSelectedByClick = useSelectionOriginStore((state) => state.wasSelectedByClick);
   const setWasSelectedByClick = useSelectionOriginStore((state) => state.setWasSelectedByClick);
 
-  const rawBuildingId = searchParams.get('b');
-  const buildingId = rawBuildingId ? Number(rawBuildingId) : null;
+  const buildingId = parseBuildingId(searchParams.get('b'));
   const radius = parseRadius(searchParams.get('r'));
 
   const selectFromMapClick = useCallback(
@@ -53,11 +58,14 @@ export function useBuildingSelection() {
 
   const setRadius = useCallback(
     (nextRadius: Radius) => {
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.set('r', String(nextRadius));
-        return next;
-      });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set('r', String(nextRadius));
+          return next;
+        },
+        { replace: true },
+      );
     },
     [setSearchParams],
   );

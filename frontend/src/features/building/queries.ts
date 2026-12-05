@@ -1,9 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { apiFetch } from '@/api/fetch';
-import type { Insight } from '@/types/insight';
-
-import type { Radius } from './useBuildingSelection';
+import type { Insight, Radius } from '@/types/insight';
 
 export function insightQueryOptions(buildingId: number, radius: Radius) {
   return queryOptions({

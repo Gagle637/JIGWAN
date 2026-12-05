@@ -1,6 +1,7 @@
 import { ApiError } from '@/api/fetch';
 import { Button } from '@/components/ui/Button';
 import { formatDateTime } from '@/features/building/format';
+import { buildingPanelWidthPx } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 
@@ -28,7 +29,10 @@ export function BuildingPanel() {
   if (buildingId === null) return null;
 
   return (
-    <aside className="absolute top-4 right-4 bottom-4 w-80 overflow-y-auto rounded-md border border-border bg-surface p-4">
+    <aside
+      className="absolute top-4 right-4 bottom-4 overflow-y-auto rounded-md border border-border bg-surface p-4"
+      style={{ width: buildingPanelWidthPx }}
+    >
       <div className="flex items-center justify-between">
         <div className="flex gap-1">
           <Button variant={radius === 500 ? 'primary' : 'ghost'} size="sm" onClick={() => setRadius(500)}>

@@ -62,6 +62,7 @@ export default defineConfig([
         'error',
         { assertionStyle: 'never' },
       ],
+      '@stylistic/jsx-one-expression-per-line': 'off',
     },
   },
   {

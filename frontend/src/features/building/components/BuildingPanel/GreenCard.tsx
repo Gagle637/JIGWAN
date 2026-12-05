@@ -3,6 +3,8 @@ import { formatPercent, formatSignedPercentPoint } from '@/features/building/for
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import type { Insight } from '@/types/insight';
 
+import { MissingDataCard } from './MissingDataCard';
+
 interface GreenCardProps {
   insight: Insight;
 }
@@ -11,13 +13,7 @@ export function GreenCard({ insight }: GreenCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'green', insight.missing);
 
   if (sectionMessage || !insight.green) {
-    return (
-      <Card title={sectionMessage?.title ?? '데이터 없음'}>
-        <p className="text-sm text-foreground-muted">
-          {sectionMessage?.message ?? '데이터를 불러올 수 없어요.'}
-        </p>
-      </Card>
-    );
+    return <MissingDataCard title="녹지" sectionMessage={sectionMessage} />;
   }
 
   const { green } = insight;

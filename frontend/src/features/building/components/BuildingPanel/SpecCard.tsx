@@ -3,6 +3,8 @@ import { formatArea, formatPercent, formatYears } from '@/features/building/form
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import type { Insight } from '@/types/insight';
 
+import { MissingDataCard } from './MissingDataCard';
+
 interface SpecCardProps {
   insight: Insight;
 }
@@ -11,13 +13,7 @@ export function SpecCard({ insight }: SpecCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'spec', insight.missing);
 
   if (sectionMessage || !insight.spec) {
-    return (
-      <Card title={sectionMessage?.title ?? '데이터 없음'}>
-        <p className="text-sm text-foreground-muted">
-          {sectionMessage?.message ?? '데이터를 불러올 수 없어요.'}
-        </p>
-      </Card>
-    );
+    return <MissingDataCard title="건물 스펙" sectionMessage={sectionMessage} />;
   }
 
   const { spec } = insight;
@@ -35,13 +31,7 @@ export function SpecCard({ insight }: SpecCardProps) {
         <dt className="text-foreground-muted">용적률</dt>
         <dd>{formatPercent(spec.far_pct)}</dd>
         <dt className="text-foreground-muted">사용승인일</dt>
-        <dd>
-          {spec.approval_date ?? '-'}
-          {' '}
-          (
-          {formatYears(spec.age_years)}
-          )
-        </dd>
+        <dd>{`${spec.approval_date ?? '-'} (${formatYears(spec.age_years)})`}</dd>
       </dl>
     </Card>
   );

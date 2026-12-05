@@ -6,6 +6,8 @@ import { useLayersQuery } from '@/features/map/queries';
 import type { Insight } from '@/types/insight';
 import type { MapLayer } from '@/types/layer';
 
+import { MissingDataCard } from './MissingDataCard';
+
 interface CrimeCardProps {
   insight: Insight;
 }
@@ -20,13 +22,7 @@ export function CrimeCard({ insight }: CrimeCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'crime', insight.missing);
 
   if (sectionMessage || !insight.crime) {
-    return (
-      <Card title={sectionMessage?.title ?? '데이터 없음'}>
-        <p className="text-sm text-foreground-muted">
-          {sectionMessage?.message ?? '데이터를 불러올 수 없어요.'}
-        </p>
-      </Card>
-    );
+    return <MissingDataCard title="범죄 발생 밀도" sectionMessage={sectionMessage} />;
   }
 
   const { crime } = insight;
@@ -34,10 +30,7 @@ export function CrimeCard({ insight }: CrimeCardProps) {
     <Card title="범죄 발생 밀도">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
         <dt className="text-foreground-muted">최고 등급</dt>
-        <dd>
-          {crime.max_grad}
-          등급
-        </dd>
+        <dd>{`${crime.max_grad}등급`}</dd>
         <dt className="text-foreground-muted">인접 등급</dt>
         <dd>{crime.near_grad !== null ? `${crime.near_grad}등급` : '-'}</dd>
         <dt className="text-foreground-muted">주의구역 면적</dt>

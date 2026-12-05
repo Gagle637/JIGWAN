@@ -2,6 +2,8 @@ import type { Polygon } from 'geojson';
 
 export type InsightStatus = 'ready' | 'partial' | 'pending';
 
+export type Radius = 500 | 1000;
+
 export interface InsightMissingEntry {
   field: string;
   reason: string;
@@ -100,7 +102,7 @@ export interface InsightMy {
 export interface Insight {
   status: InsightStatus;
   building: InsightBuilding;
-  radius_m: 500 | 1000;
+  radius_m: Radius;
   radius_geometry: Polygon;
   as_of: InsightAsOf;
   green: InsightGreen | null;

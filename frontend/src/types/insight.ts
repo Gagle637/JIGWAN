@@ -81,6 +81,8 @@ export interface InsightTrades {
   months: number;
   count: number;
   monthly: InsightTradesMonthly[];
+  from_ym: string;
+  to_ym: string;
 }
 
 export interface InsightCrime {

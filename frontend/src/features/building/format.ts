@@ -41,3 +41,8 @@ export function formatDateTime(value: string | null): string {
 export function formatCount(value: number): string {
   return `${value.toLocaleString('ko-KR')}건`;
 }
+
+export function formatPricePerArea(value: number | null): string {
+  if (value === null) return emptyValue;
+  return `${value.toLocaleString('ko-KR', { maximumFractionDigits: 1 })}만원/㎡`;
+}

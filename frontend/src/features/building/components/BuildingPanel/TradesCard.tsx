@@ -4,6 +4,7 @@ import { getSectionMessage } from '@/features/building/missingReasonText';
 import type { Insight } from '@/types/insight';
 
 import { MissingDataCard } from './MissingDataCard';
+import { TradesChart } from './TradesChart';
 
 interface TradesCardProps {
   insight: Insight;
@@ -20,7 +21,18 @@ export function TradesCard({ insight }: TradesCardProps) {
   return (
     <Card title="실거래">
       <p className="text-xs text-foreground-muted">반경 500m, 최근 24개월, 매매 기준</p>
-      <p className="mt-2 text-sm">{`거래 ${formatCount(trades.count)}`}</p>
+      {trades.count > 0
+        ? (
+            <>
+              <p className="mt-2 text-sm">{`거래 ${formatCount(trades.count)}`}</p>
+              <div className="mt-2">
+                <TradesChart trades={trades} />
+              </div>
+            </>
+          )
+        : (
+            <p className="mt-2 text-sm text-foreground-muted">최근 24개월 매매 거래 없음</p>
+          )}
     </Card>
   );
 }

@@ -41,7 +41,9 @@
         "monthly": [
           {"ym": "2026-08", "deal_type": "sale", "median_price_per_m2": 798.1, "count": 4},
           {"ym": "2026-09", "deal_type": "sale", "median_price_per_m2": 812.3, "count": 5}
-        ]
+        ],
+        "from_ym": "2024-10",
+        "to_ym": "2026-09"
       },
       "crime": {"max_grad": 4, "near_grad": 3, "flagged_area_m2": 210.0, "high_share_pct": 0.0},
       "missing": []
@@ -119,7 +121,9 @@
         "count": 42,
         "monthly": [
           {"ym": "2026-09", "deal_type": "sale", "median_price_per_m2": 655.0, "count": 2}
-        ]
+        ],
+        "from_ym": "2024-10",
+        "to_ym": "2026-09"
       },
       "crime": {"max_grad": 6, "near_grad": 4, "flagged_area_m2": 480.0, "high_share_pct": 0.0},
       "missing": []
@@ -191,7 +195,7 @@
         "approval_date": "2001-06-15",
         "age_years": 25
       },
-      "trades": {"months": 24, "count": 3, "monthly": [{"ym": "2026-07", "deal_type": "sale", "median_price_per_m2": 410.5, "count": 1}]},
+      "trades": {"months": 24, "count": 3, "monthly": [{"ym": "2026-07", "deal_type": "sale", "median_price_per_m2": 410.5, "count": 1}], "from_ym": "2024-10", "to_ym": "2026-09"},
       "crime": {"max_grad": 9, "near_grad": 8, "flagged_area_m2": 820.0, "high_share_pct": 62.0},
       "missing": []
     },
@@ -246,7 +250,7 @@
       },
       "change": null,
       "spec": null,
-      "trades": {"months": 24, "count": 0, "monthly": []},
+      "trades": {"months": 24, "count": 0, "monthly": [], "from_ym": "2024-10", "to_ym": "2026-09"},
       "crime": null,
       "missing": [
         {"field": "spec", "reason": "no_registry_data"},

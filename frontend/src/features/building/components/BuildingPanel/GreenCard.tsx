@@ -3,6 +3,7 @@ import { formatPercent, formatSignedPercentPoint } from '@/features/building/for
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import type { Insight } from '@/types/insight';
 
+import { GreenSeriesChart } from './GreenSeriesChart';
 import { MissingDataCard } from './MissingDataCard';
 
 interface GreenCardProps {
@@ -29,6 +30,14 @@ export function GreenCard({ insight }: GreenCardProps) {
         <dt className="text-foreground-muted">유효 비율</dt>
         <dd>{formatPercent(green.coverage_pct)}</dd>
       </dl>
+      {green.series.length >= 2 && (
+        <div className="mt-2">
+          <GreenSeriesChart series={green.series} />
+          {green.series.some((item) => item.ratio_pct === null) && (
+            <p className="mt-1 text-xs text-foreground-muted">유효 화소가 부족한 계절은 비워 둠</p>
+          )}
+        </div>
+      )}
     </Card>
   );
 }

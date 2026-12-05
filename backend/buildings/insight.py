@@ -6,6 +6,7 @@ from datetime import date, timedelta
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
+from django.utils import timezone
 
 from buildings.radius_sql import building_radius_buffers, round_geojson_coordinates
 from core.models import IndexRun
@@ -33,11 +34,16 @@ def _age_years(approval_date) -> int | None:
     return (date.today() - approval_date).days // 365
 
 
-def _months_ago(n: int) -> str:
-    cursor = date.today().replace(day=1)
-    for _ in range(n):
+def _trades_window(today: date) -> tuple[str, str]:
+    """(from_ym, to_ym). 이번 달은 신고 지연으로 중앙값이 흔들려 제외하고, 직전 달까지
+    TRADES_MONTHS개월을 쓴다 — to_ym은 직전 달, from_ym은 거기서 TRADES_MONTHS - 1개월 더 전."""
+    last_month_end = today.replace(day=1) - timedelta(days=1)
+    to_ym = last_month_end.strftime("%Y-%m")
+    cursor = last_month_end.replace(day=1)
+    for _ in range(TRADES_MONTHS - 1):
         cursor = (cursor - timedelta(days=1)).replace(day=1)
-    return cursor.strftime("%Y-%m")
+    from_ym = cursor.strftime("%Y-%m")
+    return from_ym, to_ym
 
 
 _TRADES_SQL = """
@@ -49,14 +55,15 @@ WHERE house_type = ANY(%s) AND deal_type = 'sale' AND is_canceled = false
   AND match_failure_reason IS NULL AND pnu IS NOT NULL
   AND area_m2 > 0 AND price IS NOT NULL AND geom IS NOT NULL
   AND ST_DWithin(geom::geography, %s::geography, %s)
-  AND deal_ym >= %s
+  AND deal_ym >= %s AND deal_ym <= %s
 GROUP BY deal_ym
 ORDER BY deal_ym
 """
 
 
 def _build_trades_section(building) -> tuple[dict | None, dict | None]:
-    """(trades, missing_entry). spec 8-1: 반경 500m·24개월·같은 주택 유형·매매 ㎡당 중앙값."""
+    """(trades, missing_entry). spec 8-1: 반경 500m·이번 달 제외 24개월·같은 주택 유형·
+    매매 ㎡당 중앙값."""
     representative_type, house_types = determine_house_types_for_building(building)
 
     if not house_types:
@@ -64,11 +71,11 @@ def _build_trades_section(building) -> tuple[dict | None, dict | None]:
     if representative_type == "detached":
         return None, {"field": "trades", "reason": "detached_house_district_not_implemented"}
 
-    cutoff_ym = _months_ago(TRADES_MONTHS)
+    from_ym, to_ym = _trades_window(timezone.localdate())
     with connection.cursor() as cur:
         cur.execute(
             _TRADES_SQL,
-            [house_types, building.geom.centroid.ewkt, TRADES_RADIUS_M, cutoff_ym],
+            [house_types, building.geom.centroid.ewkt, TRADES_RADIUS_M, from_ym, to_ym],
         )
         rows = cur.fetchall()
 
@@ -82,7 +89,13 @@ def _build_trades_section(building) -> tuple[dict | None, dict | None]:
         for ym, median, count in rows
     ]
     total_count = sum(count for _, _, count in rows)
-    return {"months": TRADES_MONTHS, "count": total_count, "monthly": monthly}, None
+    return {
+        "months": TRADES_MONTHS,
+        "count": total_count,
+        "monthly": monthly,
+        "from_ym": from_ym,
+        "to_ym": to_ym,
+    }, None
 
 
 def _build_green_section(building, radius_m: int) -> tuple[dict | None, dict | None]:
@@ -235,8 +248,8 @@ def _cache_key_for(
     ids_part = ",".join(str(pid) for pid in sorted(product_ids))
     trade_part = trade_synced_at.isoformat() if trade_synced_at else "none"
     safety_part = safety_synced_at.isoformat() if safety_synced_at else "none"
-    # v2: radius_geometry 필드 추가(3단계) — v1 캐시(필드 없음)와 섞이지 않게 버전을 올린다.
-    return f"insight:v2:{building_id}:{radius_m}:{ids_part}:{trade_part}:{safety_part}"
+    # v3: trades.from_ym/to_ym 추가 + 이번 달 제외(날짜 기준 변경) — v2 캐시와 섞이지 않게 버전을 올린다.
+    return f"insight:v3:{building_id}:{radius_m}:{ids_part}:{trade_part}:{safety_part}"
 
 
 def get_insight_cached(building, radius_m: int) -> dict:

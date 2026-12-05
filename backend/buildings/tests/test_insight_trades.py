@@ -1,10 +1,21 @@
+from datetime import date
+
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
+from buildings.insight import _trades_window
 from buildings.models import Building
 from publicdata.models import Trade
 
 pytestmark = pytest.mark.django_db
+
+
+def _shift_ym(base: date, months: int) -> str:
+    """base가 속한 달에서 months만큼(음수면 과거로) 이동한 달의 'YYYY-MM'(테스트 전용 헬퍼)."""
+    total = base.year * 12 + (base.month - 1) + months
+    year, month0 = divmod(total, 12)
+    return f"{year}-{month0 + 1:02d}"
 
 
 def _square_wkt(lon, lat, size=0.001):
@@ -119,3 +130,37 @@ def test_trades_apartment_building_also_includes_row_house_when_unmatched_direct
     body = response.json()
 
     assert body["trades"]["count"] == 1
+
+
+def test_trades_window_excludes_this_month_and_spans_24_months():
+    from_ym, to_ym = _trades_window(date(2026, 12, 6))
+    assert to_ym == "2026-11"
+    assert from_ym == "2024-12"
+
+
+def test_trades_window_year_boundary():
+    from_ym, to_ym = _trades_window(date(2026, 1, 15))
+    assert to_ym == "2025-12"
+    assert from_ym == "2024-01"
+
+
+def test_trades_excludes_this_month_includes_from_ym_excludes_month_before_from_ym():
+    building = _make_building()
+    today = timezone.localdate()
+    from_ym, to_ym = _trades_window(today)
+    this_month = _shift_ym(today, 0)
+    month_before_from_ym = _shift_ym(today, -25)
+
+    _make_trade(deal_ym=this_month, price=90000, area_m2=100.0)  # 이번 달 - 빠져야 함
+    _make_trade(deal_ym=from_ym, price=50000, area_m2=100.0)  # 하한 경계 - 포함돼야 함
+    _make_trade(deal_ym=month_before_from_ym, price=10000, area_m2=100.0)  # 하한 바로 전달 - 빠져야 함
+
+    client = APIClient()
+    response = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500})
+    body = response.json()
+    trades = body["trades"]
+
+    assert trades["from_ym"] == from_ym
+    assert trades["to_ym"] == to_ym
+    assert trades["count"] == 1
+    assert [m["ym"] for m in trades["monthly"]] == [from_ym]

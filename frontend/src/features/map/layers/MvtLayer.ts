@@ -3,7 +3,7 @@ import VectorTileLayer from 'ol/layer/VectorTile';
 import VectorTileSource from 'ol/source/VectorTile';
 import type Style from 'ol/style/Style';
 
-import { toOlMinZoom } from './minZoom';
+import { toOlMinZoom } from './zoomRange';
 
 interface MvtLayerOptions {
   url: string;

@@ -1,0 +1,34 @@
+import { layerAvailability } from '@/features/map/layerAvailability';
+import { useLayerPanelStore, useLayerVisible } from '@/features/map/store';
+import { cn } from '@/lib/cn';
+import type { MapLayer } from '@/types/layer';
+
+interface LayerRowProps {
+  layer: MapLayer;
+}
+
+export function LayerRow({ layer }: LayerRowProps) {
+  const visible = useLayerVisible(layer.slug, layer.default_visible);
+  const setVisible = useLayerPanelStore((state) => state.setVisible);
+  const { enabled, reason } = layerAvailability(layer);
+
+  return (
+    <li>
+      <label
+        className={cn(
+          'flex items-center gap-2 text-sm text-foreground',
+          !enabled && 'text-foreground-muted',
+        )}
+      >
+        <input
+          type="checkbox"
+          checked={enabled && visible}
+          disabled={!enabled}
+          onChange={(event) => setVisible(layer.slug, event.target.checked)}
+        />
+        {layer.name}
+      </label>
+      {!enabled && reason && <p className="ml-6 text-xs text-foreground-muted">{reason}</p>}
+    </li>
+  );
+}

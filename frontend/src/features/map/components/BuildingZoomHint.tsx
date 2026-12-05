@@ -1,4 +1,5 @@
-import { isAboveMinZoom } from '@/features/map/layers/minZoom';
+import { MapHint } from '@/components/ui/MapHint';
+import { isAboveMinZoom } from '@/features/map/layers/zoomRange';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useLayersQuery } from '@/features/map/queries';
 import { useMapViewStore } from '@/features/map/store';
@@ -14,9 +15,5 @@ export function BuildingZoomHint() {
 
   if (!layerDef || isAboveMinZoom(zoom, layerDef.min_zoom)) return null;
 
-  return (
-    <div className="pointer-events-none absolute top-4 left-1/2 z-10 -translate-x-1/2 rounded-md bg-primary/80 px-3 py-1.5 text-sm text-primary-foreground">
-      확대하면 건물이 보입니다
-    </div>
-  );
+  return <MapHint message="확대하면 건물이 보입니다" />;
 }

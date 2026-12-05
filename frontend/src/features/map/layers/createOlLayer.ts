@@ -1,4 +1,5 @@
 import type BaseLayer from 'ol/layer/Base';
+import LayerGroup from 'ol/layer/Group';
 import type Style from 'ol/style/Style';
 
 import { resolveApiUrl } from '@/api/fetch';
@@ -6,8 +7,12 @@ import type { MapLayer } from '@/types/layer';
 
 import { MvtLayer } from './MvtLayer';
 import { XyzLayer } from './XyzLayer';
+import { toOlMinZoom } from './zoomRange';
 
-type DrawableMapLayer = Extract<MapLayer, { source_type: 'raster_tile' | 'vector_tile' }>;
+type DrawableMapLayer = Extract<
+  MapLayer,
+  { source_type: 'raster_tile' | 'vector_tile' | 'titiler' | 'wms' }
+>;
 
 interface CreateOlLayerOptions {
   zIndex?: number;
@@ -33,6 +38,32 @@ export function createOlLayer(def: DrawableMapLayer, options: CreateOlLayerOptio
         zIndex: options.zIndex,
         visibleFromZoom: options.visibleFromZoom,
         style: options.style,
+        slug: def.slug,
+      });
+    case 'titiler':
+      return new LayerGroup({
+        layers: def.source_params.regions.map(
+          (region) =>
+            new XyzLayer({
+              url: region.tile_url,
+              attributions: region.attribution ?? attributions,
+              slug: def.slug,
+            }),
+        ),
+        zIndex: options.zIndex,
+        opacity: def.opacity,
+        minZoom: toOlMinZoom(def.min_zoom),
+        maxZoom: def.max_zoom ?? undefined,
+        properties: { slug: def.slug },
+      });
+    case 'wms':
+      return new XyzLayer({
+        url: resolveApiUrl(`/api/layers/${def.id}/tiles/{z}/{x}/{y}.png`),
+        attributions,
+        zIndex: options.zIndex,
+        minZoom: toOlMinZoom(def.min_zoom),
+        maxZoom: def.max_zoom ?? undefined,
+        opacity: def.opacity,
         slug: def.slug,
       });
     default: {

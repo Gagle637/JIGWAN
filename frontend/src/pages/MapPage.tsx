@@ -6,20 +6,34 @@ import { BuildingSearch } from '@/features/building/components/BuildingSearch';
 import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLayer';
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
+import { buildingPanelWidthPx } from '@/features/building/panelLayout';
+import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { AnalysisTileLayers } from '@/features/map/components/AnalysisTileLayers';
 import { BackgroundLayer } from '@/features/map/components/BackgroundLayer';
 import { BuildingLayer } from '@/features/map/components/BuildingLayer';
 import { BuildingZoomHint } from '@/features/map/components/BuildingZoomHint';
+import { LayerControl } from '@/features/map/components/LayerControl/LayerControl';
+import { LayerOverlays } from '@/features/map/components/LayerOverlays';
 import { MapProvider } from '@/features/map/components/MapProvider';
+import { TitilerZoomHint } from '@/features/map/components/TitilerZoomHint';
 import { useLayersQuery } from '@/features/map/queries';
+
+const layerOverlayMarginPx = 16;
+const layerOverlayGapPx = 32;
 
 export function MapPage() {
   const { isError, refetch } = useLayersQuery();
+  const { buildingId } = useBuildingSelection();
+  const layerOverlayRightPx
+    = buildingId !== null ? buildingPanelWidthPx + layerOverlayGapPx : layerOverlayMarginPx;
 
   return (
     <MapProvider>
       <BackgroundLayer />
       <BuildingLayer />
+      <AnalysisTileLayers />
       <BuildingZoomHint />
+      <TitilerZoomHint />
       <BuildingClickHandler />
       <BuildingHighlightLayer />
       <RadiusLayer />
@@ -27,6 +41,8 @@ export function MapPage() {
       <MapPanOnSelection />
       <BuildingPanel />
       <BuildingSearch />
+      <LayerControl />
+      <LayerOverlays rightOffsetPx={layerOverlayRightPx} />
       {isError && (
         <ErrorState
           className="absolute inset-0 z-20 bg-surface/90"

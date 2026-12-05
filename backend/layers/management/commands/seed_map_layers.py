@@ -79,7 +79,9 @@ LAYERS = [
         "source_type": MapLayer.SourceType.GEOJSON,
         "source_params": {},
         "opacity": 0.5,
-        "default_visible": False,
+        # 레이어 패널 토글의 초깃값이지만, 건물을 선택했을 때만 그려지므로 처음 화면에는
+        # 영향이 없다(F3-a 사용자 결정).
+        "default_visible": True,
         "notice": "건물 선택 시 클라이언트가 직접 그린다(500m·1km). 별도 조회 API는 없다.",
         "attribution": None,
     },
@@ -110,7 +112,9 @@ LAYERS = [
         "source_type": MapLayer.SourceType.GEOJSON,
         "source_params": {},
         "opacity": 0.6,
-        "default_visible": False,
+        # 레이어 패널 토글의 초깃값이지만, 건물을 선택했을 때만 그려지므로 처음 화면에는
+        # 영향이 없다(F3-a 사용자 결정).
+        "default_visible": True,
         "notice": "건물별 insight.change.areas로만 제공, 지도 범위 조회 API는 아직 없다.",
         # Sentinel 파생 결과라 같은 고지가 필요하다(사용자 결정). 다만 이 레이어는 지역별
         # 목록 동기화 대상이 아니라서(2번 작업은 녹지 마스크·Before/After 두 개만) 연도를

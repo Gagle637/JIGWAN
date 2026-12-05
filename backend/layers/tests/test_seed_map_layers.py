@@ -65,6 +65,15 @@ def test_seed_map_layers_sets_max_zoom_15_for_sentinel_layers():
     assert "(10m 해상도)" in before_after.name
 
 
+def test_seed_map_layers_defaults_radius_and_change_area_layers_to_visible():
+    """건물을 선택했을 때만 그려지는 레이어라 토글 초깃값이 켜져 있어도 처음 화면에는
+    영향이 없다(F3-a 사용자 결정)."""
+    call_command("seed_map_layers")
+
+    assert MapLayer.objects.get(slug="analysis_radius").default_visible is True
+    assert MapLayer.objects.get(slug="change_area").default_visible is True
+
+
 def test_seed_map_layers_fills_attribution_for_externally_sourced_layers_only():
     call_command("seed_map_layers")
 

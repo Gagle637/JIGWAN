@@ -1,3 +1,5 @@
+import type { CSSProperties } from 'react';
+
 import { ErrorState } from '@/components/ui/ErrorState';
 import { BuildingClickHandler } from '@/features/building/components/BuildingClickHandler';
 import { BuildingHighlightLayer } from '@/features/building/components/BuildingHighlightLayer';
@@ -18,17 +20,20 @@ import { MapProvider } from '@/features/map/components/MapProvider';
 import { TitilerZoomHint } from '@/features/map/components/TitilerZoomHint';
 import { useLayersQuery } from '@/features/map/queries';
 
-const layerOverlayMarginPx = 16;
-const layerOverlayGapPx = 32;
+type MapZoomOffsetStyle = CSSProperties & { '--zoom-right-offset': string };
+
+const zoomRightMarginPx = 16;
 
 export function MapPage() {
   const { isError, refetch } = useLayersQuery();
   const { buildingId } = useBuildingSelection();
-  const layerOverlayRightPx
-    = buildingId !== null ? buildingPanelWidthPx + layerOverlayGapPx : layerOverlayMarginPx;
+
+  const zoomRightOffsetPx
+    = buildingId !== null ? buildingPanelWidthPx + zoomRightMarginPx * 2 : zoomRightMarginPx;
+  const mapStyle: MapZoomOffsetStyle = { '--zoom-right-offset': `${zoomRightOffsetPx}px` };
 
   return (
-    <MapProvider>
+    <MapProvider style={mapStyle}>
       <BackgroundLayer />
       <BuildingLayer />
       <AnalysisTileLayers />
@@ -42,7 +47,7 @@ export function MapPage() {
       <BuildingPanel />
       <BuildingSearch />
       <LayerControl />
-      <LayerOverlays rightOffsetPx={layerOverlayRightPx} />
+      <LayerOverlays />
       {isError && (
         <ErrorState
           className="absolute inset-0 z-20 bg-surface/90"

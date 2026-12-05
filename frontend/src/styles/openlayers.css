@@ -4,7 +4,7 @@
 }
 
 .ol-zoom {
-  top: auto;
-  left: 0.5em;
-  bottom: 3em;
+  top: 0.5em;
+  left: auto;
+  right: var(--zoom-right-offset, 0.5em);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import Attribution from 'ol/control/Attribution';
 import { defaults as defaultControls } from 'ol/control/defaults';
 import Map from 'ol/Map';
@@ -11,9 +11,10 @@ import 'ol/ol.css';
 
 interface MapProviderProps {
   children: ReactNode;
+  style?: CSSProperties;
 }
 
-export function MapProvider({ children }: MapProviderProps) {
+export function MapProvider({ children, style }: MapProviderProps) {
   const targetRef = useRef<HTMLDivElement | null>(null);
   const [map, setMap] = useState<Map | null>(null);
 
@@ -47,7 +48,7 @@ export function MapProvider({ children }: MapProviderProps) {
   }, []);
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full" style={style}>
       <div ref={targetRef} className="h-full w-full" />
       <mapContext.Provider value={map}>{children}</mapContext.Provider>
     </div>

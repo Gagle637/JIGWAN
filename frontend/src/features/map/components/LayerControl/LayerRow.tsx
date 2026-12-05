@@ -1,3 +1,4 @@
+import { Tooltip } from '@/components/ui/Tooltip';
 import { layerAvailability } from '@/features/map/layerAvailability';
 import { useLayerPanelStore, useLayerVisible } from '@/features/map/store';
 import { cn } from '@/lib/cn';
@@ -14,20 +15,23 @@ export function LayerRow({ layer }: LayerRowProps) {
 
   return (
     <li>
-      <label
-        className={cn(
-          'flex items-center gap-2 text-sm text-foreground',
-          !enabled && 'text-foreground-muted',
-        )}
-      >
-        <input
-          type="checkbox"
-          checked={enabled && visible}
-          disabled={!enabled}
-          onChange={(event) => setVisible(layer.slug, event.target.checked)}
-        />
-        {layer.name}
-      </label>
+      <div className="flex items-center gap-2">
+        <label
+          className={cn(
+            'flex items-center gap-2 text-sm text-foreground',
+            !enabled && 'text-foreground-muted',
+          )}
+        >
+          <input
+            type="checkbox"
+            checked={enabled && visible}
+            disabled={!enabled}
+            onChange={(event) => setVisible(layer.slug, event.target.checked)}
+          />
+          {layer.name}
+        </label>
+        {enabled && layer.notice && <Tooltip content={layer.notice} />}
+      </div>
       {!enabled && reason && <p className="ml-6 text-xs text-foreground-muted">{reason}</p>}
     </li>
   );

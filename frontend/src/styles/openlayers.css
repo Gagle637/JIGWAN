@@ -2,3 +2,9 @@
   right: auto;
   left: 0.5em;
 }
+
+.ol-zoom {
+  top: auto;
+  left: 0.5em;
+  bottom: 3em;
+}

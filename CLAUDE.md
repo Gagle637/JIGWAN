@@ -39,8 +39,8 @@ docs/spec.md(기술 명세)가 기준이다. 설계와 다르게 구현해야 �
 - 라우팅은 React Router. 공통 레이아웃 라우트 아래에 페이지를 두는 구조(페이지를 늘릴 수 있게).
   없는 경로는 `/`로 보낸다. 로그인·회원가입·마이페이지 같은 경로는 그 기능을 만드는 단계에서
   라우트·헤더 링크를 같이 추가한다(미리 자리만 만들지 않음).
-- 서버 데이터는 TanStack Query로만 다룬다. Zustand에는 화면 상태(선택한 건물, 반경, 레이어
-  켜짐, 패널 열림 등)만 둔다.
+- 서버 데이터는 TanStack Query로만 다룬다. 선택한 건물·반경은 URL 쿼리(`useBuildingSelection`),
+  레이어 켜짐·패널 열림 같은 화면 상태는 Zustand에 둔다.
 - export는 named만 쓴다(`vite.config.ts`, `eslint.config.js` 같은 설정 파일은 예외).
   `as` 타입 단언은 `src/api/fetch.ts` 밖에서 쓰지 않는다. `eslint-disable` 주석을 쓰지 않는다.
 - API 응답 형태는 추측하지 않는다. backend의 해당 뷰 코드와 docs/spec.md 6장으로 확인해서

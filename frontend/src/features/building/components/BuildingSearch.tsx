@@ -1,0 +1,179 @@
+import { useEffect, useId, useRef, useState } from 'react';
+import type { ChangeEvent, KeyboardEvent } from 'react';
+
+import { ApiError } from '@/api/fetch';
+import { Input } from '@/components/ui/Input';
+import { minSearchQueryLength, useBuildingSearchQuery } from '@/features/building/queries';
+import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { cn } from '@/lib/cn';
+import { useDebouncedValue } from '@/lib/useDebouncedValue';
+import type { BuildingSearchResult } from '@/types/building';
+
+const debounceMs = 300;
+
+function resultLabel(result: BuildingSearchResult): string {
+  return result.name ?? result.address ?? '이름 없음';
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'RATE_LIMITED') {
+    return '검색 요청이 많아요. 잠시 후 다시 시도해주세요.';
+  }
+  return '검색 중 오류가 발생했어요.';
+}
+
+export function BuildingSearch() {
+  const { select } = useBuildingSelection();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const listboxId = useId();
+  const [inputValue, setInputValue] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState<number | null>(null);
+
+  const debouncedQuery = useDebouncedValue(searchTerm.trim(), debounceMs);
+  const queryEligible = debouncedQuery.length >= minSearchQueryLength;
+  const { data, isFetching, isError, error } = useBuildingSearchQuery(debouncedQuery);
+  const results = queryEligible ? (data?.results ?? []) : [];
+  const isListVisible = isOpen && queryEligible;
+
+  useEffect(() => {
+    setActiveIndex(null);
+  }, [debouncedQuery]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function handlePointerDown(event: MouseEvent) {
+      if (event.target instanceof Node && containerRef.current?.contains(event.target)) return;
+      setIsOpen(false);
+    }
+
+    document.addEventListener('mousedown', handlePointerDown);
+    return () => document.removeEventListener('mousedown', handlePointerDown);
+  }, [isOpen]);
+
+  function handleSelect(result: BuildingSearchResult) {
+    select(result.id);
+    setInputValue(resultLabel(result));
+    setSearchTerm('');
+    setIsOpen(false);
+    setActiveIndex(null);
+  }
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const value = event.target.value;
+    setInputValue(value);
+    setSearchTerm(value);
+    setIsOpen(true);
+  }
+
+  function handleClear() {
+    setInputValue('');
+    setSearchTerm('');
+    setIsOpen(false);
+    setActiveIndex(null);
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!isOpen) {
+        setIsOpen(true);
+        return;
+      }
+      setActiveIndex((prev) => {
+        if (results.length === 0) return null;
+        return prev === null ? 0 : Math.min(prev + 1, results.length - 1);
+      });
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!isOpen) return;
+      setActiveIndex((prev) => {
+        if (results.length === 0) return null;
+        return prev === null ? results.length - 1 : Math.max(prev - 1, 0);
+      });
+    } else if (event.key === 'Enter') {
+      if (!isOpen || results.length === 0) return;
+      const candidate = activeIndex !== null ? results[activeIndex] : results[0];
+      if (candidate) {
+        event.preventDefault();
+        handleSelect(candidate);
+      }
+    } else if (event.key === 'Escape') {
+      setIsOpen(false);
+    }
+  }
+
+  const activeOptionId = activeIndex !== null ? `${listboxId}-option-${activeIndex}` : undefined;
+
+  return (
+    <div ref={containerRef} className="absolute top-4 left-4 z-10 w-72">
+      <div className="relative">
+        <Input
+          role="combobox"
+          aria-expanded={isListVisible}
+          aria-controls={listboxId}
+          aria-activedescendant={activeOptionId}
+          aria-autocomplete="list"
+          autoComplete="off"
+          placeholder="건물명, 동명, 지번으로 검색"
+          value={inputValue}
+          onChange={handleChange}
+          onFocus={() => setIsOpen(true)}
+          onKeyDown={handleKeyDown}
+          className="w-full pr-8"
+        />
+        {inputValue.length > 0 && (
+          <button
+            type="button"
+            aria-label="검색어 지우기"
+            className="absolute right-2 top-1/2 -translate-y-1/2 text-foreground-muted hover:text-foreground"
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={handleClear}
+          >
+            ×
+          </button>
+        )}
+      </div>
+      {isListVisible && (
+        <ul
+          id={listboxId}
+          role="listbox"
+          className="mt-1 max-h-72 overflow-y-auto rounded-md border border-border bg-surface shadow-sm"
+        >
+          {isFetching && <li className="px-3 py-2 text-sm text-foreground-muted">검색 중...</li>}
+          {!isFetching && isError && (
+            <li className="px-3 py-2 text-sm text-foreground-muted">{errorMessage(error)}</li>
+          )}
+          {!isFetching && !isError && results.length === 0 && (
+            <li className="px-3 py-2 text-sm text-foreground-muted">검색 결과가 없어요.</li>
+          )}
+          {!isFetching
+            && !isError
+            && results.map((result, index) => (
+              <li
+                key={result.id}
+                id={`${listboxId}-option-${index}`}
+                role="option"
+                aria-selected={index === activeIndex}
+                className={cn('cursor-pointer px-3 py-2 text-sm', index === activeIndex && 'bg-surface-muted')}
+                onMouseDown={(event) => {
+                  event.preventDefault();
+                  handleSelect(result);
+                }}
+                onMouseEnter={() => setActiveIndex(index)}
+              >
+                <p className="font-medium text-foreground">{resultLabel(result)}</p>
+                {result.name && result.address && (
+                  <p className="text-xs text-foreground-muted">{result.address}</p>
+                )}
+              </li>
+            ))}
+        </ul>
+      )}
+    </div>
+  );
+}

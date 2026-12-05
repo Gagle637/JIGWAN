@@ -47,13 +47,14 @@ export function useBuildingSelection() {
   const select = useCallback(
     (id: number) => {
       setWasSelectedByClick(false);
+      if (searchParams.get('b') === String(id)) return;
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
         next.set('b', String(id));
         return next;
       });
     },
-    [setSearchParams, setWasSelectedByClick],
+    [searchParams, setSearchParams, setWasSelectedByClick],
   );
 
   const setRadius = useCallback(

@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react';
 
 import { ErrorState } from '@/components/ui/ErrorState';
+import { BeforeAfterSwipeControl } from '@/features/building/components/BeforeAfterSwipeControl';
+import { BeforeAfterSwipeLayer } from '@/features/building/components/BeforeAfterSwipeLayer';
 import { BuildingClickHandler } from '@/features/building/components/BuildingClickHandler';
 import { BuildingHighlightLayer } from '@/features/building/components/BuildingHighlightLayer';
 import { BuildingPanel } from '@/features/building/components/BuildingPanel/BuildingPanel';
@@ -43,6 +45,8 @@ export function MapPage() {
       <BuildingHighlightLayer />
       <RadiusLayer />
       <ChangeAreasLayer />
+      <BeforeAfterSwipeLayer />
+      <BeforeAfterSwipeControl />
       <MapPanOnSelection />
       <BuildingPanel />
       <BuildingSearch />

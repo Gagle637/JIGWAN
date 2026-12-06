@@ -2,8 +2,9 @@ import { useMemo } from 'react';
 
 import { createOlLayer } from '@/features/map/layers/createOlLayer';
 import { analysisRasterZIndexBase } from '@/features/map/layers/zIndex';
+import { layerSlugs } from '@/features/map/layerSlugs';
 import { useLayersQuery } from '@/features/map/queries';
-import { useLayerVisible } from '@/features/map/store';
+import { useBeforeAfterSwipeStore, useLayerVisible } from '@/features/map/store';
 import { useOlLayer } from '@/features/map/useOlLayer';
 import type { MapLayer } from '@/types/layer';
 
@@ -25,7 +26,10 @@ function selectAnalysisTileLayers(layers: MapLayer[]) {
 }
 
 function AnalysisTileLayer({ layer }: AnalysisTileLayerProps) {
-  const visible = useLayerVisible(layer.slug, layer.default_visible);
+  const storeVisible = useLayerVisible(layer.slug, layer.default_visible);
+  const isSwipeOpen = useBeforeAfterSwipeStore((state) => state.isOpen);
+  const isCoveredBySwipe = layer.slug === layerSlugs.beforeAfter && isSwipeOpen;
+  const visible = isCoveredBySwipe ? false : storeVisible;
   const olLayer = useMemo(
     () => createOlLayer(layer, { zIndex: analysisRasterZIndexBase + layer.order }),
     [layer],

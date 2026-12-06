@@ -50,18 +50,20 @@ export interface InsightGreen {
   series: InsightGreenSeriesItem[];
 }
 
+export type ChangeComparePeriod = '1y' | '2y' | '3y';
+
 export interface InsightChangeArea {
   id: number;
   area_m2: number;
   distance_m: number;
-  period: '1y' | '2y' | '3y';
+  period: ChangeComparePeriod;
   geometry: Polygon;
 }
 
 export interface InsightChangeTiles {
   after: string | null;
-  before: Partial<Record<'1y' | '2y' | '3y', string>>;
-  default_compare: '1y' | '2y' | '3y' | null;
+  before: Partial<Record<ChangeComparePeriod, string>>;
+  default_compare: ChangeComparePeriod | null;
 }
 
 export interface InsightChange {

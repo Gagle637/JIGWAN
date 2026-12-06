@@ -1,6 +1,7 @@
 import { Tooltip } from '@/components/ui/Tooltip';
 import { layerAvailability } from '@/features/map/layerAvailability';
-import { useLayerPanelStore, useLayerVisible } from '@/features/map/store';
+import { layerSlugs } from '@/features/map/layerSlugs';
+import { useBeforeAfterSwipeStore, useLayerPanelStore, useLayerVisible } from '@/features/map/store';
 import { cn } from '@/lib/cn';
 import type { MapLayer } from '@/types/layer';
 
@@ -11,7 +12,9 @@ interface LayerRowProps {
 export function LayerRow({ layer }: LayerRowProps) {
   const visible = useLayerVisible(layer.slug, layer.default_visible);
   const setVisible = useLayerPanelStore((state) => state.setVisible);
-  const { enabled, reason } = layerAvailability(layer);
+  const isSwipeOpen = useBeforeAfterSwipeStore((state) => state.isOpen);
+  const isCoveredBySwipe = layer.slug === layerSlugs.beforeAfter && isSwipeOpen;
+  const { enabled, reason } = layerAvailability(layer, isCoveredBySwipe);
 
   return (
     <li>

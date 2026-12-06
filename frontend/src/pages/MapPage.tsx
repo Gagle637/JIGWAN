@@ -12,6 +12,7 @@ import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelect
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
 import { buildingPanelWidthPx } from '@/features/building/panelLayout';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { MyBuildingsLayer } from '@/features/favorites/components/MyBuildingsLayer';
 import { AnalysisTileLayers } from '@/features/map/components/AnalysisTileLayers';
 import { BackgroundLayer } from '@/features/map/components/BackgroundLayer';
 import { BuildingLayer } from '@/features/map/components/BuildingLayer';
@@ -45,6 +46,7 @@ export function MapPage() {
       <BuildingHighlightLayer />
       <RadiusLayer />
       <ChangeAreasLayer />
+      <MyBuildingsLayer />
       <BeforeAfterSwipeLayer />
       <BeforeAfterSwipeControl />
       <MapPanOnSelection />

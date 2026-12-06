@@ -1,5 +1,7 @@
 import type { Polygon } from 'geojson';
 
+import type { Mark } from './favorite';
+
 export type InsightStatus = 'ready' | 'partial' | 'pending';
 
 export type Radius = 500 | 1000;
@@ -94,12 +96,7 @@ export interface InsightCrime {
   high_share_pct: number;
 }
 
-export interface InsightMy {
-  is_favorite: boolean;
-  color: string | null;
-  label: string | null;
-  memo: string | null;
-  folder_id: number | null;
+export interface InsightMy extends Mark {
   report_count: number;
 }
 

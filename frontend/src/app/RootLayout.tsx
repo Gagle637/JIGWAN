@@ -1,8 +1,10 @@
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 
-import { useIsAuthenticated } from '@/features/auth/useAuthSession';
+import { useIsAuthenticated } from '@/api/session';
+import { buildLoginPath } from '@/lib/loginRedirect';
 
 export function RootLayout() {
+  const location = useLocation();
   const isAuthenticated = useIsAuthenticated();
 
   return (
@@ -16,7 +18,10 @@ export function RootLayout() {
               </Link>
             )
           : (
-              <Link className="text-sm text-foreground-muted hover:text-foreground" to="/login">
+              <Link
+                className="text-sm text-foreground-muted hover:text-foreground"
+                to={buildLoginPath(location)}
+              >
                 로그인
               </Link>
             )}

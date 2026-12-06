@@ -73,6 +73,17 @@ export const useSessionStore = create<SessionStoreState>()(
   ),
 );
 
+// features/auth·map·favorites가 모두 로그인 여부를 똑같이 판정해야 하는데, 그 기능들은
+// 서로 import할 수 없다(지도 기반인 features/map만 예외). 이 둘은 api/ 계층(세션 상태
+// 자체)에 두어 어떤 기능이든 가져다 쓸 수 있게 한다 — 다른 React 훅은 features/auth에 둔다.
+export function useIsAuthenticated(): boolean {
+  return useSessionStore((state) => state.refreshToken !== null);
+}
+
+export function useIsRestoringSession(): boolean {
+  return useSessionStore((state) => state.isRestoring);
+}
+
 let accessToken: string | null = null;
 
 export function getAccessToken(): string | null {

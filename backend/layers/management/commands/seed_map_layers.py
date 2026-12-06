@@ -65,7 +65,7 @@ LAYERS = [
         "source_params": {"url": "/api/me/buildings"},
         "opacity": 1.0,
         "default_visible": True,
-        "notice": "로그인 사용자 본인 것만. 즐겨찾기 기능이 아직 없어 당장은 비어 있다.",
+        "notice": "로그인한 사용자가 표시한 건물만 보입니다.",
         # 사용자 결정: 외부 출처가 없는 자체 데이터라 비워 둔다(테스트는 "외부 데이터
         # 레이어만" attribution 비어있지 않음을 확인한다).
         "attribution": None,

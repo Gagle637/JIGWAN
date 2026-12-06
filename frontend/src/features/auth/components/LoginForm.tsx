@@ -6,9 +6,9 @@ import { ApiError } from '@/api/fetch';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
+import { sanitizeRedirectTarget } from '@/lib/loginRedirect';
 
 import { useLoginMutation } from '../queries';
-import { sanitizeRedirectTarget } from '../redirectTarget';
 
 interface LoginLocationState {
   email?: string;

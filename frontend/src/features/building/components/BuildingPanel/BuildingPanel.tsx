@@ -8,6 +8,7 @@ import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { ChangeCard } from './ChangeCard';
 import { CrimeCard } from './CrimeCard';
 import { GreenCard } from './GreenCard';
+import { MyMarkCard } from './MyMarkCard';
 import { SpecCard } from './SpecCard';
 import { TradesCard } from './TradesCard';
 
@@ -63,6 +64,7 @@ export function BuildingPanel() {
             {insight.building.name ?? insight.building.address ?? '선택한 건물'}
           </h2>
           <div className="mt-3 space-y-3">
+            <MyMarkCard key={insight.building.id} insight={insight} />
             <SpecCard insight={insight} />
             <GreenCard insight={insight} />
             <ChangeCard insight={insight} />

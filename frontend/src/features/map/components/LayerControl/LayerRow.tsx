@@ -1,3 +1,4 @@
+import { useIsAuthenticated } from '@/api/session';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { layerAvailability } from '@/features/map/layerAvailability';
 import { layerSlugs } from '@/features/map/layerSlugs';
@@ -14,7 +15,8 @@ export function LayerRow({ layer }: LayerRowProps) {
   const setVisible = useLayerPanelStore((state) => state.setVisible);
   const isSwipeOpen = useBeforeAfterSwipeStore((state) => state.isOpen);
   const isCoveredBySwipe = layer.slug === layerSlugs.beforeAfter && isSwipeOpen;
-  const { enabled, reason } = layerAvailability(layer, isCoveredBySwipe);
+  const isAuthenticated = useIsAuthenticated();
+  const { enabled, reason } = layerAvailability(layer, isCoveredBySwipe, isAuthenticated);
 
   return (
     <li>

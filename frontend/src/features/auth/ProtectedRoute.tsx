@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 
-import { sanitizeRedirectTarget } from './redirectTarget';
-import { useIsAuthenticated, useIsRestoringSession } from './useAuthSession';
+import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
+import { buildLoginPath } from '@/lib/loginRedirect';
 
 export function ProtectedRoute() {
   const isAuthenticated = useIsAuthenticated();
@@ -11,8 +11,7 @@ export function ProtectedRoute() {
   if (isRestoring) return null;
 
   if (!isAuthenticated) {
-    const redirect = sanitizeRedirectTarget(`${location.pathname}${location.search}`);
-    return <Navigate to={`/login?redirect=${encodeURIComponent(redirect)}`} replace />;
+    return <Navigate to={buildLoginPath(location)} replace />;
   }
 
   return <Outlet />;

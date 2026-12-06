@@ -53,6 +53,9 @@ def test_register_rejects_missing_consent():
     )
 
     assert response.status_code == 400
+    assert response.json()["error"]["fields"] == {
+        "privacy_consent": ["개인정보 수집 동의가 필요합니다."]
+    }
     assert not User.objects.filter(email="noconsent@example.com").exists()
 
 
@@ -65,7 +68,38 @@ def test_register_rejects_weak_password():
     )
 
     assert response.status_code == 400
+    assert "password" in response.json()["error"]["fields"]
     assert not User.objects.filter(email="weak@example.com").exists()
+
+
+def test_register_rejects_password_similar_to_email():
+    client = APIClient()
+    response = client.post(
+        "/api/auth/register",
+        {
+            "email": "similaruser@example.com",
+            "password": "similaruser1",
+            "privacy_consent": True,
+        },
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert "password" in response.json()["error"]["fields"]
+    assert not User.objects.filter(email="similaruser@example.com").exists()
+
+
+def test_register_rejects_invalid_email_format():
+    client = APIClient()
+    response = client.post(
+        "/api/auth/register",
+        {"email": "abc", "password": "correct-horse-battery", "privacy_consent": True},
+        format="json",
+    )
+
+    assert response.status_code == 400
+    assert response.json()["error"]["fields"] == {"email": ["올바른 이메일 형식이 아닙니다."]}
+    assert not User.objects.filter(email="abc").exists()
 
 
 def test_register_rejects_duplicate_email():
@@ -79,6 +113,7 @@ def test_register_rejects_duplicate_email():
     )
 
     assert response.status_code == 400
+    assert response.json()["error"]["fields"] == {"email": ["이미 가입된 이메일입니다."]}
 
 
 def test_login_returns_access_and_refresh_tokens():
@@ -123,6 +158,24 @@ def test_refresh_returns_new_access_token():
 
     assert response.status_code == 200
     assert "access" in response.json()
+
+
+def test_get_me_requires_auth():
+    client = APIClient()
+    response = client.get("/api/auth/me")
+
+    assert response.status_code == 401
+
+
+def test_get_me_returns_id_and_email():
+    user = User.objects.create_user(email="me@example.com", password="correct-horse-battery")
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    response = client.get("/api/auth/me")
+
+    assert response.status_code == 200
+    assert response.json() == {"id": user.id, "email": "me@example.com"}
 
 
 def test_delete_me_cascades_favorites_and_marks():

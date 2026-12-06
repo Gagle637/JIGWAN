@@ -31,13 +31,27 @@ def _error_code(exc):
     return "INTERNAL"
 
 
+def _flatten(errors):
+    return [str(item) for item in (errors if isinstance(errors, list) else [errors])]
+
+
 def _error_message(data):
     if isinstance(data, dict):
         detail = data.get("detail")
-        return str(detail) if detail is not None else str(data)
+        if detail is not None:
+            return str(detail)
+        return "; ".join(item for errors in data.values() for item in _flatten(errors))
     if isinstance(data, list):
         return "; ".join(str(item) for item in data)
     return str(data)
+
+
+def _error_fields(data):
+    """ValidationError를 필드 이름이 붙은 dict로 던진 경우(예: {"email": [...]})만 필드별
+    오류를 돌려준다. {"detail": ...} 형태(비-ValidationError 또는 문자열 하나짜리)는 None."""
+    if not isinstance(data, dict) or "detail" in data:
+        return None
+    return {field: _flatten(errors) for field, errors in data.items()}
 
 
 def jigwan_exception_handler(exc, context):
@@ -48,10 +62,12 @@ def jigwan_exception_handler(exc, context):
             {"error": {"code": "INTERNAL", "message": "서버 오류가 발생했습니다."}},
             status=500,
         )
-    response.data = {
-        "error": {
-            "code": _error_code(exc),
-            "message": _error_message(response.data),
-        }
+    error = {
+        "code": _error_code(exc),
+        "message": _error_message(response.data),
     }
+    fields = _error_fields(response.data)
+    if fields is not None:
+        error["fields"] = fields
+    response.data = {"error": error}
     return response

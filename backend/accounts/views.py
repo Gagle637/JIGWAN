@@ -1,5 +1,6 @@
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -43,16 +44,22 @@ class RegisterView(APIView):
         privacy_consent = request.data.get("privacy_consent")
 
         if not email:
-            raise ValidationError("email은 필수입니다.")
+            raise ValidationError({"email": ["email은 필수입니다."]})
+        try:
+            validate_email(email)
+        except DjangoValidationError:
+            raise ValidationError({"email": ["올바른 이메일 형식이 아닙니다."]})
         if privacy_consent is not True:
-            raise ValidationError("개인정보 수집 동의가 필요합니다.")
+            raise ValidationError({"privacy_consent": ["개인정보 수집 동의가 필요합니다."]})
         if User.objects.filter(email__iexact=email).exists():
-            raise ValidationError("이미 가입된 이메일입니다.")
+            raise ValidationError({"email": ["이미 가입된 이메일입니다."]})
 
         try:
-            validate_password(password)
+            # user를 넘겨야 UserAttributeSimilarityValidator가 이메일과 비밀번호의
+            # 유사도를 검사한다(안 넘기면 이 검증기가 조용히 건너뛰어진다).
+            validate_password(password, user=User(email=email))
         except DjangoValidationError as exc:
-            raise ValidationError(list(exc.messages))
+            raise ValidationError({"password": list(exc.messages)})
 
         user = User.objects.create_user(
             email=email, password=password, privacy_consent_at=timezone.now()
@@ -60,8 +67,9 @@ class RegisterView(APIView):
         return Response({"id": user.id, "email": user.email}, status=201)
 
 
-class MeDeleteView(APIView):
-    """DELETE /api/auth/me — 본인 탈퇴(spec 9-1: 탈퇴 시 표시·폴더를 함께 삭제).
+class MeView(APIView):
+    """GET /api/auth/me — 로그인한 내 정보. DELETE /api/auth/me — 본인 탈퇴(spec 9-1: 탈퇴
+    시 표시·폴더를 함께 삭제).
 
     UserBuilding.folder·FavoriteFolder.parent가 PROTECT라 user.delete()의 기본 CASCADE에
     맡기면 Django의 삭제 수집기가 "이 폴더를 참조하는 UserBuilding/하위 폴더가 같은
@@ -70,6 +78,9 @@ class MeDeleteView(APIView):
     """
 
     permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response({"id": request.user.id, "email": request.user.email})
 
     def delete(self, request):
         user = request.user

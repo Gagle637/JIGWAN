@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import { apiFetch } from '@/api/fetch';
+import { userScopedQueryMeta } from '@/lib/queryScope';
 import type { BuildingSearchResponse } from '@/types/building';
 import type { Insight, Radius } from '@/types/insight';
 
@@ -12,6 +13,9 @@ export function insightQueryOptions(buildingId: number, radius: Radius) {
     queryFn: ({ signal }) =>
       apiFetch<Insight>(`/api/buildings/${buildingId}/insight`, { params: { radius }, signal }),
     staleTime: 5 * 60 * 1000,
+    // insight.my가 로그인 사용자마다 달라진다 — useSessionQuerySync가 로그인·로그아웃 시
+    // 이 메타로 태그된 쿼리만 지우거나 다시 받는다.
+    meta: userScopedQueryMeta,
   });
 }
 

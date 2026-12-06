@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from 'react-router-dom';
 
-import { ApiError } from '@/api/fetch';
+import { ApiError, restoreSession } from '@/api/fetch';
+import { useSessionQuerySync } from '@/features/auth/useSessionQuerySync';
 
 import { router } from './router';
 
@@ -19,9 +21,18 @@ const queryClient = new QueryClient({
   },
 });
 
+function SessionEffects() {
+  useSessionQuerySync();
+  useEffect(() => {
+    restoreSession();
+  }, []);
+  return null;
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <SessionEffects />
       <RouterProvider router={router} />
     </QueryClientProvider>
   );

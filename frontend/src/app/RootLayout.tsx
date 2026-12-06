@@ -1,10 +1,25 @@
-import { Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
+
+import { useIsAuthenticated } from '@/features/auth/useAuthSession';
 
 export function RootLayout() {
+  const isAuthenticated = useIsAuthenticated();
+
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex items-center border-b border-border px-4 py-2">
+      <header className="flex items-center justify-between border-b border-border px-4 py-2">
         <span className="font-semibold text-foreground">지관</span>
+        {isAuthenticated
+          ? (
+              <Link className="text-sm text-foreground-muted hover:text-foreground" to="/me">
+                마이페이지
+              </Link>
+            )
+          : (
+              <Link className="text-sm text-foreground-muted hover:text-foreground" to="/login">
+                로그인
+              </Link>
+            )}
       </header>
       <main className="flex-1 overflow-hidden">
         <Outlet />

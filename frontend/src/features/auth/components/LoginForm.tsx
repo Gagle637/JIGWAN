@@ -1,0 +1,78 @@
+import type { FormEvent } from 'react';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+
+import { ApiError } from '@/api/fetch';
+import { Button } from '@/components/ui/Button';
+import { Card } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
+
+import { useLoginMutation } from '../queries';
+import { sanitizeRedirectTarget } from '../redirectTarget';
+
+function loginErrorMessage(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'UNAUTHORIZED') {
+    return '이메일 또는 비밀번호가 맞지 않아요.';
+  }
+  return error instanceof Error ? error.message : '로그인에 실패했어요.';
+}
+
+export function LoginForm() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const loginMutation = useLoginMutation();
+  const [email, setEmail] = useState(searchParams.get('email') ?? '');
+  const [password, setPassword] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setFormError(null);
+
+    loginMutation.mutate(
+      { email, password },
+      {
+        onSuccess: () => {
+          const redirect = sanitizeRedirectTarget(searchParams.get('redirect'));
+          navigate(redirect, { replace: true });
+        },
+        onError: (error) => setFormError(loginErrorMessage(error)),
+      },
+    );
+  }
+
+  return (
+    <Card title="로그인" className="mx-auto mt-10 w-full max-w-sm">
+      <form className="space-y-3" onSubmit={handleSubmit}>
+        {formError && <p className="text-sm text-danger">{formError}</p>}
+        <div>
+          <label className="mb-1 block text-sm text-foreground-muted" htmlFor="login-email">
+            이메일
+          </label>
+          <Input
+            id="login-email"
+            type="email"
+            className="w-full"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm text-foreground-muted" htmlFor="login-password">
+            비밀번호
+          </label>
+          <Input
+            id="login-password"
+            type="password"
+            className="w-full"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </div>
+        <Button type="submit" className="w-full" disabled={loginMutation.isPending}>
+          로그인
+        </Button>
+      </form>
+    </Card>
+  );
+}

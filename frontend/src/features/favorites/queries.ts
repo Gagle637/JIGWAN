@@ -2,7 +2,6 @@ import type { Query, QueryClient } from '@tanstack/react-query';
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiFetch } from '@/api/fetch';
-import { isFolderOrDescendantDeleted } from '@/features/favorites/folderTree';
 import type { FolderFilter } from '@/features/favorites/store';
 import { useFavoritesStore } from '@/features/favorites/store';
 import {
@@ -141,16 +140,15 @@ export function useDeleteFolderMutation() {
   return useMutation({
     mutationFn: (folderId: number) => apiFetch<void>(`/api/me/favorites/${folderId}`, { method: 'DELETE' }),
     onSuccess: (_data, folderId) => {
-      const treeBeforeDelete = queryClient.getQueryData<FolderTreeNode[]>(foldersQueryOptions().queryKey) ?? [];
+      // 선택을 먼저 '전체'로 되돌린 다음 invalidate해야, 지운 폴더 id로 나가는
+      // /api/me/buildings?folder_id= 재요청(지도용·목록용)이 서버에 404로 남지 않는다.
+      if (useFavoritesStore.getState().selectedFolderFilter === folderId) {
+        useFavoritesStore.getState().setSelectedFolderFilter('all');
+      }
 
       invalidateFolderTree(queryClient);
       invalidateMeBuildings(queryClient);
       invalidateAllInsight(queryClient);
-
-      const selectedFilter = useFavoritesStore.getState().selectedFolderFilter;
-      if (isFolderOrDescendantDeleted(treeBeforeDelete, folderId, selectedFilter)) {
-        useFavoritesStore.getState().setSelectedFolderFilter('all');
-      }
     },
   });
 }

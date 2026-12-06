@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 
-import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
+import { onLoggedOut, useIsAuthenticated, useIsRestoringSession } from '@/api/session';
 import { isUserScopedQuery } from '@/lib/queryScope';
 
 interface SessionSnapshot {
@@ -16,17 +16,19 @@ export function useSessionQuerySync(): void {
   const previousRef = useRef<SessionSnapshot>({ isAuthenticated, isRestoring });
 
   useEffect(() => {
+    // removeQueries가 아니라 resetQueries를 쓴다 — 캐시만 지우면 화면에 떠 있는 쿼리는
+    // 다시 받아오지 않아서, refresh 실패로 세션이 끊겨도 패널이 로그인 때 받은 응답
+    // (my 포함)을 계속 보여준다. resetQueries는 활성 쿼리를 비로그인 상태로 다시 받는다.
+    return onLoggedOut(() => {
+      queryClient.resetQueries({ predicate: (query) => isUserScopedQuery(query.meta) });
+    });
+  }, [queryClient]);
+
+  useEffect(() => {
     const previous = previousRef.current;
-    const justLoggedOut = previous.isAuthenticated && !isAuthenticated;
     const justLoggedIn = !previous.isAuthenticated && isAuthenticated;
     const restoreJustFinished = previous.isRestoring && !isRestoring;
 
-    if (justLoggedOut) {
-      // removeQueries가 아니라 resetQueries를 쓴다 — 캐시만 지우면 화면에 떠 있는 쿼리는
-      // 다시 받아오지 않아서, refresh 실패로 세션이 끊겨도 패널이 로그인 때 받은 응답
-      // (my 포함)을 계속 보여준다. resetQueries는 활성 쿼리를 비로그인 상태로 다시 받는다.
-      queryClient.resetQueries({ predicate: (query) => isUserScopedQuery(query.meta) });
-    }
     if (justLoggedIn || restoreJustFinished) {
       // refetchQueries가 아니라 invalidateQueries를 쓴다 — 활성 쿼리를 바로 다시 받아오는
       // 것뿐 아니라, 지금 화면에 없는 쿼리도 stale로 표시해둬야 다음에 마운트될 때

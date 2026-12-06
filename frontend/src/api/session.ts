@@ -116,3 +116,23 @@ export function clearSession(): void {
 export function finishRestoring(): void {
   useSessionStore.getState().finishRestoring();
 }
+
+type LoggedOutListener = () => void;
+
+const loggedOutListeners = new Set<LoggedOutListener>();
+let previousRefreshTokenForLogout = useSessionStore.getState().refreshToken;
+
+useSessionStore.subscribe((state) => {
+  const justLoggedOut = previousRefreshTokenForLogout !== null && state.refreshToken === null;
+  previousRefreshTokenForLogout = state.refreshToken;
+  if (justLoggedOut) {
+    for (const listener of loggedOutListeners) listener();
+  }
+});
+
+// "방금 로그아웃됨"(버튼 로그아웃·refresh 실패 둘 다 refreshToken이 null로 바뀐다) 판정을
+// 여기 한 곳에만 둔다 — features/auth·favorites가 각자 따로 구현하면 판정이 어긋날 수 있다.
+export function onLoggedOut(listener: LoggedOutListener): () => void {
+  loggedOutListeners.add(listener);
+  return () => loggedOutListeners.delete(listener);
+}

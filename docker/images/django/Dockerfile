@@ -20,7 +20,8 @@ WORKDIR /app/backend
 
 COPY backend/requirements/base.txt requirements/base.txt
 COPY backend/requirements/dev.txt requirements/dev.txt
-RUN pip install --no-cache-dir -r requirements/dev.txt
+COPY backend/requirements/constraints.txt requirements/constraints.txt
+RUN pip install --no-cache-dir -r requirements/dev.txt -c requirements/constraints.txt
 
 # django.contrib.gis가 ctypes로 같은 GDAL을 찾는지도 확인(settings 없이 최소 구성으로)
 RUN python -c "import django; from django.conf import settings; settings.configure(); \

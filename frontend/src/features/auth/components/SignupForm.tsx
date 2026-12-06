@@ -33,7 +33,7 @@ export function SignupForm() {
     registerMutation.mutate(
       { email, password, privacy_consent: privacyConsent },
       {
-        onSuccess: () => navigate(`/login?email=${encodeURIComponent(email)}`, { replace: true }),
+        onSuccess: () => navigate('/login', { replace: true, state: { email } }),
         onError: (error) => {
           if (error instanceof ApiError && error.fields) {
             setFieldErrors(error.fields);

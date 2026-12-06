@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApiError } from '@/api/fetch';
 import { Button } from '@/components/ui/Button';
@@ -9,6 +9,21 @@ import { Input } from '@/components/ui/Input';
 
 import { useLoginMutation } from '../queries';
 import { sanitizeRedirectTarget } from '../redirectTarget';
+
+interface LoginLocationState {
+  email?: string;
+}
+
+function hasEmailState(state: unknown): state is LoginLocationState {
+  return typeof state === 'object' && state !== null;
+}
+
+function prefillEmailFrom(state: unknown): string {
+  if (hasEmailState(state) && typeof state.email === 'string') {
+    return state.email;
+  }
+  return '';
+}
 
 function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'UNAUTHORIZED') {
@@ -19,9 +34,10 @@ function loginErrorMessage(error: unknown): string {
 
 export function LoginForm() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const loginMutation = useLoginMutation();
-  const [email, setEmail] = useState(searchParams.get('email') ?? '');
+  const [email, setEmail] = useState(() => prefillEmailFrom(location.state));
   const [password, setPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 

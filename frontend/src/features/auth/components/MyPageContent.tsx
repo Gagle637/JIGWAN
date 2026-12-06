@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 
 import { clearSession } from '@/api/session';
@@ -16,23 +15,20 @@ export function MyPageContent() {
   const deleteAccountMutation = useDeleteAccountMutation();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
 
-  function handleLogout() {
-    // clearSession을 flushSync로 감싸 ProtectedRoute가 /me에 머무른 채로 먼저
-    // 리렌더되고 "/login"으로 리다이렉트하는 것까지 동기적으로 끝내버린다. 그 다음에
-    // 우리가 "/"로 navigate하면 그게 마지막 history 변경이 되어 최종적으로 이긴다.
-    flushSync(() => {
-      logout();
-    });
-    navigate('/', { replace: true });
+  async function handleLogout() {
+    // flushSync: true가 없으면 navigate()가 라우터 내부 상태만 "/"로 바꿔둔 채
+    // 끝나고, 화면에 커밋되는 건 비동기라 아직 /me인 채로 남아 있다. 그 틈에
+    // clearSession으로 isAuthenticated가 false가 되면 ProtectedRoute가 그 "/me"
+    // 기준으로 먼저 "/login"으로 리다이렉트해버리고, 그 기록이 뒤로 가기에 남는다.
+    await navigate('/', { replace: true, flushSync: true });
+    logout();
   }
 
   function handleDelete() {
     deleteAccountMutation.mutate(undefined, {
-      onSuccess: () => {
-        flushSync(() => {
-          clearSession();
-        });
-        navigate('/', { replace: true });
+      onSuccess: async () => {
+        await navigate('/', { replace: true, flushSync: true });
+        clearSession();
       },
     });
   }

@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { ErrorState } from '@/components/ui/ErrorState';
 import { BeforeAfterSwipeControl } from '@/features/building/components/BeforeAfterSwipeControl';
@@ -23,6 +24,9 @@ import { LayerOverlays } from '@/features/map/components/LayerOverlays';
 import { MapProvider } from '@/features/map/components/MapProvider';
 import { TitilerZoomHint } from '@/features/map/components/TitilerZoomHint';
 import { useLayersQuery } from '@/features/map/queries';
+import { ReportDetail } from '@/features/report/components/ReportDetail/ReportDetail';
+import { ReportList } from '@/features/report/components/ReportList/ReportList';
+import { useReportSelection } from '@/features/report/useReportSelection';
 
 type MapZoomOffsetStyle = CSSProperties & { '--zoom-right-offset': string };
 
@@ -30,7 +34,33 @@ const zoomRightMarginPx = 16;
 
 export function MapPage() {
   const { isError, refetch } = useLayersQuery();
-  const { buildingId, select } = useBuildingSelection();
+  const { buildingId, radius, select } = useBuildingSelection();
+  const { reportId, openReport, closeReport } = useReportSelection();
+
+  const previousBuildingIdRef = useRef(buildingId);
+  useEffect(() => {
+    const previousBuildingId = previousBuildingIdRef.current;
+    previousBuildingIdRef.current = buildingId;
+    // 리포트를 연 채 다른 건물을 고르거나(b가 바뀜) 패널을 닫으면(buildingId가 null) 엉뚱한
+    // 건물의 리포트가 새 패널에 뜨는 것을 막는다. 첫 렌더(진입 시 ?b=&report=)에는 안 바뀐다.
+    if (previousBuildingId !== buildingId && reportId !== null) {
+      closeReport();
+    }
+  }, [buildingId, reportId, closeReport]);
+
+  const reportListSlot = buildingId !== null
+    ? <ReportList buildingId={buildingId} radius={radius} onOpenReport={openReport} />
+    : null;
+  const reportDetailSlot = buildingId !== null && reportId !== null
+    ? (
+        <ReportDetail
+          buildingId={buildingId}
+          reportId={reportId}
+          onBack={closeReport}
+          onRetry={(newReportId) => openReport(newReportId, { replace: true })}
+        />
+      )
+    : null;
 
   const zoomRightOffsetPx
     = buildingId !== null ? buildingPanelWidthPx + zoomRightMarginPx * 2 : zoomRightMarginPx;
@@ -51,7 +81,7 @@ export function MapPage() {
       <BeforeAfterSwipeLayer />
       <BeforeAfterSwipeControl />
       <MapPanOnSelection />
-      <BuildingPanel />
+      <BuildingPanel reportListSlot={reportListSlot} reportDetailSlot={reportDetailSlot} />
       <BuildingSearch />
       <LayerControl />
       <FavoritesPanel onSelectBuilding={select} />

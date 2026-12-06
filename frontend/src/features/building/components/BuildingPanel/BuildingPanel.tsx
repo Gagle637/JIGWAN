@@ -1,9 +1,11 @@
+import type { ReactNode } from 'react';
+
 import { ApiError } from '@/api/fetch';
 import { Button } from '@/components/ui/Button';
-import { formatDateTime } from '@/features/building/format';
 import { buildingPanelWidthPx } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { formatDateTime } from '@/lib/formatDateTime';
 
 import { ChangeCard } from './ChangeCard';
 import { CrimeCard } from './CrimeCard';
@@ -11,6 +13,11 @@ import { GreenCard } from './GreenCard';
 import { MyMarkCard } from './MyMarkCard';
 import { SpecCard } from './SpecCard';
 import { TradesCard } from './TradesCard';
+
+interface BuildingPanelProps {
+  reportListSlot: ReactNode;
+  reportDetailSlot: ReactNode;
+}
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -20,7 +27,7 @@ function errorMessage(error: unknown): string {
   return '건물 정보를 불러올 수 없어요.';
 }
 
-export function BuildingPanel() {
+export function BuildingPanel({ reportListSlot, reportDetailSlot }: BuildingPanelProps) {
   const { buildingId, radius, setRadius, clear } = useBuildingSelection();
   const { data: insight, isPending, isFetching, isError, error } = useInsightQuery(
     buildingId,
@@ -28,6 +35,17 @@ export function BuildingPanel() {
   );
 
   if (buildingId === null) return null;
+
+  if (reportDetailSlot) {
+    return (
+      <aside
+        className="absolute top-4 right-4 bottom-4 overflow-y-auto rounded-md border border-border bg-surface p-4"
+        style={{ width: buildingPanelWidthPx }}
+      >
+        {reportDetailSlot}
+      </aside>
+    );
+  }
 
   return (
     <aside
@@ -70,6 +88,7 @@ export function BuildingPanel() {
             <ChangeCard insight={insight} />
             <TradesCard insight={insight} />
             <CrimeCard insight={insight} />
+            {reportListSlot}
           </div>
           <dl className="mt-4 space-y-1 border-t border-border pt-3 text-xs text-foreground-muted">
             <div className="flex justify-between">

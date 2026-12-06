@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
 import { Input } from '@/components/ui/Input';
+import { Textarea } from '@/components/ui/Textarea';
 import { mergeMark } from '@/features/building/mergeMark';
 import { useDeleteMarkMutation, useSaveMarkMutation } from '@/features/building/queries';
 import { cn } from '@/lib/cn';
@@ -111,9 +112,9 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
         <label className="mb-1 block text-sm text-foreground-muted" htmlFor="my-mark-memo">
           메모
         </label>
-        <textarea
+        <Textarea
           id="my-mark-memo"
-          className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-primary"
+          className="w-full"
           rows={3}
           value={memoDraft}
           maxLength={memoMaxLength}

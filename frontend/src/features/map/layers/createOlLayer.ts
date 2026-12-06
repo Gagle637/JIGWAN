@@ -63,7 +63,9 @@ export function createOlLayer(def: DrawableMapLayer, options: CreateOlLayerOptio
         zIndex: options.zIndex,
         minZoom: toOlMinZoom(def.min_zoom),
         maxZoom: def.max_zoom ?? undefined,
-        opacity: def.opacity,
+        // def.opacity를 쓰지 않는다: 외부 WMS 타일은 이미 자체 alpha가 매우 낮아
+        // (예: crime_hotspot 원본 픽셀 alpha 최대 ~60%) 추가로 곱하면 거의 안 보인다.
+        opacity: 1,
         slug: def.slug,
       });
     default: {

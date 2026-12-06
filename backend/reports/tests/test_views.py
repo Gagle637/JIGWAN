@@ -1,12 +1,32 @@
+from datetime import timedelta
+
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from accounts.models import User
 from buildings.models import Building
 from reports import views as reports_views
 from reports.models import Report
+from reports.stale import STALE_GENERATING_MESSAGE, stale_generating_threshold_seconds
 
 pytestmark = pytest.mark.django_db
+
+
+def _make_stale_generating_report(user, building, **overrides):
+    report = Report.objects.create(
+        user=user,
+        building=building,
+        radius_m=500,
+        report_type=Report.ReportType.TEMPLATE,
+        input_snapshot={},
+        status=Report.Status.GENERATING,
+        **overrides,
+    )
+    stale_created_at = timezone.now() - timedelta(seconds=stale_generating_threshold_seconds() + 10)
+    Report.objects.filter(id=report.id).update(created_at=stale_created_at)
+    report.refresh_from_db()
+    return report
 
 
 def _square_wkt(lon, lat, size=0.001):
@@ -149,6 +169,46 @@ def test_post_rejected_after_daily_limit():
             input_snapshot={},
             status=Report.Status.READY,
         )
+    client = _authed(user)
+
+    response = client.post(
+        f"/api/buildings/{building.id}/reports",
+        {"radius_m": 500, "report_type": "template"},
+        format="json",
+    )
+
+    assert response.status_code == 429
+
+
+def test_post_allowed_when_only_generating_report_is_stale():
+    user = _make_user()
+    building = _make_building(building_key="RVB7S", gis_bldg_id="RVB7S", pnu="3011010300101530060")
+    stale_report = _make_stale_generating_report(user, building)
+    client = _authed(user)
+
+    response = client.post(
+        f"/api/buildings/{building.id}/reports",
+        {"radius_m": 500, "report_type": "template"},
+        format="json",
+    )
+
+    assert response.status_code == 202
+    stale_report.refresh_from_db()
+    assert stale_report.status == Report.Status.FAILED
+    assert stale_report.payload == {"error": STALE_GENERATING_MESSAGE}
+
+
+def test_post_still_rejected_when_generating_report_is_recent():
+    user = _make_user()
+    building = _make_building(building_key="RVB7R", gis_bldg_id="RVB7R", pnu="3011010300101530061")
+    Report.objects.create(
+        user=user,
+        building=building,
+        radius_m=500,
+        report_type=Report.ReportType.TEMPLATE,
+        input_snapshot={},
+        status=Report.Status.GENERATING,
+    )
     client = _authed(user)
 
     response = client.post(
@@ -352,6 +412,63 @@ def test_get_nonexistent_report_returns_404():
     response = client.get("/api/reports/999999")
 
     assert response.status_code == 404
+
+
+def test_get_building_reports_shows_stale_generating_as_failed():
+    user = _make_user()
+    building = _make_building(
+        building_key="RVBE", gis_bldg_id="RVBE", pnu="3011010300101530052"
+    )
+    stale_report = _make_stale_generating_report(user, building)
+    client = _authed(user)
+
+    response = client.get(f"/api/buildings/{building.id}/reports")
+    item = next(r for r in response.json() if r["id"] == stale_report.id)
+
+    assert item["status"] == "failed"
+    stale_report.refresh_from_db()
+    assert stale_report.status == Report.Status.FAILED
+
+
+def test_get_report_detail_marks_stale_generating_as_failed():
+    user = _make_user()
+    building = _make_building(
+        building_key="RVBF", gis_bldg_id="RVBF", pnu="3011010300101530053"
+    )
+    report = _make_stale_generating_report(user, building)
+    client = _authed(user)
+
+    response = client.get(f"/api/reports/{report.id}")
+    body = response.json()
+
+    assert body["status"] == "failed"
+    assert body["error"] == STALE_GENERATING_MESSAGE
+    report.refresh_from_db()
+    assert report.status == Report.Status.FAILED
+    assert report.payload == {"error": STALE_GENERATING_MESSAGE}
+
+
+def test_get_report_detail_leaves_recent_generating_as_is():
+    user = _make_user()
+    building = _make_building(
+        building_key="RVBG", gis_bldg_id="RVBG", pnu="3011010300101530054"
+    )
+    report = Report.objects.create(
+        user=user,
+        building=building,
+        radius_m=500,
+        report_type=Report.ReportType.TEMPLATE,
+        input_snapshot={},
+        status=Report.Status.GENERATING,
+    )
+    client = _authed(user)
+
+    response = client.get(f"/api/reports/{report.id}")
+    body = response.json()
+
+    assert body["status"] == "generating"
+    report.refresh_from_db()
+    assert report.status == Report.Status.GENERATING
 
 
 def test_delete_report_removes_it():

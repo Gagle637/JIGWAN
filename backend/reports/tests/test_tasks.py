@@ -1,12 +1,25 @@
+from datetime import timedelta
+
 import pytest
+from django.utils import timezone
 
 from buildings.models import Building
 from accounts.models import User
+from core.exceptions import ExternalCallError
 from reports import tasks as tasks_module
 from reports.generation import ReportGenerationFailed
 from reports.models import Report
+from reports.stale import STALE_GENERATING_MESSAGE, stale_generating_threshold_seconds
 
 pytestmark = pytest.mark.django_db
+
+_READY_PAYLOAD = {
+    "summary_3lines": ["a", "b", "c"],
+    "living_view": "x",
+    "investment_view": "y",
+    "risks": [],
+    "evidence": [],
+}
 
 
 def _square_wkt(lon, lat, size=0.001):
@@ -74,4 +87,81 @@ def test_generate_report_saves_failed_status_and_error_on_generation_failure(mon
     report.refresh_from_db()
     assert report.status == Report.Status.FAILED
     assert report.model is None
-    assert report.payload == {"error": "검증 3회 실패: 금지어 포함"}
+    assert report.payload["error"] == tasks_module.VALIDATION_FAILED_MESSAGE
+    assert report.payload["error_detail"] == "검증 3회 실패: 금지어 포함"
+
+
+def test_generate_report_saves_failed_with_connection_message_on_unexpected_exception(monkeypatch):
+    report = _make_report()
+
+    def fake_run_generation(r):
+        raise ExternalCallError("LLM 타임아웃: timed out")
+
+    monkeypatch.setattr(tasks_module, "run_generation", fake_run_generation)
+
+    tasks_module.generate_report(report.id)
+
+    report.refresh_from_db()
+    assert report.status == Report.Status.FAILED
+    assert report.payload["error"] == tasks_module.CONNECTION_FAILED_MESSAGE
+    assert "LLM 타임아웃" in report.payload["error_detail"]
+
+
+def test_generate_report_ends_quietly_when_report_already_deleted():
+    tasks_module.generate_report(999999)  # 예외 없이 끝나야 한다
+
+
+def test_generate_report_ends_without_overwriting_when_report_deleted_during_generation(monkeypatch):
+    report = _make_report()
+    report_id = report.id
+
+    def fake_run_generation(r):
+        Report.objects.filter(id=r.id).delete()
+        return _READY_PAYLOAD, "gpt-oss-20b"
+
+    monkeypatch.setattr(tasks_module, "run_generation", fake_run_generation)
+
+    tasks_module.generate_report(report_id)  # 예외 없이 끝나야 한다
+
+    assert not Report.objects.filter(id=report_id).exists()
+
+
+def test_generate_report_skips_generation_when_already_failed_by_staleness(monkeypatch):
+    report = _make_report()
+    stale_created_at = timezone.now() - timedelta(seconds=stale_generating_threshold_seconds() + 10)
+    Report.objects.filter(id=report.id).update(created_at=stale_created_at)
+
+    called = False
+
+    def fake_run_generation(r):
+        nonlocal called
+        called = True
+        return _READY_PAYLOAD, "gpt-oss-20b"
+
+    monkeypatch.setattr(tasks_module, "run_generation", fake_run_generation)
+
+    tasks_module.generate_report(report.id)
+
+    assert called is False  # gpu 큐에서 기다리는 동안 이미 오래됨으로 끝났으니 생성 자체를 건너뛴다
+    report.refresh_from_db()
+    assert report.status == Report.Status.FAILED
+    assert report.payload == {"error": STALE_GENERATING_MESSAGE}
+
+
+def test_generate_report_does_not_overwrite_if_status_changed_during_generation(monkeypatch):
+    report = _make_report()
+
+    def fake_run_generation(r):
+        # 생성 도중 다른 경로(동시 정리 등)로 이미 failed가 된 상황을 흉내낸다.
+        Report.objects.filter(id=r.id).update(
+            status=Report.Status.FAILED, payload={"error": "다른 경로에서 실패 처리됨"}
+        )
+        return _READY_PAYLOAD, "gpt-oss-20b"
+
+    monkeypatch.setattr(tasks_module, "run_generation", fake_run_generation)
+
+    tasks_module.generate_report(report.id)
+
+    report.refresh_from_db()
+    assert report.status == Report.Status.FAILED
+    assert report.payload == {"error": "다른 경로에서 실패 처리됨"}

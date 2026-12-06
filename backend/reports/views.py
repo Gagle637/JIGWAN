@@ -13,6 +13,7 @@ from .models import Report
 from .prompts import version_for
 from .quota import check_quota
 from .snapshot import build_demo_report_input, build_report_input
+from .stale import fail_if_stale, fail_stale_generating_reports_for_user
 from .tasks import generate_report
 
 
@@ -74,6 +75,8 @@ class BuildingReportsView(APIView):
 
     def get(self, request, building_id):
         building = _get_building(building_id)
+        # 안 그러면 워커가 죽거나 재시작돼 결론을 못 낸 리포트가 목록에 계속 "생성 중"으로 남는다.
+        fail_stale_generating_reports_for_user(request.user)
         reports = Report.objects.filter(user=request.user, building=building).order_by(
             "-created_at"
         )
@@ -149,6 +152,7 @@ class ReportDetailView(APIView):
 
     def get(self, request, report_id):
         report = _get_owned_report(report_id, request.user)
+        report = fail_if_stale(report)
         return Response(_serialize_detail(report))
 
     def delete(self, request, report_id):

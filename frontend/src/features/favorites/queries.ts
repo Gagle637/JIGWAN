@@ -53,6 +53,15 @@ function invalidateAllInsight(queryClient: QueryClient): void {
   queryClient.invalidateQueries({ predicate: (query) => matchesPrefix(query, insightQueryKeyAllPrefix) });
 }
 
+// 지운 폴더 키의 쿼리(지도용 bbox 버전, 목록용 bbox 없는 버전)를 invalidate보다 먼저 캐시에서
+// 아예 빼야 한다 — 그래야 선택이 바뀌기 전에 아직 그 키를 보고 있는 활성 쿼리를
+// invalidateQueries가 다시 받아와 지운 id로 서버까지 요청을 보내는 일이 없다.
+function removeMeBuildingsQueriesForFolder(queryClient: QueryClient, folderId: number): void {
+  queryClient.removeQueries({
+    predicate: (query) => matchesPrefix(query, meBuildingsQueryKeyPrefix) && query.queryKey[2] === folderId,
+  });
+}
+
 function folderIdParam(filter: FolderFilter): string | undefined {
   if (filter === 'all') return undefined;
   if (filter === 'unfiled') return 'null';
@@ -140,6 +149,8 @@ export function useDeleteFolderMutation() {
   return useMutation({
     mutationFn: (folderId: number) => apiFetch<void>(`/api/me/favorites/${folderId}`, { method: 'DELETE' }),
     onSuccess: (_data, folderId) => {
+      removeMeBuildingsQueriesForFolder(queryClient, folderId);
+
       // 선택을 먼저 '전체'로 되돌린 다음 invalidate해야, 지운 폴더 id로 나가는
       // /api/me/buildings?folder_id= 재요청(지도용·목록용)이 서버에 404로 남지 않는다.
       if (useFavoritesStore.getState().selectedFolderFilter === folderId) {

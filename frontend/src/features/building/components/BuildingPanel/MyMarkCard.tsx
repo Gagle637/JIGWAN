@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
+import { ApiError } from '@/api/fetch';
 import { useIsAuthenticated } from '@/api/session';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
 import { Input } from '@/components/ui/Input';
 import { mergeMark } from '@/features/building/mergeMark';
 import { useDeleteMarkMutation, useSaveMarkMutation } from '@/features/building/queries';
@@ -30,6 +32,11 @@ function toNullableTrimmed(value: string): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+function markErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return '저장하지 못했어요. 잠시 후 다시 시도해주세요.';
+}
+
 function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
   const saveMutation = useSaveMarkMutation(buildingId);
   const deleteMutation = useDeleteMarkMutation(buildingId);
@@ -38,7 +45,7 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
   const [clearConfirming, setClearConfirming] = useState(false);
 
   const isSaving = saveMutation.isPending || deleteMutation.isPending;
-  const hasError = saveMutation.isError || deleteMutation.isError;
+  const activeError = saveMutation.error ?? deleteMutation.error;
 
   function saveMark(patch: Partial<Mark>) {
     setClearConfirming(false);
@@ -65,7 +72,7 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
 
   return (
     <Card title="내 표시">
-      {hasError && <p className="text-sm text-danger">저장하지 못했어요. 잠시 후 다시 시도해주세요.</p>}
+      {activeError && <p className="text-sm text-danger">{markErrorMessage(activeError)}</p>}
 
       <label className="flex items-center gap-2 text-sm text-foreground">
         <input
@@ -77,32 +84,13 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
         즐겨찾기
       </label>
 
-      <div className="mt-2 flex flex-wrap gap-2">
-        {favoritePaletteColors.map((color) => (
-          <button
-            key={color}
-            type="button"
-            aria-label={color}
-            disabled={isSaving}
-            onClick={() => saveMark({ color })}
-            className={cn(
-              'h-6 w-6 rounded-full border-2',
-              my.color === color ? 'border-foreground' : 'border-transparent',
-            )}
-            style={{ backgroundColor: color }}
-          />
-        ))}
-        <button
-          type="button"
+      <div className="mt-2">
+        <ColorSwatchPicker
+          colors={favoritePaletteColors}
+          value={my.color}
           disabled={isSaving}
-          onClick={() => saveMark({ color: null })}
-          className={cn(
-            'h-6 rounded-full border-2 bg-surface-muted px-2 text-[10px] text-foreground-muted',
-            my.color === null ? 'border-foreground' : 'border-transparent',
-          )}
-        >
-          없음
-        </button>
+          onChange={(color) => saveMark({ color })}
+        />
       </div>
 
       <div className="mt-3">

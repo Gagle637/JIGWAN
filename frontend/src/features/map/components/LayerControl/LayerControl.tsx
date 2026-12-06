@@ -1,12 +1,12 @@
 import { Button } from '@/components/ui/Button';
-import { useLayerPanelStore } from '@/features/map/store';
 import { cn } from '@/lib/cn';
+import { useFloatingPanelStore } from '@/lib/floatingPanelStore';
 
 import { LayerPanelList } from './LayerPanelList';
 
 export function LayerControl() {
-  const isOpen = useLayerPanelStore((state) => state.isOpen);
-  const togglePanel = useLayerPanelStore((state) => state.togglePanel);
+  const isOpen = useFloatingPanelStore((state) => state.openPanel === 'layers');
+  const togglePanel = useFloatingPanelStore((state) => state.togglePanel);
 
   return (
     <div className="absolute top-14 left-4 z-20">
@@ -19,7 +19,7 @@ export function LayerControl() {
         variant={isOpen ? 'primary' : 'ghost'}
         size="sm"
         className={cn('shadow-sm', !isOpen && 'border border-border bg-surface')}
-        onClick={togglePanel}
+        onClick={() => togglePanel('layers')}
       >
         레이어
       </Button>

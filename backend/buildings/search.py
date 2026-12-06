@@ -1,6 +1,8 @@
 """건물명·동명·'법정동명 지번' 검색(pg_trgm). 건물명은 6.9%만 있어 지번 검색이 기본 경로다."""
 from django.db import connection
 
+from buildings.address import format_building_address
+
 SEARCH_LIMIT = 20
 
 _SEARCH_SQL = """
@@ -31,7 +33,7 @@ def search_buildings(q: str, limit: int = SEARCH_LIMIT) -> list[dict]:
 
     results = []
     for row in rows:
-        address = f"{row['bjd_name'] or ''} {row['jibun'] or ''}".strip() or None
+        address = format_building_address(row['bjd_name'], row['jibun'])
         results.append(
             {
                 "id": row["id"],

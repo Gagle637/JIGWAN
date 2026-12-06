@@ -1,0 +1,166 @@
+import { useState } from 'react';
+import { faEye, faEyeSlash, faPalette, faPen, faRightLeft, faTrash } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+
+import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
+import { apiErrorMessage } from '@/features/favorites/apiErrorMessage';
+import { flattenFolderTree } from '@/features/favorites/folderTree';
+import { useDeleteFolderMutation, useUpdateFolderMutation } from '@/features/favorites/queries';
+import { useFavoritesStore } from '@/features/favorites/store';
+import { cn } from '@/lib/cn';
+import { favoritePaletteColors } from '@/lib/favoriteColors';
+import type { FavoriteFolderNode, FolderTreeNode } from '@/types/favorite';
+
+interface FolderRowProps {
+  folder: FavoriteFolderNode;
+  depth: number;
+  tree: FolderTreeNode[];
+}
+
+const iconButtonClass = 'rounded p-1 text-foreground-muted hover:bg-surface-muted';
+
+export function FolderRow({ folder, depth, tree }: FolderRowProps) {
+  const selectedFolderFilter = useFavoritesStore((state) => state.selectedFolderFilter);
+  const setSelectedFolderFilter = useFavoritesStore((state) => state.setSelectedFolderFilter);
+  const updateMutation = useUpdateFolderMutation(folder.id);
+  const deleteMutation = useDeleteFolderMutation();
+
+  const [nameDraft, setNameDraft] = useState(folder.name);
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [isPickingColor, setIsPickingColor] = useState(false);
+  const [isPickingParent, setIsPickingParent] = useState(false);
+  const [deleteConfirming, setDeleteConfirming] = useState(false);
+
+  const isSelected = selectedFolderFilter === folder.id;
+  const error = updateMutation.error ?? deleteMutation.error;
+  const parentOptions = flattenFolderTree(tree);
+
+  function submitName() {
+    const trimmed = nameDraft.trim();
+    if (trimmed && trimmed !== folder.name) {
+      updateMutation.mutate({ name: trimmed });
+    }
+    setIsEditingName(false);
+  }
+
+  function handleDelete() {
+    if (!deleteConfirming) {
+      setDeleteConfirming(true);
+      return;
+    }
+    setDeleteConfirming(false);
+    deleteMutation.mutate(folder.id);
+  }
+
+  return (
+    <li>
+      <div
+        className={cn(
+          'flex items-center gap-1 rounded-md px-2 py-1',
+          isSelected ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-surface-muted',
+        )}
+        style={{ paddingLeft: `${depth * 16 + 8}px` }}
+      >
+        {isEditingName
+          ? (
+              <input
+                autoFocus
+                className="min-w-0 flex-1 rounded border border-border bg-surface px-1 text-sm text-foreground"
+                value={nameDraft}
+                onChange={(event) => setNameDraft(event.target.value)}
+                onBlur={submitName}
+                onKeyDown={(event) => event.key === 'Enter' && submitName()}
+              />
+            )
+          : (
+              <button type="button" className="min-w-0 flex-1 truncate text-left text-sm" onClick={() => setSelectedFolderFilter(folder.id)}>
+                {folder.color && (
+                  <span
+                    className="mr-1 inline-block h-2 w-2 rounded-full align-middle"
+                    style={{ backgroundColor: folder.color }}
+                  />
+                )}
+                {folder.name} ({folder.building_count})
+              </button>
+            )}
+
+        <button type="button" aria-label="이름 바꾸기" className={iconButtonClass} onClick={() => setIsEditingName(true)}>
+          <FontAwesomeIcon icon={faPen} className="h-3 w-3" />
+        </button>
+        <button type="button" aria-label="색 바꾸기" className={iconButtonClass} onClick={() => setIsPickingColor((prev) => !prev)}>
+          <FontAwesomeIcon icon={faPalette} className="h-3 w-3" />
+        </button>
+        <button
+          type="button"
+          aria-label={folder.is_hidden ? '폴더 보이기' : '폴더 숨기기'}
+          className={iconButtonClass}
+          onClick={() => updateMutation.mutate({ is_hidden: !folder.is_hidden })}
+        >
+          <FontAwesomeIcon icon={folder.is_hidden ? faEyeSlash : faEye} className="h-3 w-3" />
+        </button>
+        <button
+          type="button"
+          aria-label="다른 폴더로 옮기기"
+          className={iconButtonClass}
+          onClick={() => setIsPickingParent((prev) => !prev)}
+        >
+          <FontAwesomeIcon icon={faRightLeft} className="h-3 w-3" />
+        </button>
+        <button
+          type="button"
+          aria-label={deleteConfirming ? '정말 삭제' : '폴더 삭제'}
+          className={cn(iconButtonClass, deleteConfirming && 'text-danger')}
+          onClick={handleDelete}
+        >
+          <FontAwesomeIcon icon={faTrash} className="h-3 w-3" />
+        </button>
+      </div>
+
+      {deleteConfirming && (
+        <p className="ml-2 text-xs text-danger">하위 폴더와 건물은 상위 폴더로 옮겨집니다. 다시 누르면 삭제됩니다.</p>
+      )}
+      {error && <p className="ml-2 text-xs text-danger">{apiErrorMessage(error)}</p>}
+
+      {isPickingColor && (
+        <div className="ml-2 mt-1">
+          <ColorSwatchPicker
+            colors={favoritePaletteColors}
+            value={folder.color}
+            onChange={(color) => {
+              updateMutation.mutate({ color });
+              setIsPickingColor(false);
+            }}
+          />
+        </div>
+      )}
+
+      {isPickingParent && (
+        <select
+          className="ml-2 mt-1 rounded border border-border bg-surface px-1 text-sm text-foreground"
+          defaultValue=""
+          onChange={(event) => {
+            const value = event.target.value;
+            updateMutation.mutate({ parent_id: value === '' ? null : Number(value) });
+            setIsPickingParent(false);
+          }}
+        >
+          <option value="">최상위</option>
+          {parentOptions.map((option) => (
+            <option key={option.id} value={option.id}>
+              {'　'.repeat(option.depth)}
+              {option.name}
+            </option>
+          ))}
+        </select>
+      )}
+
+      {folder.children.length > 0 && (
+        <ul className="space-y-0.5">
+          {folder.children.map((child) => (
+            <FolderRow key={child.id} folder={child} depth={depth + 1} tree={tree} />
+          ))}
+        </ul>
+      )}
+    </li>
+  );
+}

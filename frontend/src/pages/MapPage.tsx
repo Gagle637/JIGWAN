@@ -12,6 +12,7 @@ import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelect
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
 import { buildingPanelWidthPx } from '@/features/building/panelLayout';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { FavoritesPanel } from '@/features/favorites/components/FavoritesPanel';
 import { MyBuildingsLayer } from '@/features/favorites/components/MyBuildingsLayer';
 import { AnalysisTileLayers } from '@/features/map/components/AnalysisTileLayers';
 import { BackgroundLayer } from '@/features/map/components/BackgroundLayer';
@@ -29,7 +30,7 @@ const zoomRightMarginPx = 16;
 
 export function MapPage() {
   const { isError, refetch } = useLayersQuery();
-  const { buildingId } = useBuildingSelection();
+  const { buildingId, select } = useBuildingSelection();
 
   const zoomRightOffsetPx
     = buildingId !== null ? buildingPanelWidthPx + zoomRightMarginPx * 2 : zoomRightMarginPx;
@@ -53,6 +54,7 @@ export function MapPage() {
       <BuildingPanel />
       <BuildingSearch />
       <LayerControl />
+      <FavoritesPanel onSelectBuilding={select} />
       <LayerOverlays />
       {isError && (
         <ErrorState

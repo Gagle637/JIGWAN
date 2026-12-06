@@ -198,6 +198,43 @@ def test_color_priority_building_over_folder_over_default():
     assert colors[no_folder_no_color.id] == DEFAULT_FAVORITE_COLOR
 
 
+def test_feature_includes_building_name_and_address():
+    user = _make_user()
+    named = _make_building(
+        building_key="MBBL",
+        gis_bldg_id="MBBL",
+        pnu="3011010300101490",
+        name="테스트빌딩",
+        bjd_name="대전광역시 유성구 봉명동",
+        jibun="548-13",
+    )
+    UserBuilding.objects.create(user=user, building=named, is_favorite=True)
+    client = _authed_client(user)
+
+    response = client.get("/api/me/buildings")
+    feature = next(
+        f for f in response.json()["features"] if f["properties"]["building_id"] == named.id
+    )
+
+    assert feature["properties"]["name"] == "테스트빌딩"
+    assert feature["properties"]["address"] == "대전광역시 유성구 봉명동 548-13"
+
+
+def test_feature_has_null_name_and_address_when_building_lacks_them():
+    user = _make_user()
+    unnamed = _make_building(building_key="MBBM", gis_bldg_id="MBBM", pnu="3011010300101491")
+    UserBuilding.objects.create(user=user, building=unnamed, is_favorite=True)
+    client = _authed_client(user)
+
+    response = client.get("/api/me/buildings")
+    feature = next(
+        f for f in response.json()["features"] if f["properties"]["building_id"] == unnamed.id
+    )
+
+    assert feature["properties"]["name"] is None
+    assert feature["properties"]["address"] is None
+
+
 def test_has_memo_reflects_whether_favorited_building_has_memo():
     user = _make_user()
     with_memo = _make_building(building_key="MBBE", gis_bldg_id="MBBE", pnu="3011010300101480")

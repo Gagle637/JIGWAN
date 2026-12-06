@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 
 import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
 import { useMeBuildingsQuery } from '@/features/favorites/queries';
+import { useFavoritesStore } from '@/features/favorites/store';
 import { useDebouncedMapBbox } from '@/features/favorites/useDebouncedMapBbox';
 import { MyBuildingsLayer as MyBuildingsOlLayer } from '@/features/map/layers/MyBuildingsLayer';
 import { myBuildingsZIndex } from '@/features/map/layers/zIndex';
@@ -27,9 +28,11 @@ export function MyBuildingsLayer() {
   const { data: layerDef } = useLayersQuery(selectMyBuildingsLayerDef);
   const visible = useLayerVisible(layerSlugs.myBuildings, layerDef?.default_visible ?? false);
   const bbox = useDebouncedMapBbox();
+  const folderFilter = useFavoritesStore((state) => state.selectedFolderFilter);
 
   const { data } = useMeBuildingsQuery({
     bbox,
+    folderFilter,
     enabled: isAuthenticated && !isRestoring && visible,
   });
 

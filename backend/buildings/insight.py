@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.db import connection
 from django.utils import timezone
 
+from buildings.address import format_building_address
 from buildings.radius_sql import building_radius_buffers, round_geojson_coordinates
 from core.models import IndexRun
 from demo.snapshots import apply_demo_overlay, get_demo_snapshot
@@ -24,8 +25,7 @@ CACHE_TTL_SECONDS = 3600
 
 
 def _address(building) -> str | None:
-    text = f"{building.bjd_name or ''} {building.jibun or ''}".strip()
-    return text or None
+    return format_building_address(building.bjd_name, building.jibun)
 
 
 def _age_years(approval_date) -> int | None:

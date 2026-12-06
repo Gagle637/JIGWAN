@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from buildings.address import format_building_address
 from buildings.exceptions import BuildingNotFound
 from buildings.models import Building
 
@@ -297,6 +298,10 @@ class MeBuildingsView(APIView):
                         "label": mark.label,
                         "has_memo": bool(mark.memo),
                         "folder_id": mark.folder_id,
+                        "name": mark.building.name,
+                        "address": format_building_address(
+                            mark.building.bjd_name, mark.building.jibun
+                        ),
                     },
                 }
             )

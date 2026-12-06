@@ -1,7 +1,9 @@
 import type { CSSProperties } from 'react';
 import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 
 import { ErrorState } from '@/components/ui/ErrorState';
+import { Toast } from '@/components/ui/Toast';
 import { BeforeAfterSwipeControl } from '@/features/building/components/BeforeAfterSwipeControl';
 import { BeforeAfterSwipeLayer } from '@/features/building/components/BeforeAfterSwipeLayer';
 import { BuildingClickHandler } from '@/features/building/components/BuildingClickHandler';
@@ -25,6 +27,7 @@ import { MapProvider } from '@/features/map/components/MapProvider';
 import { TitilerZoomHint } from '@/features/map/components/TitilerZoomHint';
 import { useLayersQuery } from '@/features/map/queries';
 import { ReportDetail } from '@/features/report/components/ReportDetail/ReportDetail';
+import { ReportGenerationTracker } from '@/features/report/components/ReportGenerationTracker/ReportGenerationTracker';
 import { ReportList } from '@/features/report/components/ReportList/ReportList';
 import { useReportSelection } from '@/features/report/useReportSelection';
 
@@ -36,14 +39,32 @@ export function MapPage() {
   const { isError, refetch } = useLayersQuery();
   const { buildingId, radius, select } = useBuildingSelection();
   const { reportId, openReport, closeReport } = useReportSelection();
+  const [, setSearchParams] = useSearchParams();
+
+  function handleOpenTrackedReport(targetBuildingId: number, targetReportId: number) {
+    // select()와 openReport()를 따로 호출하면 둘 다 setSearchParams를 쓰면서도 서로의
+    // 변경 전 검색 파라미터를 기준으로 계산해 하나가 다른 하나를 덮어쓴다 — b·report를
+    // 한 번에 같이 바꿔야 한다.
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.set('b', String(targetBuildingId));
+      next.set('report', String(targetReportId));
+      return next;
+    });
+  }
 
   const previousBuildingIdRef = useRef(buildingId);
+  const previousReportIdRef = useRef(reportId);
   useEffect(() => {
     const previousBuildingId = previousBuildingIdRef.current;
+    const previousReportId = previousReportIdRef.current;
     previousBuildingIdRef.current = buildingId;
+    previousReportIdRef.current = reportId;
     // 리포트를 연 채 다른 건물을 고르거나(b가 바뀜) 패널을 닫으면(buildingId가 null) 엉뚱한
     // 건물의 리포트가 새 패널에 뜨는 것을 막는다. 첫 렌더(진입 시 ?b=&report=)에는 안 바뀐다.
-    if (previousBuildingId !== buildingId && reportId !== null) {
+    // previousReportId로 판정해야, 추적 알림의 [열기]처럼 건물·리포트를 한 번에 같이 여는
+    // 경우(바뀌기 전엔 리포트가 안 열려 있었음)까지 닫아버리지 않는다.
+    if (previousBuildingId !== buildingId && previousReportId !== null) {
       closeReport();
     }
   }, [buildingId, reportId, closeReport]);
@@ -86,6 +107,8 @@ export function MapPage() {
       <LayerControl />
       <FavoritesPanel onSelectBuilding={select} />
       <LayerOverlays />
+      <ReportGenerationTracker onOpen={handleOpenTrackedReport} />
+      <Toast />
       {isError && (
         <ErrorState
           className="absolute inset-0 z-20 bg-surface/90"

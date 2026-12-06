@@ -1,6 +1,6 @@
 from django.urls import path
 
-from .views import BuildingReportsView, ReportDetailView
+from .views import BuildingReportsView, MeReportsView, ReportDetailView
 
 urlpatterns = [
     path(
@@ -9,4 +9,5 @@ urlpatterns = [
         name="building-reports",
     ),
     path("reports/<int:report_id>", ReportDetailView.as_view(), name="report-detail"),
+    path("me/reports", MeReportsView.as_view(), name="me-reports"),
 ]

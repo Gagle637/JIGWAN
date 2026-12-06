@@ -4,10 +4,20 @@ response_format은 {"type":"json_object"}만 쓴다(vLLM의 완전한 json_schem
 Ollama의 OpenAI 호환 레이어가 json_schema strict 모드까지 지원하는지 확인할 수 없고, 실제
 스키마 강제는 reports/validator.py가 하므로 이쪽이 둘 다에서 안전하다(플랜 리뷰에서 결정).
 """
+import logging
+
 import httpx
 from django.conf import settings
 
 from core.exceptions import ExternalCallError
+
+logger = logging.getLogger(__name__)
+
+
+class LLMTimeoutError(ExternalCallError):
+    """LLM_TIMEOUT_SECONDS를 넘겨 타임아웃된 경우만 가리킨다 — tasks.py가 다른 연결 실패와
+    구분되는 안내 문구를 고르는 데 쓴다."""
+
 
 # gpt-oss는 "Reasoning: low"를 지시해도 reasoning 채널만으로 수백~2000+ 토큰을 쓴다(실측
 # 확인: 반경 500m 리포트 프롬프트에서 reasoning 2835자 쓰고 max_tokens=1200에 걸려 최종
@@ -17,7 +27,9 @@ TEMPERATURE = 0.3
 MAX_TOKENS = 4000
 
 
-def chat_completion(messages: list[dict]) -> str:
+def chat_completion(
+    messages: list[dict], *, report_id: int | None = None, attempt: int | None = None
+) -> str:
     if not settings.LLM_BASE_URL:
         raise ValueError("LLM_BASE_URL이 설정되지 않았습니다.")
 
@@ -32,7 +44,7 @@ def chat_completion(messages: list[dict]) -> str:
     try:
         response = httpx.post(url, json=body, timeout=settings.LLM_TIMEOUT_SECONDS)
     except httpx.TimeoutException as exc:
-        raise ExternalCallError(f"LLM 타임아웃: {exc}") from exc
+        raise LLMTimeoutError(f"LLM 타임아웃: {exc}") from exc
     except httpx.HTTPError as exc:
         raise ExternalCallError(f"LLM 요청 오류: {exc}") from exc
 
@@ -42,4 +54,15 @@ def chat_completion(messages: list[dict]) -> str:
         raise ValueError(f"LLM HTTP {response.status_code}: {response.text[:300]}")
 
     data = response.json()
+    # Ollama 컨텍스트가 4096이라, 입력+출력이 넘치는지 숫자로 확인하려고 남긴다.
+    usage = data.get("usage")
+    if usage:
+        logger.info(
+            "report#%s 시도 %s LLM 토큰 사용량: prompt=%s completion=%s total=%s",
+            report_id,
+            attempt,
+            usage.get("prompt_tokens"),
+            usage.get("completion_tokens"),
+            usage.get("total_tokens"),
+        )
     return data["choices"][0]["message"]["content"]

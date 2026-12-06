@@ -36,7 +36,7 @@ def run_generation(report) -> tuple[dict, str]:
                 }
             ]
 
-        raw = chat_completion(messages)
+        raw = chat_completion(messages, report_id=report.id, attempt=attempt + 1)
         try:
             payload = json.loads(raw)
         except (json.JSONDecodeError, TypeError) as exc:

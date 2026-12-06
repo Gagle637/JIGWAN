@@ -5,11 +5,12 @@ import { apiFetch } from '@/api/fetch';
 import {
   insightQueryKeyPrefix,
   matchesQueryKeyPrefix,
+  meReportsGeneratingQueryKey,
   reportDetailQueryKey,
   reportListQueryKey,
 } from '@/lib/queryKeys';
 import { userScopedQueryMeta } from '@/lib/queryScope';
-import type { CreateReportInput, ReportDetail, ReportListItem } from '@/types/report';
+import type { CreateReportInput, ReportDetail, ReportListItem, ReportTrackingItem } from '@/types/report';
 
 import { nextPollDelayMs } from './pollInterval';
 
@@ -21,16 +22,20 @@ function hasGeneratingItem(list: ReportListItem[] | undefined): boolean {
   return list?.some((item) => item.status === 'generating') ?? false;
 }
 
-function invalidateReportList(queryClient: QueryClient, buildingId: number): void {
+export function invalidateReportList(queryClient: QueryClient, buildingId: number): void {
   queryClient.invalidateQueries({
     predicate: (query) => matchesPrefix(query, reportListQueryKey(buildingId)),
   });
 }
 
-function invalidateInsight(queryClient: QueryClient, buildingId: number): void {
+export function invalidateInsight(queryClient: QueryClient, buildingId: number): void {
   queryClient.invalidateQueries({
     predicate: (query) => matchesPrefix(query, insightQueryKeyPrefix(buildingId)),
   });
+}
+
+export function invalidateGeneratingReports(queryClient: QueryClient): void {
+  queryClient.invalidateQueries({ queryKey: meReportsGeneratingQueryKey });
 }
 
 export function reportListQueryOptions(buildingId: number) {
@@ -70,6 +75,19 @@ export function useReportDetailQuery(reportId: number, enabled: boolean) {
   });
 }
 
+export function meReportsGeneratingQueryOptions() {
+  return queryOptions({
+    queryKey: meReportsGeneratingQueryKey,
+    queryFn: ({ signal }) =>
+      apiFetch<ReportTrackingItem[]>('/api/me/reports', { params: { status: 'generating' }, signal }),
+    meta: userScopedQueryMeta,
+  });
+}
+
+export function useGeneratingReportsQuery(enabled: boolean) {
+  return useQuery({ ...meReportsGeneratingQueryOptions(), enabled });
+}
+
 export function useCreateReportMutation(buildingId: number) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -81,6 +99,7 @@ export function useCreateReportMutation(buildingId: number) {
     onSuccess: () => {
       invalidateReportList(queryClient, buildingId);
       invalidateInsight(queryClient, buildingId);
+      invalidateGeneratingReports(queryClient);
     },
   });
 }

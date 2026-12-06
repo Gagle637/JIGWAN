@@ -43,6 +43,12 @@ def _serialize_list_item(report: Report) -> dict:
     }
 
 
+def _serialize_tracking_item(report: Report) -> dict:
+    item = _serialize_list_item(report)
+    item["building_id"] = report.building_id
+    return item
+
+
 def _serialize_detail(report: Report) -> dict:
     body = {
         "report_id": report.id,
@@ -159,3 +165,19 @@ class ReportDetailView(APIView):
         report = _get_owned_report(report_id, request.user)
         report.delete()
         return Response(status=204)
+
+
+class MeReportsView(APIView):
+    """GET /api/me/reports?status=generating — 화면·건물을 넘나드는 생성 추적용(UI-6b)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.query_params.get("status") != Report.Status.GENERATING:
+            raise ValidationError("status는 generating만 허용합니다.")
+
+        fail_stale_generating_reports_for_user(request.user)
+        reports = Report.objects.filter(
+            user=request.user, status=Report.Status.GENERATING
+        ).order_by("-created_at")
+        return Response([_serialize_tracking_item(r) for r in reports])

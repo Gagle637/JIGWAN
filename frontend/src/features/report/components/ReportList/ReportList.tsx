@@ -41,6 +41,7 @@ export function ReportList({ buildingId, radius, onOpenReport }: ReportListProps
   const hasGenerating = list?.some((item) => item.status === 'generating') ?? false;
   const isCreating = createMutation.isPending;
   const isLocked = isCreating || hasGenerating;
+  const cardTitle = list && list.length > 0 ? `리포트 ${list.length}` : '리포트';
 
   function handleCreateTemplate() {
     createMutation.mutate(
@@ -64,7 +65,7 @@ export function ReportList({ buildingId, radius, onOpenReport }: ReportListProps
   }
 
   return (
-    <Card title="리포트">
+    <Card title={cardTitle}>
       {hasGenerating && (
         <p className="mb-2 text-xs text-foreground-muted">생성 중인 리포트가 끝나면 새로 만들 수 있어요.</p>
       )}
@@ -84,6 +85,9 @@ export function ReportList({ buildingId, radius, onOpenReport }: ReportListProps
           disabled={isLocked}
           onChange={(event) => setPrompt(event.target.value)}
         />
+        <p className="mt-0.5 text-right text-xs text-foreground-muted">
+          {prompt.length}/{promptMaxLength}
+        </p>
         <Button
           variant="ghost"
           size="sm"

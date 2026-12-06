@@ -10,6 +10,10 @@ export interface ReportListItem {
   created_at: string;
 }
 
+export interface ReportTrackingItem extends ReportListItem {
+  building_id: number;
+}
+
 export interface ReportEvidenceItem {
   section: string;
   index: number;

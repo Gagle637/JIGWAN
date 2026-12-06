@@ -20,6 +20,8 @@ export function reportDetailQueryKey(reportId: number) {
   return [...reportDetailQueryKeyPrefix, reportId] as const;
 }
 
+export const meReportsGeneratingQueryKey = ['meReportsGenerating'] as const;
+
 export function matchesQueryKeyPrefix(queryKey: readonly unknown[], prefix: readonly unknown[]): boolean {
   return prefix.every((part, index) => queryKey[index] === part);
 }

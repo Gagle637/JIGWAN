@@ -3,6 +3,7 @@ import logging
 from celery import shared_task
 
 from .generation import ReportGenerationFailed, run_generation
+from .llm_client import LLMTimeoutError
 from .models import Report
 from .stale import fail_if_stale
 
@@ -10,6 +11,7 @@ logger = logging.getLogger(__name__)
 
 VALIDATION_FAILED_MESSAGE = "형식에 맞는 리포트를 만들지 못했어요. 다시 시도해주세요."
 CONNECTION_FAILED_MESSAGE = "리포트 서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요."
+TIMEOUT_FAILED_MESSAGE = "응답이 너무 오래 걸려 중단됐어요. 잠시 후 다시 시도해주세요."
 
 
 def _save_failed_if_still_generating(report_id: int, user_message: str, detail: str) -> None:
@@ -42,6 +44,10 @@ def generate_report(report_id: int):
     except ReportGenerationFailed as exc:
         _save_failed_if_still_generating(report_id, VALIDATION_FAILED_MESSAGE, str(exc))
         logger.warning("report#%s 생성 실패(검증): %s", report_id, exc)
+        return
+    except LLMTimeoutError as exc:
+        _save_failed_if_still_generating(report_id, TIMEOUT_FAILED_MESSAGE, repr(exc))
+        logger.error("report#%s 생성 중 LLM 타임아웃: %r", report_id, exc)
         return
     except Exception as exc:  # noqa: BLE001 — 무엇이 나든 generating에 갇히지 않고 failed로 남긴다
         _save_failed_if_still_generating(report_id, CONNECTION_FAILED_MESSAGE, repr(exc))

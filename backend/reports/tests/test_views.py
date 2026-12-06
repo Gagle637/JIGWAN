@@ -490,3 +490,65 @@ def test_delete_report_removes_it():
 
     assert response.status_code == 204
     assert not Report.objects.filter(id=report.id).exists()
+
+
+def test_get_me_reports_returns_only_my_generating_reports():
+    user = _make_user(email="tracker1@example.com")
+    other_user = _make_user(email="tracker2@example.com")
+    building = _make_building(building_key="RVBM1", gis_bldg_id="RVBM1", pnu="3011010300101530080")
+    mine = Report.objects.create(
+        user=user,
+        building=building,
+        radius_m=500,
+        report_type=Report.ReportType.TEMPLATE,
+        input_snapshot={},
+        status=Report.Status.GENERATING,
+    )
+    Report.objects.create(
+        user=other_user,
+        building=building,
+        radius_m=500,
+        report_type=Report.ReportType.TEMPLATE,
+        input_snapshot={},
+        status=Report.Status.GENERATING,
+    )
+    client = _authed(user)
+
+    response = client.get("/api/me/reports", {"status": "generating"})
+
+    assert response.status_code == 200
+    body = response.json()
+    assert [item["id"] for item in body] == [mine.id]
+    assert body[0]["building_id"] == building.id
+    assert body[0]["status"] == "generating"
+
+
+def test_get_me_reports_excludes_stale_generating():
+    user = _make_user(email="tracker3@example.com")
+    building = _make_building(building_key="RVBM2", gis_bldg_id="RVBM2", pnu="3011010300101530081")
+    _make_stale_generating_report(user, building)
+    client = _authed(user)
+
+    response = client.get("/api/me/reports", {"status": "generating"})
+
+    assert response.status_code == 200
+    assert response.json() == []
+
+
+def test_get_me_reports_requires_authentication():
+    client = APIClient()
+
+    response = client.get("/api/me/reports", {"status": "generating"})
+
+    assert response.status_code == 401
+
+
+def test_get_me_reports_rejects_non_generating_status():
+    user = _make_user(email="tracker4@example.com")
+    client = _authed(user)
+
+    response = client.get("/api/me/reports", {"status": "ready"})
+    assert response.status_code == 400
+
+    response = client.get("/api/me/reports")
+    assert response.status_code == 400

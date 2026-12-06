@@ -8,6 +8,7 @@ from accounts.models import User
 from core.exceptions import ExternalCallError
 from reports import tasks as tasks_module
 from reports.generation import ReportGenerationFailed
+from reports.llm_client import LLMTimeoutError
 from reports.models import Report
 from reports.stale import STALE_GENERATING_MESSAGE, stale_generating_threshold_seconds
 
@@ -95,7 +96,7 @@ def test_generate_report_saves_failed_with_connection_message_on_unexpected_exce
     report = _make_report()
 
     def fake_run_generation(r):
-        raise ExternalCallError("LLM 타임아웃: timed out")
+        raise ExternalCallError("LLM 연결 거부")
 
     monkeypatch.setattr(tasks_module, "run_generation", fake_run_generation)
 
@@ -104,6 +105,22 @@ def test_generate_report_saves_failed_with_connection_message_on_unexpected_exce
     report.refresh_from_db()
     assert report.status == Report.Status.FAILED
     assert report.payload["error"] == tasks_module.CONNECTION_FAILED_MESSAGE
+    assert "LLM 연결 거부" in report.payload["error_detail"]
+
+
+def test_generate_report_saves_failed_with_timeout_message_on_llm_timeout(monkeypatch):
+    report = _make_report()
+
+    def fake_run_generation(r):
+        raise LLMTimeoutError("LLM 타임아웃: timed out")
+
+    monkeypatch.setattr(tasks_module, "run_generation", fake_run_generation)
+
+    tasks_module.generate_report(report.id)
+
+    report.refresh_from_db()
+    assert report.status == Report.Status.FAILED
+    assert report.payload["error"] == tasks_module.TIMEOUT_FAILED_MESSAGE
     assert "LLM 타임아웃" in report.payload["error_detail"]
 
 

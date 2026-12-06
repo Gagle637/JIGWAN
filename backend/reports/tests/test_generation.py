@@ -29,7 +29,7 @@ def _valid_payload_json():
 def test_run_generation_succeeds_on_first_try(monkeypatch):
     calls = []
 
-    def fake_chat(messages):
+    def fake_chat(messages, **kwargs):
         calls.append(messages)
         return _valid_payload_json()
 
@@ -45,7 +45,7 @@ def test_run_generation_retries_once_then_succeeds(monkeypatch):
     responses = ['{"invalid": true}', _valid_payload_json()]
     calls = []
 
-    def fake_chat(messages):
+    def fake_chat(messages, **kwargs):
         calls.append(messages)
         return responses[len(calls) - 1]
 
@@ -59,7 +59,7 @@ def test_run_generation_retries_once_then_succeeds(monkeypatch):
 
 
 def test_run_generation_raises_after_max_attempts(monkeypatch):
-    monkeypatch.setattr(generation, "chat_completion", lambda messages: '{"invalid": true}')
+    monkeypatch.setattr(generation, "chat_completion", lambda messages, **kwargs: '{"invalid": true}')
 
     with pytest.raises(ReportGenerationFailed):
         run_generation(FakeReport())
@@ -68,7 +68,7 @@ def test_run_generation_raises_after_max_attempts(monkeypatch):
 def test_run_generation_handles_unparseable_json(monkeypatch):
     calls = []
 
-    def fake_chat(messages):
+    def fake_chat(messages, **kwargs):
         calls.append(messages)
         if len(calls) == 1:
             return "이건 JSON이 아닙니다"

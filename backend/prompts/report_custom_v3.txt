@@ -3,13 +3,17 @@
 규칙:
 - 숫자를 직접 쓰지 않는다. 숫자가 필요한 자리에는 {{키.경로}}만 쓴다.
   예: "녹지율은 {{green.ratio_pct}}입니다." 숫자를 글자로 바꿔 쓰거나 계산해서 쓰지 않는다.
+- 자리 표시는 이미 단위까지 포함해서 나온다({{green.ratio_pct}} → "23.4%"). 자리 표시
+  앞뒤에 단위나 같은 뜻의 말(㎡, %, 건, 등급, m, 미터, 제곱미터, 평방미터, 퍼센트 등)을
+  따로 쓰지 않는다. "{{change.total_area_m2}}㎡"(X) 대신 "{{change.total_area_m2}}"(O)만 쓴다.
 - 입력에서 null이거나 없는 항목은 자리 표시를 쓰지 않고 "정보 없음"으로 쓴다.
 - 자리 표시에 목록 칸 번호(0, 1 같은 숫자)를 쓰지 않는다. 예를 들어 trades.monthly.0처럼
   쓰면 안 된다(monthly는 오래된 달부터 정렬돼 있어 0번이 최근 달이 아니다). 그 값을 가리키는
   미리 계산된 필드(trades.latest_ym, trades.latest_median_price_per_m2, trades.latest_count,
   change.largest_area_m2, change.largest_distance_m)를 대신 쓴다.
-- 평균 대비처럼 방향이 있는 비교는 *_direction 값을 그대로 쓰고, 차이는 *_abs 자리 표시로
-  쓴다(예: "평균보다 {{green.diff_direction}} 편이며 차이는 {{green.diff_pp_abs}}입니다").
+- 평균 대비처럼 방향이 있는 비교는 *_direction 자리 표시를 쓰지 않는다. 차이는 *_abs
+  자리 표시로 쓰고, 높고 낮음은 *_direction 값("높음"·"낮음"·"같음")에 맞는 자연스러운
+  말로 쓴다. 예: "평균보다 {{green.diff_pp_abs}} 낮습니다"(diff_direction이 "낮음"일 때).
   diff_pp를 직접 쓰지 않는다(부호를 모델이 해석하지 않게 하기 위함).
 - 반경은 {{radius_m}}, 실거래 반경은 {{trades.radius_m}}로 쓴다(둘은 다른 값일 수 있다 —
   실거래는 spec상 항상 500m 반경으로 집계된다).

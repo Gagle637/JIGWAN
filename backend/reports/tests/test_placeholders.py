@@ -50,6 +50,35 @@ def test_render_text_substitutes_formatted_values():
     assert placeholders.render_text(text, input_snapshot) == "녹지율은 23.4%이고 거래는 87건입니다."
 
 
+def test_render_text_drops_duplicated_unit_symbol_immediately_after_placeholder():
+    text = "면적은 {{change.total_area_m2}}㎡이며 거리는 {{change.largest_distance_m}}m입니다."
+    input_snapshot = {"change": {"total_area_m2": 31732.3, "largest_distance_m": 138.8}}
+
+    result = placeholders.render_text(text, input_snapshot)
+
+    assert result == "면적은 31,732.3㎡이며 거리는 138.8m입니다."
+
+
+def test_render_text_drops_duplicated_unit_symbol_separated_by_one_space():
+    text = "최대 등급 {{crime.max_grad}} 등급입니다."
+    input_snapshot = {"crime": {"max_grad": 7}}
+
+    assert placeholders.render_text(text, input_snapshot) == "최대 등급 7등급입니다."
+
+
+def test_render_text_does_not_drop_unrelated_trailing_text():
+    text = "녹지율은 {{green.ratio_pct}}입니다."
+    input_snapshot = {"green": {"ratio_pct": 23.4}}
+
+    assert placeholders.render_text(text, input_snapshot) == "녹지율은 23.4%입니다."
+
+
+def test_unit_suffix_for_matches_format_value_units():
+    assert placeholders.unit_suffix_for("change.total_area_m2") == "㎡"
+    assert placeholders.unit_suffix_for("trades.count") == "건"
+    assert placeholders.unit_suffix_for("green.diff_direction") is None
+
+
 def test_build_evidence_skips_fields_without_placeholders():
     evidence = placeholders.build_evidence(
         [("summary", 0, "{{green.ratio_pct}}"), ("summary", 1, "정보 없음")]

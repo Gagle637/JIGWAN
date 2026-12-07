@@ -20,6 +20,12 @@ from .jsonpath import lookup_path
 
 PLACEHOLDER_PATTERN = re.compile(r"\{\{\s*([A-Za-z0-9_.]+)\s*\}\}")
 
+# 기호가 아닌 말 단위 — 모델이 자리 표시 뒤에 이런 말을 또 붙이면(렌더러가 조용히 지우는
+# 기호 단위와 달리) 검증 실패로 처리한다(계획 승인 메시지 2026-12-08 1번). "제곱미터"·
+# "평방미터"가 "미터"로 끝나지만 자리 표시 바로 뒤 문자열의 startswith만 보므로 순서는
+# 상관없다.
+WORD_UNIT_ALIASES = ["제곱미터", "평방미터", "퍼센트", "미터"]
+
 
 def _format_area_m2(value: float) -> str:
     text = f"{value:,.1f}"
@@ -60,6 +66,32 @@ def _leaf(path: str) -> str:
     return path.rsplit(".", 1)[-1]
 
 
+# (리프 접미사, 단위 기호). format_value가 실제로 붙이는 기호와 반드시 같아야 한다 —
+# render_text가 이 표로 "모델이 자리 표시 뒤에 같은 기호를 또 썼는지" 판단해서 하나를
+# 지운다(계획 승인 메시지 2026-12-08 1번: 단위 중복은 재시도로 풀지 않고 렌더러가 처리).
+_UNIT_SUFFIXES: list[tuple[str, str]] = [
+    ("_per_m2", "만원/㎡"),
+    ("_pp_abs", "%p"),
+    ("_pp", "%p"),
+    ("_pct", "%"),
+    ("_m2", "㎡"),
+    ("_grad", "등급"),
+    ("_years", "년"),
+    ("_months", "개월"),
+    ("_m", "m"),
+]
+
+
+def unit_suffix_for(path: str) -> str | None:
+    leaf = _leaf(path)
+    if leaf == "count" or leaf.endswith("_count"):
+        return "건"
+    for suffix, unit in _UNIT_SUFFIXES:
+        if leaf.endswith(suffix):
+            return unit
+    return None
+
+
 def format_value(path: str, value) -> str:
     if isinstance(value, bool):
         return "예" if value else "아니오"
@@ -92,13 +124,29 @@ def has_list_index(key: str) -> bool:
 
 
 def render_text(text: str, input_snapshot: dict) -> str:
-    """자리 표시 키가 전부 존재·non-null임을 검증기가 이미 확인했다는 전제로 치환한다."""
+    """자리 표시 키가 전부 존재·non-null임을 검증기가 이미 확인했다는 전제로 치환한다.
 
-    def _sub(match: re.Match) -> str:
+    형식 값에 이미 단위가 들어 있는데, 모델이 자리 표시 바로 뒤(공백 하나까지)에 같은
+    단위 기호를 또 쓰는 경우가 있다("{{x_m2}}㎡" → 그대로 치환하면 "...㎡㎡"). 재시도로
+    고치게 하지 않고, 여기서 뒤에 붙은 중복 기호를 조용히 지운다."""
+    pieces: list[str] = []
+    pos = 0
+    for match in PLACEHOLDER_PATTERN.finditer(text):
+        pieces.append(text[pos : match.start()])
         key = match.group(1)
-        return format_value(key, lookup_path(key, input_snapshot))
+        formatted = format_value(key, lookup_path(key, input_snapshot))
+        pieces.append(formatted)
+        pos = match.end()
 
-    return PLACEHOLDER_PATTERN.sub(_sub, text)
+        unit = unit_suffix_for(key)
+        if unit:
+            rest = text[pos:]
+            if rest.startswith(unit):
+                pos += len(unit)
+            elif rest.startswith(f" {unit}"):
+                pos += len(unit) + 1
+    pieces.append(text[pos:])
+    return "".join(pieces)
 
 
 def build_evidence(raw_fields: list[tuple[str, int, str]]) -> list[dict]:

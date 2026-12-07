@@ -323,3 +323,90 @@ def test_v3_valid_custom_payload_passes():
     errors = validate_report(payload, _INPUT, "custom", version="v3")
 
     assert errors == []
+
+
+def test_v3_symbol_unit_duplicated_after_placeholder_is_not_a_validation_error():
+    """"㎡" 같은 기호 단위는 재시도로 풀지 않고 렌더러가 조용히 지운다(계획 승인 메시지
+    2026-12-08 1번) — 검증기는 실패시키지 않아야 한다."""
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["개발 징후 면적은 {{change.total_area_m2}}㎡입니다."]
+    input_with_change = {**_INPUT, "change": {"total_area_m2": 41200.0}}
+
+    errors = validate_report(payload, input_with_change, "template", version="v3")
+
+    assert errors == []
+
+
+def test_v3_word_unit_after_placeholder_fails():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["개발 징후 면적은 {{change.total_area_m2}}제곱미터입니다."]
+    input_with_change = {**_INPUT, "change": {"total_area_m2": 41200.0}}
+
+    errors = validate_report(payload, input_with_change, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "제곱미터" in errors[0]
+    assert "단위를 쓰지 마라" in errors[0]
+
+
+_INPUT_WITH_DIRECTION = {
+    **_INPUT,
+    "green": {"ratio_pct": 23.4, "diff_pp_abs": 12.7, "diff_direction": "낮음"},
+}
+
+
+def test_v3_direction_placeholder_itself_is_rejected():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["녹지율은 평균보다 {{green.diff_direction}} 편입니다."]
+
+    errors = validate_report(payload, _INPUT_WITH_DIRECTION, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "diff_direction" in errors[0]
+    assert "자리 표시로 쓸 수 없습니다" in errors[0]
+
+
+def test_v3_direction_consistency_passes_when_natural_word_matches_direction():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["녹지율은 평균보다 {{green.diff_pp_abs}} 낮습니다."]
+
+    errors = validate_report(payload, _INPUT_WITH_DIRECTION, "template", version="v3")
+
+    assert errors == []
+
+
+def test_v3_direction_consistency_fails_when_natural_word_contradicts_direction():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["녹지율은 평균보다 {{green.diff_pp_abs}} 높습니다."]  # 실제는 "낮음"
+
+    errors = validate_report(payload, _INPUT_WITH_DIRECTION, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "낮음" in errors[0]
+    assert "green.diff_pp_abs" in errors[0]
+
+
+def test_v3_direction_consistency_same_fails_when_high_or_low_word_present():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["녹지율은 평균과 비슷하지만 {{green.diff_pp_abs}} 낮습니다."]
+    input_with_same_direction = {
+        **_INPUT,
+        "green": {"ratio_pct": 23.4, "diff_pp_abs": 0.0, "diff_direction": "같음"},
+    }
+
+    errors = validate_report(payload, input_with_same_direction, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "같음" in errors[0]
+
+
+def test_forbidden_phrase_error_names_field_and_suggests_replacement():
+    payload = _valid_template_payload()
+    payload["living_view"] = "이 지역은 위험합니다."
+
+    errors = validate_report(payload, _INPUT, "template")
+
+    assert len(errors) == 1
+    assert "living_view" in errors[0]
+    assert "위험" in errors[0]
+    assert "주의가 필요" in errors[0]

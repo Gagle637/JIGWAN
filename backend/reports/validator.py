@@ -1,6 +1,7 @@
 """리포트 출력 검증기(spec 7-4). v1·v2: 스키마 → evidence 키 존재·non-null → 본문 숫자
-일치 → 금지어. v3: 스키마(evidence 없음) → 자리 표시 키 존재·non-null(목록 칸 번호 금지)
-→ 자리 표시 밖 숫자 금지 → 금지어 → 치환 후 글자 수. 하나라도 걸리면 실패 사유 목록을
+일치 → 금지어. v3: 스키마(evidence 없음) → 자리 표시 키 존재·non-null(목록 칸 번호·방향
+키 금지) → 자리 표시 밖 숫자 금지 → 말 단위 중복 금지 → 방향 말 일치 → 비교 문장(본래
+값·비교 대상 동반) → 금지어 → 치환 후 글자 수. 하나라도 걸리면 실패 사유 목록을
 돌려준다(빈 리스트면 통과)."""
 import re
 
@@ -281,6 +282,34 @@ def _direction_consistency_errors(text: str, input_snapshot: dict) -> list[str]:
     return errors
 
 
+def _comparison_base_keys_for(abs_key: str) -> tuple[str, str] | None:
+    if not abs_key.endswith(".diff_pp_abs"):
+        return None
+    prefix = abs_key[: -len(".diff_pp_abs")]
+    return f"{prefix}.ratio_pct", f"{prefix}.region_avg_pct"
+
+
+def _comparison_sentence_errors(text: str) -> list[str]:
+    """차이 값(*_abs)만 있는 문장은 그 값이 본래 값처럼 읽힌다(계획 승인 메시지
+    2026-12-08 2번: "녹지율은 45.9%p 낮습니다"처럼 비교 대상·본래 값이 빠지면 차이 값이
+    녹지율 자체처럼 읽힌다) — 같은 문장에 본래 값·비교 대상 키도 함께 있어야 한다."""
+    errors = []
+    for sentence in _split_into_sentences(text):
+        keys_in_sentence = placeholders.extract_keys(sentence)
+        for key in keys_in_sentence:
+            base_keys = _comparison_base_keys_for(key)
+            if base_keys is None:
+                continue
+            missing = [k for k in base_keys if k not in keys_in_sentence]
+            if missing:
+                missing_placeholders = ", ".join(f"'{{{{{m}}}}}'" for m in missing)
+                errors.append(
+                    f"'{{{{{key}}}}}'가 들어간 문장에 {missing_placeholders}가 없습니다. "
+                    "차이 값만 쓰면 본래 값처럼 읽히니 본래 값·비교 대상도 같은 문장에 써라."
+                )
+    return errors
+
+
 def _validate_report_v1v2(payload, input_snapshot: dict, report_type: str) -> list[str]:
     errors: list[str] = []
 
@@ -332,6 +361,7 @@ def _validate_report_v3(payload, input_snapshot: dict, report_type: str) -> list
         errors.extend(_stray_number_errors(text))
         errors.extend(_word_unit_errors(text))
         errors.extend(_direction_consistency_errors(text, input_snapshot))
+        errors.extend(_comparison_sentence_errors(text))
 
     errors.extend(_forbidden_phrase_errors(payload, report_type))
 

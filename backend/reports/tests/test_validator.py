@@ -351,7 +351,12 @@ def test_v3_word_unit_after_placeholder_fails():
 
 _INPUT_WITH_DIRECTION = {
     **_INPUT,
-    "green": {"ratio_pct": 23.4, "diff_pp_abs": 12.7, "diff_direction": "낮음"},
+    "green": {
+        "ratio_pct": 23.4,
+        "region_avg_pct": 36.1,
+        "diff_pp_abs": 12.7,
+        "diff_direction": "낮음",
+    },
 }
 
 
@@ -368,7 +373,9 @@ def test_v3_direction_placeholder_itself_is_rejected():
 
 def test_v3_direction_consistency_passes_when_natural_word_matches_direction():
     payload = _v3_valid_template_payload()
-    payload["risks"] = ["녹지율은 평균보다 {{green.diff_pp_abs}} 낮습니다."]
+    payload["risks"] = [
+        "녹지율은 {{green.ratio_pct}}로 평균 {{green.region_avg_pct}}보다 {{green.diff_pp_abs}} 낮습니다."
+    ]
 
     errors = validate_report(payload, _INPUT_WITH_DIRECTION, "template", version="v3")
 
@@ -377,7 +384,9 @@ def test_v3_direction_consistency_passes_when_natural_word_matches_direction():
 
 def test_v3_direction_consistency_fails_when_natural_word_contradicts_direction():
     payload = _v3_valid_template_payload()
-    payload["risks"] = ["녹지율은 평균보다 {{green.diff_pp_abs}} 높습니다."]  # 실제는 "낮음"
+    payload["risks"] = [
+        "녹지율은 {{green.ratio_pct}}로 평균 {{green.region_avg_pct}}보다 {{green.diff_pp_abs}} 높습니다."
+    ]  # 실제는 "낮음"
 
     errors = validate_report(payload, _INPUT_WITH_DIRECTION, "template", version="v3")
 
@@ -388,16 +397,62 @@ def test_v3_direction_consistency_fails_when_natural_word_contradicts_direction(
 
 def test_v3_direction_consistency_same_fails_when_high_or_low_word_present():
     payload = _v3_valid_template_payload()
-    payload["risks"] = ["녹지율은 평균과 비슷하지만 {{green.diff_pp_abs}} 낮습니다."]
+    payload["risks"] = [
+        "녹지율은 {{green.ratio_pct}}로 평균 {{green.region_avg_pct}}과 비슷하지만 "
+        "{{green.diff_pp_abs}} 낮습니다."
+    ]
     input_with_same_direction = {
         **_INPUT,
-        "green": {"ratio_pct": 23.4, "diff_pp_abs": 0.0, "diff_direction": "같음"},
+        "green": {
+            "ratio_pct": 23.4,
+            "region_avg_pct": 23.4,
+            "diff_pp_abs": 0.0,
+            "diff_direction": "같음",
+        },
     }
 
     errors = validate_report(payload, input_with_same_direction, "template", version="v3")
 
     assert len(errors) == 1
     assert "같음" in errors[0]
+
+
+def test_v3_comparison_sentence_fails_when_abs_value_alone_in_sentence():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["녹지율은 {{green.diff_pp_abs}} 낮습니다."]
+
+    errors = validate_report(payload, _INPUT_WITH_DIRECTION, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "green.ratio_pct" in errors[0]
+    assert "green.region_avg_pct" in errors[0]
+
+
+def test_v3_comparison_sentence_passes_when_base_and_target_present():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = [
+        "녹지율은 {{green.ratio_pct}}로 평균 {{green.region_avg_pct}}보다 {{green.diff_pp_abs}} 낮습니다."
+    ]
+
+    errors = validate_report(payload, _INPUT_WITH_DIRECTION, "template", version="v3")
+
+    assert errors == []
+
+
+def test_v3_comparison_sentence_passes_when_base_and_target_in_different_sentence_still_fails():
+    """같은 문장이 아니면 안 된다 — 두 문장에 나눠 쓰면 차이 값이 든 문장만으로는
+    여전히 본래 값이 무엇인지 알 수 없다."""
+    payload = _v3_valid_template_payload()
+    payload["risks"] = [
+        "녹지율은 {{green.ratio_pct}}이고 평균은 {{green.region_avg_pct}}입니다.",
+        "차이는 {{green.diff_pp_abs}} 낮습니다.",
+    ]
+
+    errors = validate_report(payload, _INPUT_WITH_DIRECTION, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "green.ratio_pct" in errors[0]
+    assert "green.region_avg_pct" in errors[0]
 
 
 def test_forbidden_phrase_error_names_field_and_suggests_replacement():

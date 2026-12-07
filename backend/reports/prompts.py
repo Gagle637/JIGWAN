@@ -3,7 +3,11 @@
 import json
 from pathlib import Path
 
+from . import placeholders
+
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
+
+_KEY_GLOSSARY_MARKER = "<<KEY_GLOSSARY>>"
 
 TEMPLATE_VERSION = "v3"
 PROMPT_VERSION = "v3"
@@ -24,6 +28,8 @@ def build_messages(
     input_json = json.dumps(input_snapshot, ensure_ascii=False)
     resolved_version = version or (TEMPLATE_VERSION if report_type == "template" else PROMPT_VERSION)
     system_content = _prompt_file(report_type, resolved_version).read_text(encoding="utf-8")
+    if _KEY_GLOSSARY_MARKER in system_content:
+        system_content = system_content.replace(_KEY_GLOSSARY_MARKER, placeholders.glossary_text())
 
     if report_type == "template":
         user_content = f"입력: {input_json}"

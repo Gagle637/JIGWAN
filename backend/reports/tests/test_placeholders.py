@@ -73,6 +73,15 @@ def test_render_text_does_not_drop_unrelated_trailing_text():
     assert placeholders.render_text(text, input_snapshot) == "녹지율은 23.4%입니다."
 
 
+def test_glossary_text_includes_keys_prone_to_misreading():
+    text = placeholders.glossary_text()
+
+    assert "- crime.near_grad:" in text
+    assert "50m" in text
+    assert "- crime.max_grad:" in text
+    assert "- green.diff_pp_abs:" in text
+
+
 def test_unit_suffix_for_matches_format_value_units():
     assert placeholders.unit_suffix_for("change.total_area_m2") == "㎡"
     assert placeholders.unit_suffix_for("trades.count") == "건"

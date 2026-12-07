@@ -26,6 +26,47 @@ PLACEHOLDER_PATTERN = re.compile(r"\{\{\s*([A-Za-z0-9_.]+)\s*\}\}")
 # 상관없다.
 WORD_UNIT_ALIASES = ["제곱미터", "평방미터", "퍼센트", "미터"]
 
+# 자리 표시로 쓸 수 있는 키의 뜻 — 모델이 키 이름만 보고 뜻을 짐작해 틀리는 것을 막는다
+# (예: crime.near_grad를 "인근 지역"으로, crime.max_grad의 등급을 "발생률"로 잘못 읽음).
+# 값을 만드는 코드(buildings/insight.py, satellite/radius_stats.py, crime/radius_stats.py,
+# reports/snapshot.py) 기준으로 적었다. frontend/src/features/report/evidenceKeyLabels.ts의
+# 근거 칩 라벨과 뜻이 어긋나지 않게 맞췄다(그 파일은 여기서 고치지 않음). prompts.build_messages가
+# 프롬프트 파일의 <<KEY_GLOSSARY>> 자리에 glossary_text()로 넣는다.
+KEY_GLOSSARY: dict[str, str] = {
+    "radius_m": "조회에 사용한 반경(사용자가 요청한 값)",
+    "spec.use": "건축물 용도",
+    "spec.land_area_m2": "대지면적",
+    "spec.total_floor_area_m2": "연면적(건물 전체 층 면적 합)",
+    "spec.bcr_pct": "건폐율",
+    "spec.far_pct": "용적률",
+    "spec.approval_date": "사용승인일",
+    "spec.age_years": "사용승인일로부터 지난 연수",
+    "green.ratio_pct": "반경 안 최근 계절 녹지 비율",
+    "green.region_avg_pct": "같은 시·군·구의 같은 시기 평균 녹지 비율(비교 대상)",
+    "green.diff_pp_abs": "green.ratio_pct와 green.region_avg_pct의 차이 절댓값(%p). "
+    "단독으로 쓰지 않고 두 값과 함께 쓴다",
+    "green.coverage_pct": "녹지 통계를 낼 수 있었던 유효 화소 비율(정확도 참고용, 녹지율이 아님)",
+    "change.total_area_m2": "반경 안에서 개발 변화로 표시된 면적 합",
+    "change.largest_area_m2": "반경 안 가장 큰 개발 변화 구역의 면적",
+    "change.largest_distance_m": "그 가장 큰 변화 구역과 건물 사이 거리",
+    "trades.count": "집계 기간(trades.months개월) 전체의 거래 건수 합",
+    "trades.months": "실거래를 집계한 기간(개월 수)",
+    "trades.radius_m": "실거래를 집계한 반경(항상 500m 고정, radius_m과 다른 값일 수 있다)",
+    "trades.latest_ym": "집계 기간 중 거래가 있던 가장 최근 달",
+    "trades.latest_median_price_per_m2": "그 가장 최근 달의 실거래가 중앙값(㎡당 만원)",
+    "trades.latest_count": "그 가장 최근 달의 거래 건수",
+    "crime.max_grad": "반경 전체에서 가장 높은 '범죄 발생 밀도' 등급(등급 번호 자체이며, "
+    "발생률·건수가 아니다)",
+    "crime.near_grad": "건물에서 50m 이내로 좁혀 본 가장 높은 '범죄 발생 밀도' 등급"
+    "(반경 전체 등급인 max_grad와는 범위가 다르다 — '인근 지역'이 아니라 '건물 바로 주변'이다)",
+    "crime.flagged_area_m2": "반경 안에서 범죄주의구간으로 표시된 면적 합",
+    "crime.high_share_pct": "그 주의구간 면적 중 고등급(8~10등급) 구간이 차지하는 비중",
+}
+
+
+def glossary_text() -> str:
+    return "\n".join(f"- {key}: {meaning}" for key, meaning in KEY_GLOSSARY.items())
+
 
 def _format_area_m2(value: float) -> str:
     text = f"{value:,.1f}"

@@ -223,6 +223,10 @@ LLM_MODEL = env("LLM_MODEL", default="")
 # 리포트 프롬프트 기준 약 12.6토큰/초 — max_tokens=4000이면 약 5분, 재시도 여유까지
 # 감안해 480초로 둔다(사용자 결정 180초 → 실측 후 480초로 조정).
 LLM_TIMEOUT_SECONDS = env.int("LLM_TIMEOUT_SECONDS", default=480)
+# gpt-oss 추론 강도(low/medium/high). Ollama의 OpenAI 호환 레이어가 최상위 요청 필드로 받는다
+# (실측 확인: reasoning_effort="low"를 보내면 reasoning이 짧아짐). 기본값 low는 바꾸기 전
+# 동작(프롬프트 문구로 "Reasoning: low"를 지시하던 것)과 같다.
+LLM_REASONING_EFFORT = env("LLM_REASONING_EFFORT", default="low")
 TITILER_BASE_URL = env("TITILER_BASE_URL", default="")
 # map_layer.source_params.tile_url·insight.change.tiles에 넣어 브라우저로 보내는 주소.
 # TITILER_BASE_URL(컨테이너 간 통신용, 예: http://titiler:8000)과 달리 브라우저가 실제로

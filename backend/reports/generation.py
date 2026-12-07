@@ -2,57 +2,93 @@
 시도), 그래도 실패하면 ReportGenerationFailed."""
 import json
 import logging
+from typing import Callable
 
 from django.conf import settings
 
-from .llm_client import chat_completion
+from .llm_client import ChatCompletionResult, chat_completion
 from .prompts import build_messages
 from .validator import validate_report
 
 logger = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 3  # 최초 1회 + 최대 2회 재생성
+MAX_FEEDBACK_REASONS = 10  # 재시도 피드백에 중복·과다한 사유를 그대로 넣으면 입력만 늘어난다.
+
+OnAttempt = Callable[[int, ChatCompletionResult, list[str]], None]
 
 
 class ReportGenerationFailed(Exception):
     """재생성까지 전부 실패했다. report.status=failed로 저장되고 한도에서 차감되지 않는다."""
 
 
-def run_generation(report) -> tuple[dict, str]:
-    base_messages = build_messages(report.report_type, report.input_snapshot, report.user_prompt)
+def _dedup_capped(reasons: list[str]) -> list[str]:
+    seen: set[str] = set()
+    deduped = []
+    for reason in reasons:
+        if reason not in seen:
+            seen.add(reason)
+            deduped.append(reason)
+    return deduped[:MAX_FEEDBACK_REASONS]
+
+
+def run_generation(
+    report,
+    *,
+    on_attempt: OnAttempt | None = None,
+    prompt_version: str | None = None,
+    reasoning_effort: str | None = None,
+) -> tuple[dict, str]:
+    base_messages = build_messages(
+        report.report_type, report.input_snapshot, report.user_prompt, version=prompt_version
+    )
+    effective_reasoning = reasoning_effort or settings.LLM_REASONING_EFFORT
     last_reasons: list[str] = []
+    last_truncated = False
 
     for attempt in range(MAX_ATTEMPTS):
         messages = base_messages
         if last_reasons:
             feedback = "; ".join(last_reasons)
+            instruction = (
+                "이전 응답이 토큰 한도로 잘렸다. 추론을 짧게 하고 바로 JSON으로 답하라."
+                if last_truncated
+                else "위 사유를 고쳐서 같은 스키마로 다시 생성해줘."
+            )
             messages = base_messages + [
-                {
-                    "role": "user",
-                    "content": (
-                        f"[이전 시도 실패 사유] {feedback}\n"
-                        "위 사유를 고쳐서 같은 스키마로 다시 생성해줘."
-                    ),
-                }
+                {"role": "user", "content": f"[이전 시도 실패 사유] {feedback}\n{instruction}"}
             ]
 
-        raw = chat_completion(messages, report_id=report.id, attempt=attempt + 1)
-        try:
-            payload = json.loads(raw)
-        except (json.JSONDecodeError, TypeError) as exc:
-            last_reasons = [f"JSON 파싱 실패: {exc}"]
-            logger.warning(
-                "report#%s 생성 시도 %s 실패: %s", report.id, attempt + 1, last_reasons[0]
-            )
-            continue
+        result = chat_completion(
+            messages, report_id=report.id, attempt=attempt + 1, reasoning_effort=effective_reasoning
+        )
+        raw = result.content
+        last_truncated = result.finish_reason == "length"
 
-        errors = validate_report(payload, report.input_snapshot, report.report_type)
+        if last_truncated:
+            # 끊긴 응답은 JSON이 아닐 게 뻔하므로 파싱을 시도하지 않고 바로 이 사유로 기록한다.
+            errors = ["토큰 한도로 응답이 잘림"]
+        else:
+            try:
+                payload = json.loads(raw)
+            except (json.JSONDecodeError, TypeError) as exc:
+                errors = [f"JSON 파싱 실패: {exc}"]
+            else:
+                errors = validate_report(payload, report.input_snapshot, report.report_type)
+
+        if on_attempt:
+            on_attempt(attempt + 1, result, errors)
+
         if not errors:
             return payload, settings.LLM_MODEL
 
-        last_reasons = errors
         logger.warning(
-            "report#%s 생성 시도 %s 검증 실패: %s", report.id, attempt + 1, "; ".join(errors)
+            "report#%s 생성 시도 %s 실패: %s (원문 앞부분: %r)",
+            report.id,
+            attempt + 1,
+            "; ".join(errors),
+            raw[:500],
         )
+        last_reasons = _dedup_capped(errors)
 
     raise ReportGenerationFailed("; ".join(last_reasons) if last_reasons else "알 수 없는 오류")

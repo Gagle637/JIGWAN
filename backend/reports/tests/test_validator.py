@@ -130,3 +130,74 @@ def test_custom_schema_rejects_unexpected_field():
     errors = validate_report(payload, _INPUT, "custom")
 
     assert errors
+
+
+def test_comma_formatted_number_matches_input_without_comma():
+    payload = _valid_template_payload()
+    payload["investment_view"] = "개발 징후 면적은 66,087.9㎡입니다."
+    input_with_change = {**_INPUT, "change": {"total_area_m2": 66087.9}}
+
+    errors = validate_report(payload, input_with_change, "template")
+
+    assert errors == []
+
+
+def test_comma_formatted_number_is_not_split_so_mismatch_still_fails():
+    """"14,811.4"를 "14"·"811.4"로 쪼개 읽으면 "14"가 다른 값과 우연히 같을 때 틀린 숫자를
+    놓친다 — 쪼개지 않고 통째로 읽어 입력(14811.5)과 다르면 반드시 걸려야 한다."""
+    payload = _valid_template_payload()
+    payload["investment_view"] = "개발 징후 면적은 14,811.4㎡입니다."
+    input_with_change = {**_INPUT, "change": {"total_area_m2": 14811.5}}
+
+    errors = validate_report(payload, input_with_change, "template")
+
+    assert len(errors) == 1
+    assert "14,811.4" in errors[0]
+
+
+def test_comma_and_plain_number_are_treated_as_same_value():
+    # trades.count(87)는 건드리지 않고 별도 필드로 둬야, summary_3lines의 기존 "87건" 문장이
+    # 함께 틀어지지 않는다.
+    input_with_change = {**_INPUT, "change": {"total_area_m2": 1000}}
+
+    payload_comma = _valid_template_payload()
+    payload_comma["investment_view"] = "개발 징후 면적은 1,000㎡입니다."
+    payload_plain = _valid_template_payload()
+    payload_plain["investment_view"] = "개발 징후 면적은 1000㎡입니다."
+
+    assert validate_report(payload_comma, input_with_change, "template") == []
+    assert validate_report(payload_plain, input_with_change, "template") == []
+
+
+def test_schema_violation_names_field_and_line_and_length():
+    payload = _valid_template_payload()
+    payload["summary_3lines"][1] = "가" * 95
+
+    errors = validate_report(payload, _INPUT, "template")
+
+    assert len(errors) == 1
+    assert "summary_3lines" in errors[0]
+    assert "2번째 줄" in errors[0]
+    assert "95자" in errors[0]
+    assert "80자 제한" in errors[0]
+
+
+def test_trades_months_constant_in_text_does_not_false_positive():
+    """24(실거래 조회 기간, buildings.insight.TRADES_MONTHS)는 trades가 null이어도 본문에
+    "최근 24개월간"처럼 등장할 수 있는 고정 상수라 허용된다."""
+    payload = _valid_template_payload()
+    payload["investment_view"] = "최근 24개월간 거래는 87건입니다."
+
+    errors = validate_report(payload, _INPUT, "template")
+
+    assert errors == []
+
+
+def test_duplicate_errors_are_reported_once():
+    payload = _valid_template_payload()
+    payload["living_view"] = "99.9% 99.9% 99.9%"
+
+    errors = validate_report(payload, _INPUT, "template")
+
+    number_mismatch_errors = [e for e in errors if "99.9" in e]
+    assert len(number_mismatch_errors) == 1

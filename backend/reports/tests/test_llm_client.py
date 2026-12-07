@@ -63,9 +63,42 @@ def test_sends_model_temperature_max_tokens_and_json_object_response_format():
 def test_returns_message_content_from_first_choice():
     respx.post(CHAT_URL).mock(return_value=_success_response('{"summary_3lines": []}'))
 
-    content = llm_client.chat_completion([{"role": "user", "content": "hi"}])
+    result = llm_client.chat_completion([{"role": "user", "content": "hi"}])
 
-    assert content == '{"summary_3lines": []}'
+    assert result.content == '{"summary_3lines": []}'
+
+
+@respx.mock
+def test_returns_finish_reason():
+    respx.post(CHAT_URL).mock(
+        return_value=httpx.Response(
+            200, json={"choices": [{"message": {"content": "{}"}, "finish_reason": "length"}]}
+        )
+    )
+
+    result = llm_client.chat_completion([{"role": "user", "content": "hi"}])
+
+    assert result.finish_reason == "length"
+
+
+@respx.mock
+def test_sends_reasoning_effort_when_given():
+    route = respx.post(CHAT_URL).mock(return_value=_success_response())
+
+    llm_client.chat_completion([{"role": "user", "content": "hi"}], reasoning_effort="low")
+
+    body = json.loads(route.calls.last.request.content)
+    assert body["reasoning_effort"] == "low"
+
+
+@respx.mock
+def test_omits_reasoning_effort_when_not_given():
+    route = respx.post(CHAT_URL).mock(return_value=_success_response())
+
+    llm_client.chat_completion([{"role": "user", "content": "hi"}])
+
+    body = json.loads(route.calls.last.request.content)
+    assert "reasoning_effort" not in body
 
 
 @pytest.mark.parametrize("status_code", [429, 500, 502, 503])
@@ -116,7 +149,7 @@ def test_logs_token_usage_when_present(caplog):
         return_value=httpx.Response(
             200,
             json={
-                "choices": [{"message": {"content": "{}"}}],
+                "choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}],
                 "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150},
             },
         )
@@ -129,6 +162,7 @@ def test_logs_token_usage_when_present(caplog):
     assert "prompt=100" in caplog.text
     assert "completion=50" in caplog.text
     assert "total=150" in caplog.text
+    assert "finish_reason=stop" in caplog.text
 
 
 @respx.mock

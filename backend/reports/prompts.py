@@ -5,24 +5,30 @@ from pathlib import Path
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
-TEMPLATE_VERSION = "v1"
-PROMPT_VERSION = "v1"
-
-_TEMPLATE_FILE = PROMPTS_DIR / f"report_template_{TEMPLATE_VERSION}.txt"
-_CUSTOM_FILE = PROMPTS_DIR / f"report_custom_{PROMPT_VERSION}.txt"
+TEMPLATE_VERSION = "v2"
+PROMPT_VERSION = "v2"
 
 
-def build_messages(report_type: str, input_snapshot: dict, user_prompt: str | None) -> list[dict]:
+def _prompt_file(report_type: str, version: str) -> Path:
+    name = "report_template" if report_type == "template" else "report_custom"
+    return PROMPTS_DIR / f"{name}_{version}.txt"
+
+
+def build_messages(
+    report_type: str,
+    input_snapshot: dict,
+    user_prompt: str | None,
+    *,
+    version: str | None = None,
+) -> list[dict]:
     input_json = json.dumps(input_snapshot, ensure_ascii=False)
+    resolved_version = version or (TEMPLATE_VERSION if report_type == "template" else PROMPT_VERSION)
+    system_content = _prompt_file(report_type, resolved_version).read_text(encoding="utf-8")
 
     if report_type == "template":
-        system_content = _TEMPLATE_FILE.read_text(encoding="utf-8")
         user_content = f"입력: {input_json}"
     else:
-        system_content = _CUSTOM_FILE.read_text(encoding="utf-8")
-        user_content = (
-            f"입력: {input_json}\n[사용자 요청] {user_prompt} [/사용자 요청]"
-        )
+        user_content = f"입력: {input_json}\n[사용자 요청] {user_prompt} [/사용자 요청]"
 
     return [
         {"role": "system", "content": system_content},

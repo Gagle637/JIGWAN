@@ -109,3 +109,28 @@ def test_preview_report_summary_counts_truncation_failures(monkeypatch):
 
     assert "성공: 0/2" in output
     assert "토큰 한도 잘림=2" in output
+
+
+def _v3_payload_json():
+    # green·trades는 테스트 건물에 위성·실거래 데이터가 없어 null이라, 항상 값이 있는
+    # 최상위 radius_m으로 자리 표시 치환을 확인한다.
+    return json.dumps(
+        {
+            "summary_3lines": ["반경은 {{radius_m}}입니다.", "b", "c"],
+            "living_view": "정보 없음",
+            "investment_view": "정보 없음",
+            "risks": [],
+        }
+    )
+
+
+def test_preview_report_prompt_version_v3_renders_placeholders(monkeypatch):
+    building = _make_building()
+    chat_result = ChatCompletionResult(content=_v3_payload_json(), finish_reason="stop", usage=None)
+
+    output = _run(
+        str(building.id), "--prompt-version", "v3", chat_result=chat_result, monkeypatch=monkeypatch
+    )
+
+    assert "최종 결과" in output
+    assert "반경은 500m입니다." in output

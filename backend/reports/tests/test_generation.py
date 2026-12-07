@@ -8,11 +8,24 @@ from reports.llm_client import ChatCompletionResult
 
 
 class FakeReport:
-    def __init__(self, report_type="template", input_snapshot=None, user_prompt=None):
+    # template_version="v2"로 고정해 둔다 — 이 파일의 기존 테스트들은 run_generation의
+    # 재시도·on_attempt 메커니즘 자체를 보는 것이라, reports.prompts의 기본 버전이 나중에
+    # 또 바뀌어도(v3 → v4 등) 영향을 안 받게 버전을 명시한다. v3 전용 동작은 아래
+    # TestV3Rendering에서 따로 본다.
+    def __init__(
+        self,
+        report_type="template",
+        input_snapshot=None,
+        user_prompt=None,
+        template_version="v2",
+        prompt_version="v2",
+    ):
         self.id = 1
         self.report_type = report_type
         self.input_snapshot = input_snapshot or {"green": {"ratio_pct": 23.4}}
         self.user_prompt = user_prompt
+        self.template_version = template_version
+        self.prompt_version = prompt_version
 
 
 def _valid_payload_json():
@@ -118,7 +131,7 @@ def test_run_generation_caps_and_dedups_feedback_reasons(monkeypatch):
         calls.append(messages)
         return _ok(_valid_payload_json())
 
-    def fake_validate(payload, input_snapshot, report_type):
+    def fake_validate(payload, input_snapshot, report_type, version=None):
         return duplicated_errors if len(calls) == 1 else []
 
     monkeypatch.setattr(generation, "chat_completion", fake_chat)
@@ -181,3 +194,100 @@ def test_run_generation_calls_on_attempt_for_every_attempt(monkeypatch):
     assert [attempt for attempt, _errors in seen] == [1, 2]
     assert seen[0][1]  # 1차는 실패 사유가 있음
     assert seen[1][1] == []  # 2차는 성공(빈 리스트)
+
+
+def _v3_payload_json(**overrides):
+    payload = {
+        "summary_3lines": [
+            "녹지율은 {{green.ratio_pct}}입니다.",
+            "거래는 {{trades.count}}입니다.",
+            "세 번째 문장입니다.",
+        ],
+        "living_view": "녹지율은 {{green.ratio_pct}}입니다.",
+        "investment_view": "거래는 {{trades.count}}입니다.",
+        "risks": [],
+    }
+    payload.update(overrides)
+    return json.dumps(payload)
+
+
+_V3_INPUT = {"green": {"ratio_pct": 23.4}, "trades": {"count": 87}}
+
+
+def test_run_generation_uses_report_recorded_version_over_module_default(monkeypatch):
+    """api가 기록한 template_version이 worker의 기본값(reports.prompts)과 달라도, 그
+    리포트는 기록된 버전의 프롬프트·검증 규칙을 써야 한다(계획 승인 메시지 5번 — api·worker
+    재시작 시점이 어긋나도 기록·생성·검증 버전이 서로 같아야 함)."""
+    captured_messages = []
+
+    def fake_chat(messages, **kwargs):
+        captured_messages.append(messages)
+        return _ok(_v3_payload_json())
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V3_INPUT, template_version="v3", prompt_version=None)
+    )
+
+    assert "자리 표시" in captured_messages[0][0]["content"]  # v3 프롬프트가 쓰였다
+    assert payload["living_view"] == "녹지율은 23.4%입니다."
+    assert payload["evidence"] == [
+        {"section": "summary", "index": 0, "keys": ["green.ratio_pct"]},
+        {"section": "summary", "index": 1, "keys": ["trades.count"]},
+        {"section": "living", "index": 0, "keys": ["green.ratio_pct"]},
+        {"section": "investment", "index": 0, "keys": ["trades.count"]},
+    ]
+    assert payload["raw_template"]["living_view"] == "녹지율은 {{green.ratio_pct}}입니다."
+
+
+def test_run_generation_v3_discards_model_authored_evidence(monkeypatch):
+    monkeypatch.setattr(
+        generation, "chat_completion", lambda messages, **kwargs: _ok(_v3_payload_json(evidence=[{"keys": ["x"]}]))
+    )
+
+    payload, _model = run_generation(FakeReport(input_snapshot=_V3_INPUT, template_version="v3"))
+
+    assert all(item["keys"] != ["x"] for item in payload["evidence"])
+
+
+def test_run_generation_v3_rejects_list_index_placeholder_and_feeds_back(monkeypatch):
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        if len(calls) == 1:
+            return _ok(_v3_payload_json(investment_view="거래는 {{trades.monthly.0.count}}입니다."))
+        return _ok(_v3_payload_json())
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot={**_V3_INPUT, "trades": {"count": 87, "monthly": [{"count": 1}]}}, template_version="v3")
+    )
+
+    assert len(calls) == 2
+    feedback = calls[1][-1]["content"]
+    assert "목록 칸 번호" in feedback
+    assert "미리 계산된 필드를 써라" in feedback
+    assert payload["living_view"] == "녹지율은 23.4%입니다."
+
+
+def test_run_generation_v3_fails_length_after_render_and_feeds_back_line_and_length(monkeypatch):
+    long_input = {"green": {"ratio_pct": 23.4}, "trades": {"count": 87}}
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        if len(calls) == 1:
+            return _ok(_v3_payload_json(summary_3lines=["가" * 90, "b", "c"]))
+        return _ok(_v3_payload_json())
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    run_generation(FakeReport(input_snapshot=long_input, template_version="v3"))
+
+    feedback = calls[1][-1]["content"]
+    assert "summary_3lines의 1번째 줄" in feedback
+    assert "90자" in feedback
+    assert "80자 제한" in feedback

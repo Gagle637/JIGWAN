@@ -6,8 +6,9 @@ from typing import Callable
 
 from django.conf import settings
 
+from . import placeholders
 from .llm_client import ChatCompletionResult, chat_completion
-from .prompts import build_messages
+from .prompts import build_messages, version_for
 from .validator import validate_report
 
 logger = logging.getLogger(__name__)
@@ -39,8 +40,16 @@ def run_generation(
     prompt_version: str | None = None,
     reasoning_effort: str | None = None,
 ) -> tuple[dict, str]:
+    # api(생성 시 version_for로 기록)와 worker(여기서 프롬프트·검증 버전을 고름)가 각자
+    # 재시작 시점이 달라 기본값이 서로 어긋날 수 있다 — report에 기록된 버전을 최우선으로
+    # 삼아야 "기록한 버전으로 만들고 검증했다"가 항상 보장된다. prompt_version 인자는
+    # preview_report 같은 실험용 강제 지정에만 쓴다.
+    recorded_version = getattr(
+        report, "template_version" if report.report_type == "template" else "prompt_version", None
+    )
+    resolved_version = prompt_version or recorded_version or version_for(report.report_type)
     base_messages = build_messages(
-        report.report_type, report.input_snapshot, report.user_prompt, version=prompt_version
+        report.report_type, report.input_snapshot, report.user_prompt, version=resolved_version
     )
     effective_reasoning = reasoning_effort or settings.LLM_REASONING_EFFORT
     last_reasons: list[str] = []
@@ -74,12 +83,18 @@ def run_generation(
             except (json.JSONDecodeError, TypeError) as exc:
                 errors = [f"JSON 파싱 실패: {exc}"]
             else:
-                errors = validate_report(payload, report.input_snapshot, report.report_type)
+                errors = validate_report(
+                    payload, report.input_snapshot, report.report_type, version=resolved_version
+                )
 
         if on_attempt:
             on_attempt(attempt + 1, result, errors)
 
         if not errors:
+            if resolved_version == "v3":
+                payload = placeholders.finalize_report_payload(
+                    payload, report.input_snapshot, report.report_type
+                )
             return payload, settings.LLM_MODEL
 
         logger.warning(

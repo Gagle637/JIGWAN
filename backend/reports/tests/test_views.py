@@ -88,7 +88,7 @@ def test_post_creates_report_and_dispatches_task(monkeypatch):
     assert body["status"] == "generating"
     assert dispatched == [body["report_id"]]
     report = Report.objects.get(id=body["report_id"])
-    assert report.template_version == "v2"
+    assert report.template_version == "v3"
     assert "my" not in report.input_snapshot
     assert "radius_geometry" not in report.input_snapshot
 
@@ -313,6 +313,43 @@ def test_get_report_detail_ready_includes_result_and_data_as_of():
     assert body["status"] == "ready"
     assert body["data_as_of"]["satellite_period"] == "2026-06-01/2026-08-31"
     assert body["result"]["living_view"] == "x"
+
+
+def test_get_report_detail_v3_result_excludes_raw_template():
+    """v3 payload는 raw_template(자리 표시 원문)도 같이 저장하지만, 상세 API는 치환된
+    결과만 내보내야 한다(spec 7-3)."""
+    user = _make_user()
+    building = _make_building(building_key="RVBV3", gis_bldg_id="RVBV3", pnu="3011010300101530090")
+    report = Report.objects.create(
+        user=user,
+        building=building,
+        radius_m=500,
+        report_type=Report.ReportType.TEMPLATE,
+        template_version="v3",
+        input_snapshot={},
+        model="gpt-oss-20b",
+        payload={
+            "summary_3lines": ["a", "b", "c"],
+            "living_view": "녹지율은 23.4%입니다.",
+            "investment_view": "y",
+            "risks": [],
+            "evidence": [{"section": "living", "index": 0, "keys": ["green.ratio_pct"]}],
+            "raw_template": {
+                "summary_3lines": ["a", "b", "c"],
+                "living_view": "녹지율은 {{green.ratio_pct}}입니다.",
+                "investment_view": "y",
+                "risks": [],
+            },
+        },
+        status=Report.Status.READY,
+    )
+    client = _authed(user)
+
+    response = client.get(f"/api/reports/{report.id}")
+    body = response.json()
+
+    assert body["result"]["living_view"] == "녹지율은 23.4%입니다."
+    assert "raw_template" not in body["result"]
 
 
 def test_get_report_detail_generating_has_no_result():

@@ -12,7 +12,7 @@ from reports.llm_client import ChatCompletionResult
 from reports.snapshot import build_report_input
 
 REASONING_CHOICES = ("low", "medium", "high")
-PROMPT_VERSION_CHOICES = ("v1", "v2")
+PROMPT_VERSION_CHOICES = ("v1", "v2", "v3")
 
 
 class Command(BaseCommand):
@@ -60,7 +60,12 @@ class Command(BaseCommand):
 
         input_snapshot = build_report_input(building, options["radius_m"])
         fake_report = SimpleNamespace(
-            id=None, report_type=report_type, input_snapshot=input_snapshot, user_prompt=prompt
+            id=None,
+            report_type=report_type,
+            input_snapshot=input_snapshot,
+            user_prompt=prompt,
+            template_version=None,
+            prompt_version=None,
         )
 
         repeat = options["repeat"]

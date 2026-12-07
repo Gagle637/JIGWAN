@@ -1,0 +1,92 @@
+from reports import placeholders
+
+
+def test_format_value_price_per_m2_uses_10k_won_unit():
+    # price가 "만원" 단위(publicdata/models.py)라 median_price_per_m2도 만원/㎡다.
+    assert placeholders.format_value("trades.latest_median_price_per_m2", 812.3) == "812.3만원/㎡"
+    assert placeholders.format_value("trades.monthly.median_price_per_m2", 4523.0) == "4,523.0만원/㎡"
+
+
+def test_format_value_pct_and_pp():
+    assert placeholders.format_value("green.ratio_pct", 23.4) == "23.4%"
+    assert placeholders.format_value("green.diff_pp_abs", 12.7) == "12.7%p"
+
+
+def test_format_value_area_m2_strips_trailing_zero_and_adds_comma():
+    assert placeholders.format_value("change.total_area_m2", 41200.0) == "41,200㎡"
+    assert placeholders.format_value("change.total_area_m2", 14811.4) == "14,811.4㎡"
+
+
+def test_format_value_distance_m():
+    assert placeholders.format_value("change.largest_distance_m", 120.0) == "120m"
+    assert placeholders.format_value("radius_m", 500) == "500m"
+
+
+def test_format_value_grad_years_count():
+    assert placeholders.format_value("crime.max_grad", 7) == "7등급"
+    assert placeholders.format_value("spec.age_years", 15) == "15년"
+    assert placeholders.format_value("trades.count", 87) == "87건"
+
+
+def test_format_value_string_passes_through():
+    assert placeholders.format_value("green.diff_direction", "낮음") == "낮음"
+
+
+def test_extract_keys_dedups_preserving_order():
+    text = "{{green.ratio_pct}}와 {{trades.count}}와 {{green.ratio_pct}}"
+
+    assert placeholders.extract_keys(text) == ["green.ratio_pct", "trades.count"]
+
+
+def test_has_list_index_detects_numeric_segment():
+    assert placeholders.has_list_index("trades.monthly.0.count") is True
+    assert placeholders.has_list_index("trades.latest_count") is False
+
+
+def test_render_text_substitutes_formatted_values():
+    text = "녹지율은 {{green.ratio_pct}}이고 거래는 {{trades.count}}입니다."
+    input_snapshot = {"green": {"ratio_pct": 23.4}, "trades": {"count": 87}}
+
+    assert placeholders.render_text(text, input_snapshot) == "녹지율은 23.4%이고 거래는 87건입니다."
+
+
+def test_build_evidence_skips_fields_without_placeholders():
+    evidence = placeholders.build_evidence(
+        [("summary", 0, "{{green.ratio_pct}}"), ("summary", 1, "정보 없음")]
+    )
+
+    assert evidence == [{"section": "summary", "index": 0, "keys": ["green.ratio_pct"]}]
+
+
+def test_finalize_report_payload_renders_and_builds_evidence_for_template():
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}입니다.", "정보 없음", "세 번째."],
+        "living_view": "녹지율은 {{green.ratio_pct}}입니다.",
+        "investment_view": "거래는 {{trades.count}}입니다.",
+        "risks": [],
+        "evidence": [{"section": "summary", "index": 0, "keys": ["무시됨"]}],
+    }
+    input_snapshot = {"green": {"ratio_pct": 23.4}, "trades": {"count": 87}}
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template")
+
+    assert result["summary_3lines"][0] == "녹지율은 23.4%입니다."
+    assert result["living_view"] == "녹지율은 23.4%입니다."
+    assert result["investment_view"] == "거래는 87건입니다."
+    assert result["raw_template"]["living_view"] == "녹지율은 {{green.ratio_pct}}입니다."
+    assert all(item["keys"] != ["무시됨"] for item in result["evidence"])
+    assert {"section": "summary", "index": 0, "keys": ["green.ratio_pct"]} in result["evidence"]
+
+
+def test_finalize_report_payload_renders_custom():
+    payload = {
+        "title": "요약",
+        "answer": "녹지율은 {{green.ratio_pct}}입니다.",
+        "limitations": [],
+    }
+
+    result = placeholders.finalize_report_payload(payload, {"green": {"ratio_pct": 23.4}}, "custom")
+
+    assert result["answer"] == "녹지율은 23.4%입니다."
+    assert result["evidence"] == [{"section": "answer", "index": 0, "keys": ["green.ratio_pct"]}]
+    assert result["raw_template"]["answer"] == "녹지율은 {{green.ratio_pct}}입니다."

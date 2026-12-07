@@ -1,11 +1,15 @@
-"""리포트 출력 검증기(spec 7-4): 스키마 → evidence 키 존재·non-null → 본문 숫자 일치 →
-금지어. 하나라도 걸리면 실패 사유 목록을 돌려준다(빈 리스트면 통과)."""
+"""리포트 출력 검증기(spec 7-4). v1·v2: 스키마 → evidence 키 존재·non-null → 본문 숫자
+일치 → 금지어. v3: 스키마(evidence 없음) → 자리 표시 키 존재·non-null(목록 칸 번호 금지)
+→ 자리 표시 밖 숫자 금지 → 금지어 → 치환 후 글자 수. 하나라도 걸리면 실패 사유 목록을
+돌려준다(빈 리스트면 통과)."""
 import re
 
 import jsonschema
 
 from buildings.insight import TRADES_MONTHS
 
+from . import placeholders
+from .jsonpath import MISSING, lookup_path
 from .schemas import schema_for
 
 # 천 단위 콤마(66,087.9)를 먼저 통째로 매칭해야 한다 — 일반 숫자 패턴을 먼저 쓰면 콤마에서
@@ -21,11 +25,12 @@ NUMBER_PATTERN = re.compile(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?")
 #   "최근 TRADES_MONTHS개월간 거래 없음"처럼 본문에 등장할 수 있다.
 _ALWAYS_ALLOWED_NUMBERS = {0, 0.0, 1, 1.0, 50, 50.0, TRADES_MONTHS, float(TRADES_MONTHS)}
 
-# spec 7-4 예시 4개 + CLAUDE.md의 포괄적 "'위험' 표현 금지"를 반영해 "위험"도 추가
-# (9단계 crime 쪽에서도 같은 이유로 넓게 잡았음).
-FORBIDDEN_PHRASES = ["매수 추천", "매도 추천", "반드시", "확실히 오른다", "위험"]
+# spec 7-4 예시 + CLAUDE.md의 "'위험' 표현 금지"(9단계 crime에서도 같은 이유로 넓게 잡음) +
+# v3(spec 7-2)에서 더한 "안전" 단정 금지.
+FORBIDDEN_PHRASES = ["매수 추천", "매도 추천", "반드시", "확실히 오른다", "위험", "안전"]
 
-_MISSING = object()
+_TEMPLATE_LENGTH_LIMITS = {"summary_3lines": 80, "living_view": 400, "investment_view": 400, "risks": 120}
+_CUSTOM_LENGTH_LIMITS = {"title": 60, "answer": 1500}
 
 
 def _parse_number(raw: str) -> float | None:
@@ -33,16 +38,6 @@ def _parse_number(raw: str) -> float | None:
         return float(raw.replace(",", ""))
     except ValueError:
         return None
-
-
-def _lookup(path: str, data):
-    current = data
-    for part in path.split("."):
-        if isinstance(current, dict) and part in current:
-            current = current[part]
-        else:
-            return _MISSING
-    return current
 
 
 def _collect_numbers(data) -> set:
@@ -84,15 +79,14 @@ def _text_fields(payload: dict, report_type: str) -> list[str]:
     return [payload.get("title") or "", payload.get("answer") or ""]
 
 
-def _all_strings(value):
-    if isinstance(value, str):
-        yield value
-    elif isinstance(value, dict):
-        for v in value.values():
-            yield from _all_strings(v)
-    elif isinstance(value, list):
-        for v in value:
-            yield from _all_strings(v)
+def _v3_labeled_fields(payload: dict, report_type: str) -> list[tuple[str, int | None, str]]:
+    if report_type == "template":
+        fields = [("summary_3lines", i, line) for i, line in enumerate(payload.get("summary_3lines") or [])]
+        fields.append(("living_view", None, payload.get("living_view") or ""))
+        fields.append(("investment_view", None, payload.get("investment_view") or ""))
+        fields += [("risks", i, line) for i, line in enumerate(payload.get("risks") or [])]
+        return fields
+    return [("title", None, payload.get("title") or ""), ("answer", None, payload.get("answer") or "")]
 
 
 def _deduplicated(errors: list[str]) -> list[str]:
@@ -103,6 +97,25 @@ def _deduplicated(errors: list[str]) -> list[str]:
             seen.add(error)
             deduped.append(error)
     return deduped
+
+
+def _prose_fields(payload: dict, report_type: str) -> list[str]:
+    """독자가 읽는 문장만 본다. evidence.section 같은 분류용 문자열(예: 맞춤 리포트가
+    치안 항목을 "안전"으로 분류하는 것)은 금지어 대상이 아니다 — spec 7-4의 금지어는
+    "안전하다"는 단정을 막는 것이지 주제 이름을 막는 게 아니다."""
+    fields = _text_fields(payload, report_type)
+    if report_type == "custom":
+        fields = fields + list(payload.get("limitations") or [])
+    return fields
+
+
+def _forbidden_phrase_errors(payload: dict, report_type: str) -> list[str]:
+    errors = []
+    for text in _prose_fields(payload, report_type):
+        for phrase in FORBIDDEN_PHRASES:
+            if phrase in text:
+                errors.append(f"금지어 '{phrase}'가 포함돼 있습니다.")
+    return errors
 
 
 def _schema_error_message(exc: jsonschema.ValidationError) -> str:
@@ -122,7 +135,59 @@ def _schema_error_message(exc: jsonschema.ValidationError) -> str:
     return f"스키마 위반: {exc.message}"
 
 
-def validate_report(payload, input_snapshot: dict, report_type: str) -> list[str]:
+def _check_rendered_length(field: str, index: int | None, text: str, limit: int) -> list[str]:
+    if len(text) <= limit:
+        return []
+    if index is not None:
+        return [
+            f"스키마 위반(치환 후): {field}의 {index + 1}번째 줄이 {len(text)}자로 "
+            f"{limit}자 제한을 넘었습니다."
+        ]
+    return [f"스키마 위반(치환 후): {field}이(가) {len(text)}자로 {limit}자 제한을 넘었습니다."]
+
+
+def _v3_length_errors(rendered: dict, report_type: str) -> list[str]:
+    errors = []
+    if report_type == "template":
+        for i, line in enumerate(rendered["summary_3lines"]):
+            errors += _check_rendered_length("summary_3lines", i, line, _TEMPLATE_LENGTH_LIMITS["summary_3lines"])
+        errors += _check_rendered_length("living_view", None, rendered["living_view"], _TEMPLATE_LENGTH_LIMITS["living_view"])
+        errors += _check_rendered_length(
+            "investment_view", None, rendered["investment_view"], _TEMPLATE_LENGTH_LIMITS["investment_view"]
+        )
+        for i, line in enumerate(rendered["risks"]):
+            errors += _check_rendered_length("risks", i, line, _TEMPLATE_LENGTH_LIMITS["risks"])
+    else:
+        errors += _check_rendered_length("title", None, rendered["title"], _CUSTOM_LENGTH_LIMITS["title"])
+        errors += _check_rendered_length("answer", None, rendered["answer"], _CUSTOM_LENGTH_LIMITS["answer"])
+    return errors
+
+
+def _stray_number_errors(text: str) -> list[str]:
+    stripped = placeholders.PLACEHOLDER_PATTERN.sub("", text)
+    errors = []
+    for match in NUMBER_PATTERN.finditer(stripped):
+        num = _parse_number(match.group())
+        if num is None:
+            continue
+        if round(num, 1) not in _ALWAYS_ALLOWED_NUMBERS and round(num) not in _ALWAYS_ALLOWED_NUMBERS:
+            errors.append(
+                f"본문에 숫자 '{match.group()}'를 자리 표시 없이 직접 썼습니다"
+                "(숫자가 필요하면 {{키.경로}} 자리 표시를 써야 합니다)."
+            )
+    return errors
+
+
+def _v3_placeholder_key_errors(key: str) -> list[str]:
+    if placeholders.has_list_index(key):
+        return [
+            f"자리 표시에 목록 칸 번호를 쓸 수 없습니다: '{{{{{key}}}}}' "
+            "(목록 값은 미리 계산된 필드를 써라)"
+        ]
+    return []
+
+
+def _validate_report_v1v2(payload, input_snapshot: dict, report_type: str) -> list[str]:
     errors: list[str] = []
 
     try:
@@ -132,8 +197,8 @@ def validate_report(payload, input_snapshot: dict, report_type: str) -> list[str
 
     for item in payload.get("evidence", []):
         for key in item.get("keys", []):
-            value = _lookup(key, input_snapshot)
-            if value is _MISSING:
+            value = lookup_path(key, input_snapshot)
+            if value is MISSING:
                 errors.append(f"evidence 키 '{key}'가 입력 JSON에 없습니다.")
             elif value is None:
                 errors.append(f"evidence 키 '{key}'의 값이 null입니다.")
@@ -147,9 +212,42 @@ def validate_report(payload, input_snapshot: dict, report_type: str) -> list[str
             if round(num, 1) not in allowed_numbers and round(num) not in allowed_numbers:
                 errors.append(f"본문의 숫자 '{match.group()}'가 입력값과 일치하지 않습니다.")
 
-    for text in _all_strings(payload):
-        for phrase in FORBIDDEN_PHRASES:
-            if phrase in text:
-                errors.append(f"금지어 '{phrase}'가 포함돼 있습니다.")
+    errors.extend(_forbidden_phrase_errors(payload, report_type))
 
     return _deduplicated(errors)
+
+
+def _validate_report_v3(payload, input_snapshot: dict, report_type: str) -> list[str]:
+    try:
+        jsonschema.validate(payload, schema_for(report_type, "v3"))
+    except jsonschema.ValidationError as exc:
+        return [_schema_error_message(exc)]  # 스키마가 안 맞으면 이후 검사는 의미 없음
+
+    errors: list[str] = []
+    for _field, _index, text in _v3_labeled_fields(payload, report_type):
+        for key in placeholders.extract_keys(text):
+            key_errors = _v3_placeholder_key_errors(key)
+            if key_errors:
+                errors.extend(key_errors)
+                continue
+            value = lookup_path(key, input_snapshot)
+            if value is MISSING:
+                errors.append(f"자리 표시 키 '{key}'가 입력 JSON에 없습니다.")
+            elif value is None:
+                errors.append(f"자리 표시 키 '{key}'의 값이 null입니다.")
+        errors.extend(_stray_number_errors(text))
+
+    errors.extend(_forbidden_phrase_errors(payload, report_type))
+
+    if errors:
+        return _deduplicated(errors)
+
+    rendered = placeholders.finalize_report_payload(payload, input_snapshot, report_type)
+    errors.extend(_v3_length_errors(rendered, report_type))
+    return _deduplicated(errors)
+
+
+def validate_report(payload, input_snapshot: dict, report_type: str, version: str | None = None) -> list[str]:
+    if version == "v3":
+        return _validate_report_v3(payload, input_snapshot, report_type)
+    return _validate_report_v1v2(payload, input_snapshot, report_type)

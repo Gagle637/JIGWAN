@@ -49,6 +49,19 @@ def _serialize_tracking_item(report: Report) -> dict:
     return item
 
 
+_RESULT_FIELDS = {
+    Report.ReportType.TEMPLATE: ("summary_3lines", "living_view", "investment_view", "risks", "evidence"),
+    Report.ReportType.CUSTOM: ("title", "answer", "evidence", "limitations"),
+}
+
+
+def _result_for(report: Report) -> dict:
+    # v3는 payload에 raw_template(자리 표시 원문)도 같이 두는데(spec 7-3: "상세 API에는
+    # 바꾼 결과만 나간다"), 상세 API는 화면이 받는 모양(위 필드)만 내보낸다.
+    fields = _RESULT_FIELDS[report.report_type]
+    return {field: report.payload.get(field) for field in fields}
+
+
 def _serialize_detail(report: Report) -> dict:
     body = {
         "report_id": report.id,
@@ -68,7 +81,7 @@ def _serialize_detail(report: Report) -> dict:
             "satellite_period": as_of.get("satellite_period"),
             "trade_synced_at": as_of.get("trade_synced_at"),
         }
-        body["result"] = report.payload
+        body["result"] = _result_for(report)
     elif report.status == Report.Status.FAILED:
         body["error"] = (report.payload or {}).get("error")
     return body

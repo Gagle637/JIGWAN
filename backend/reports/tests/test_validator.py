@@ -201,3 +201,125 @@ def test_duplicate_errors_are_reported_once():
 
     number_mismatch_errors = [e for e in errors if "99.9" in e]
     assert len(number_mismatch_errors) == 1
+
+
+def _v3_valid_template_payload():
+    return {
+        "summary_3lines": [
+            "녹지율은 {{green.ratio_pct}}입니다.",
+            "거래는 {{trades.count}}입니다.",
+            "세 번째 문장입니다.",
+        ],
+        "living_view": "녹지율은 {{green.ratio_pct}}입니다.",
+        "investment_view": "거래는 {{trades.count}}입니다.",
+        "risks": [],
+    }
+
+
+def test_v3_valid_payload_passes():
+    errors = validate_report(_v3_valid_template_payload(), _INPUT, "template", version="v3")
+
+    assert errors == []
+
+
+def test_v3_placeholder_key_missing_from_input_fails():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["{{no.such.key}}"]
+
+    errors = validate_report(payload, _INPUT, "template", version="v3")
+
+    assert any("no.such.key" in e for e in errors)
+
+
+def test_v3_placeholder_key_with_null_value_fails():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["{{crime}}"]
+
+    errors = validate_report(payload, _INPUT, "template", version="v3")
+
+    assert any("crime" in e and "null" in e for e in errors)
+
+
+def test_v3_placeholder_with_list_index_fails_with_retry_hint():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["{{trades.monthly.0.count}}"]
+    input_with_monthly = {**_INPUT, "trades": {"count": 87, "monthly": [{"count": 1}]}}
+
+    errors = validate_report(payload, input_with_monthly, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "목록 칸 번호" in errors[0]
+    assert "미리 계산된 필드를 써라" in errors[0]
+
+
+def test_v3_stray_number_outside_placeholder_fails():
+    payload = _v3_valid_template_payload()
+    payload["living_view"] = "녹지율은 23.4%입니다."  # 자리 표시 없이 직접 씀
+
+    errors = validate_report(payload, _INPUT, "template", version="v3")
+
+    assert any("23.4" in e and "자리 표시" in e for e in errors)
+
+
+def test_v3_fixed_spec_constants_do_not_need_placeholder():
+    payload = _v3_valid_template_payload()
+    payload["living_view"] = "최근 1년 범죄 발생 밀도는 건물 50m 이내에서도 확인됩니다."
+
+    errors = validate_report(payload, _INPUT, "template", version="v3")
+
+    assert errors == []
+
+
+def test_v3_forbidden_word_safe_fails():
+    payload = _v3_valid_template_payload()
+    payload["living_view"] = "이 지역은 안전합니다."
+
+    errors = validate_report(payload, _INPUT, "template", version="v3")
+
+    assert any("안전" in e for e in errors)
+
+
+def test_v3_model_authored_evidence_is_ignored_not_rejected():
+    payload = _v3_valid_template_payload()
+    payload["evidence"] = [{"section": "summary", "index": 0, "keys": ["green.ratio_pct"]}]
+
+    errors = validate_report(payload, _INPUT, "template", version="v3")
+
+    assert errors == []
+
+
+def test_v3_unknown_field_still_fails():
+    payload = _v3_valid_template_payload()
+    payload["extra_field"] = "모르는 필드"
+
+    errors = validate_report(payload, _INPUT, "template", version="v3")
+
+    assert errors
+
+
+def test_v3_length_limit_checked_after_substitution_not_before():
+    """자리 표시 문자열 자체는 80자보다 짧아도, 치환한 실제 값이 길면 실패해야 한다."""
+    payload = _v3_valid_template_payload()
+    payload["summary_3lines"][1] = "{{long_text}}"
+    input_with_long_text = {**_INPUT, "long_text": "가" * 90}
+
+    errors = validate_report(payload, input_with_long_text, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "summary_3lines" in errors[0]
+    assert "2번째 줄" in errors[0]
+    assert "90자" in errors[0]
+    assert "80자 제한" in errors[0]
+    assert "치환 후" in errors[0]
+
+
+def test_v3_valid_custom_payload_passes():
+    payload = {
+        "title": "요약 제목",
+        "answer": "녹지율은 {{green.ratio_pct}}이고 거래는 {{trades.count}}입니다.",
+        "limitations": [],
+    }
+
+    errors = validate_report(payload, _INPUT, "custom", version="v3")
+
+    assert errors == []

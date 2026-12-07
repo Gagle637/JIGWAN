@@ -5,8 +5,8 @@ from pathlib import Path
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
-TEMPLATE_VERSION = "v2"
-PROMPT_VERSION = "v2"
+TEMPLATE_VERSION = "v3"
+PROMPT_VERSION = "v3"
 
 
 def _prompt_file(report_type: str, version: str) -> Path:

@@ -1,0 +1,149 @@
+"""v3 리포트의 {{키.경로}} 자리 표시: 추출·형식·치환·evidence 생성(spec 7-3·7-4).
+
+키별 표시 형식은 그 값을 만드는 코드로 확인한 단위를 따른다(계획 승인 메시지 기준):
+- *_per_m2(trades.monthly[].median_price_per_m2, trades.latest_median_price_per_m2):
+  publicdata.models.Trade.price가 "만원" 단위(코드 주석 확인)라 ㎡당 중앙값도 만원이다.
+  "812.3만원/㎡"처럼 쓴다 — "원/㎡"로 쓰면 1만 배 틀린다.
+- *_pp, *_pp_abs / *_pct: satellite·crime의 radius_stats.py가 전부 "x/y*100" 또는
+  구·시 평균과의 뺄셈으로 만든 순수 비율(%)·%p다.
+- *_m2(land_area_m2, total_area_m2, area_m2, flagged_area_m2 등): ST_Area(...::geography)
+  또는 건축물대장 속성이라 전부 제곱미터다.
+- *_m(distance_m, radius_m, trades.radius_m): ST_Distance(...::geography) 또는 반경
+  설정값이라 전부 미터다.
+- *_grad(max_grad, near_grad): 생활안전지도 GRAD 등급(1~10 정수), 단위 없이 "N등급".
+- *_years(age_years): 건축물대장 사용승인일로 계산한 정수 연수.
+- count 전체 또는 *_count: 건수 정수.
+"""
+import re
+
+from .jsonpath import lookup_path
+
+PLACEHOLDER_PATTERN = re.compile(r"\{\{\s*([A-Za-z0-9_.]+)\s*\}\}")
+
+
+def _format_area_m2(value: float) -> str:
+    text = f"{value:,.1f}"
+    if text.endswith(".0"):
+        text = text[:-2]
+    return f"{text}㎡"
+
+
+def _format_distance_m(value: float) -> str:
+    text = f"{value:,.1f}"
+    if text.endswith(".0"):
+        text = text[:-2]
+    return f"{text}m"
+
+
+def _format_plain_number(value: float) -> str:
+    if float(value).is_integer():
+        return str(int(value))
+    return f"{value:.1f}"
+
+
+# (리프 접미사, 형식 함수). per_m2는 m2보다, pp_abs는 pp보다 먼저 와야 한다(둘 다 뒤쪽이
+# 서로의 접미사라 순서를 바꾸면 더 일반적인 규칙이 먼저 걸린다).
+_NUMERIC_FORMATTERS: list[tuple[str, callable]] = [
+    ("_per_m2", lambda v: f"{v:,.1f}만원/㎡"),
+    ("_pp_abs", lambda v: f"{v:.1f}%p"),
+    ("_pp", lambda v: f"{v:.1f}%p"),
+    ("_pct", lambda v: f"{v:.1f}%"),
+    ("_m2", _format_area_m2),
+    ("_grad", lambda v: f"{int(v)}등급"),
+    ("_years", lambda v: f"{int(v)}년"),
+    ("_months", lambda v: f"{int(v)}개월"),
+    ("_m", _format_distance_m),
+]
+
+
+def _leaf(path: str) -> str:
+    return path.rsplit(".", 1)[-1]
+
+
+def format_value(path: str, value) -> str:
+    if isinstance(value, bool):
+        return "예" if value else "아니오"
+    if not isinstance(value, (int, float)):
+        return str(value)
+
+    leaf = _leaf(path)
+    if leaf == "count" or leaf.endswith("_count"):
+        return f"{int(value)}건"
+    for suffix, formatter in _NUMERIC_FORMATTERS:
+        if leaf.endswith(suffix):
+            return formatter(value)
+    return _format_plain_number(value)
+
+
+def extract_keys(text: str) -> list[str]:
+    seen: list[str] = []
+    for match in PLACEHOLDER_PATTERN.finditer(text):
+        key = match.group(1)
+        if key not in seen:
+            seen.append(key)
+    return seen
+
+
+def has_list_index(key: str) -> bool:
+    """trades.monthly.0처럼 목록 칸 번호를 쓴 자리 표시인지 — v3에서는 금지(spec 재시도
+    피드백: "목록 값은 미리 계산된 필드를 써라"). monthly는 오래된 달부터 정렬돼 있어
+    칸 번호로는 "최근 달"을 가리킬 수 없다(reports/snapshot.py의 latest_* 필드를 써야 함)."""
+    return any(part.isdigit() for part in key.split("."))
+
+
+def render_text(text: str, input_snapshot: dict) -> str:
+    """자리 표시 키가 전부 존재·non-null임을 검증기가 이미 확인했다는 전제로 치환한다."""
+
+    def _sub(match: re.Match) -> str:
+        key = match.group(1)
+        return format_value(key, lookup_path(key, input_snapshot))
+
+    return PLACEHOLDER_PATTERN.sub(_sub, text)
+
+
+def build_evidence(raw_fields: list[tuple[str, int, str]]) -> list[dict]:
+    """raw_fields: (section, index, 자리 표시가 남은 원문) 목록. 자리 표시가 없는 문장
+    (예: "정보 없음")은 근거가 없으니 evidence에 넣지 않는다."""
+    evidence = []
+    for section, index, text in raw_fields:
+        keys = extract_keys(text)
+        if keys:
+            evidence.append({"section": section, "index": index, "keys": keys})
+    return evidence
+
+
+def finalize_report_payload(payload: dict, input_snapshot: dict, report_type: str) -> dict:
+    """검증을 통과한 v3 모델 출력(자리 표시 문장)을 실제 값으로 치환하고, evidence를
+    자리 표시 키로 새로 만들어 저장용 payload를 완성한다. 모델이 낸 evidence(있다면)는
+    버린다 — 스키마가 통과시켰어도 쓰지 않는다."""
+    if report_type == "template":
+        summary_lines = list(payload["summary_3lines"])
+        risk_lines = list(payload["risks"])
+        raw_fields = (
+            [("summary", i, line) for i, line in enumerate(summary_lines)]
+            + [("living", 0, payload["living_view"])]
+            + [("investment", 0, payload["investment_view"])]
+            + [("risks", i, line) for i, line in enumerate(risk_lines)]
+        )
+        return {
+            "summary_3lines": [render_text(line, input_snapshot) for line in summary_lines],
+            "living_view": render_text(payload["living_view"], input_snapshot),
+            "investment_view": render_text(payload["investment_view"], input_snapshot),
+            "risks": [render_text(line, input_snapshot) for line in risk_lines],
+            "evidence": build_evidence(raw_fields),
+            "raw_template": {
+                "summary_3lines": summary_lines,
+                "living_view": payload["living_view"],
+                "investment_view": payload["investment_view"],
+                "risks": risk_lines,
+            },
+        }
+
+    raw_fields = [("title", 0, payload["title"]), ("answer", 0, payload["answer"])]
+    return {
+        "title": render_text(payload["title"], input_snapshot),
+        "answer": render_text(payload["answer"], input_snapshot),
+        "limitations": list(payload.get("limitations") or []),
+        "evidence": build_evidence(raw_fields),
+        "raw_template": {"title": payload["title"], "answer": payload["answer"]},
+    }

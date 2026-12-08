@@ -73,6 +73,68 @@ def test_render_text_does_not_drop_unrelated_trailing_text():
     assert placeholders.render_text(text, input_snapshot) == "녹지율은 23.4%입니다."
 
 
+def test_render_text_fixes_particle_for_batchim_requiring_consonant_unit():
+    text = "최대 등급은 {{crime.max_grad}}로 나타났습니다."
+    input_snapshot = {"crime": {"max_grad": 7}}
+
+    assert placeholders.render_text(text, input_snapshot) == "최대 등급은 7등급으로 나타났습니다."
+
+
+def test_render_text_fixes_particle_for_no_batchim_symbol_unit():
+    text = "녹지율은 {{green.ratio_pct}}으로 나타났습니다."
+    input_snapshot = {"green": {"ratio_pct": 61.2}}
+
+    assert placeholders.render_text(text, input_snapshot) == "녹지율은 61.2%로 나타났습니다."
+
+
+def test_render_text_keeps_ro_for_rieul_batchim_unit():
+    text = "집계 기간은 {{trades.months}}으로 계산됩니다."
+    input_snapshot = {"trades": {"months": 24}}
+
+    assert placeholders.render_text(text, input_snapshot) == "집계 기간은 24개월로 계산됩니다."
+
+
+def test_render_text_adds_i_for_copula_particle_with_batchim():
+    text = "거래는 {{trades.count}}며 조사되었습니다."
+    input_snapshot = {"trades": {"count": 3}}
+
+    assert placeholders.render_text(text, input_snapshot) == "거래는 3건이며 조사되었습니다."
+
+
+def test_render_text_keeps_full_copula_particle_without_batchim():
+    """"이며"는 받침이 없어도 틀리지 않으므로 짧은 형태로 줄이지 않는다."""
+    text = "실거래가는 {{trades.latest_median_price_per_m2}}이며 안정적입니다."
+    input_snapshot = {"trades": {"latest_median_price_per_m2": 262.4}}
+
+    result = placeholders.render_text(text, input_snapshot)
+
+    assert result == "실거래가는 262.4만원/㎡이며 안정적입니다."
+
+
+def test_render_text_fixes_particle_eun_neun_for_no_batchim_latin_unit():
+    text = "반경은 {{radius_m}}은 넓은 편입니다."
+    input_snapshot = {"radius_m": 500}
+
+    assert placeholders.render_text(text, input_snapshot) == "반경은 500m는 넓은 편입니다."
+
+
+def test_render_text_fixes_particle_i_ga_and_wa_gwa():
+    text = "면적{{change.total_area_m2}}이 있고, 등급{{crime.max_grad}}와 함께입니다."
+    input_snapshot = {"change": {"total_area_m2": 41200.0}, "crime": {"max_grad": 7}}
+
+    result = placeholders.render_text(text, input_snapshot)
+
+    assert result == "면적41,200㎡가 있고, 등급7등급과 함께입니다."
+
+
+def test_render_text_does_not_mistake_connective_eogo_for_particle_i():
+    """"이고"(연결 어미)가 "이"(이/가 조사)로 시작한다고 "가고"로 잘못 고치면 안 된다."""
+    text = "녹지율은 {{green.ratio_pct}}이고 거래는 {{trades.count}}입니다."
+    input_snapshot = {"green": {"ratio_pct": 23.4}, "trades": {"count": 87}}
+
+    assert placeholders.render_text(text, input_snapshot) == "녹지율은 23.4%이고 거래는 87건입니다."
+
+
 def test_glossary_text_includes_keys_prone_to_misreading():
     text = placeholders.glossary_text()
 

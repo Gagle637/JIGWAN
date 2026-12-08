@@ -461,35 +461,73 @@ _INPUT_WITH_GRAD_LEVEL = {
 }
 
 
-def test_v3_grad_level_evaluation_passes_when_no_contradicting_word():
+def test_v3_grad_level_placeholder_is_rejected():
+    """*_grad_level은 *_direction과 같이 자리 표시로 못 쓴다(계획 승인 메시지 2026-12-08
+    1번) — 그대로 끼우면 "고등급 아님으로 판단됩니다"처럼 어색해진다."""
     payload = _v3_valid_template_payload()
     payload["risks"] = ["반경 안 최고 등급은 {{crime.max_grad_level}}입니다."]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "crime.max_grad_level" in errors[0]
+    assert "자리 표시로 쓸 수 없습니다" in errors[0]
+
+
+def test_v3_field_grade_evaluation_passes_when_no_contradicting_phrase():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["반경 안 최고 등급은 {{crime.max_grad}}로 고등급입니다."]
 
     errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
 
     assert errors == []
 
 
-def test_v3_grad_level_evaluation_fails_when_high_grade_called_low():
+def test_v3_field_grade_evaluation_fails_when_eval_phrase_in_different_sentence_of_same_field():
+    """166047에서 실제로 빠져나간 경우를 재현 — 등급을 적은 문장과 스스로 평가하는 문장이
+    나뉘어도, 같은 필드(risks[0])에 crime.* 자리 표시가 있으면 잡아야 한다."""
     payload = _v3_valid_template_payload()
-    payload["risks"] = ["반경 안 최고 등급은 {{crime.max_grad_level}}이지만 실제로는 낮은 편입니다."]
+    payload["risks"] = [
+        "반경 안 최고 등급은 {{crime.max_grad}}이며 건물 50m 이내 최고 등급은 {{crime.near_grad}}입니다. "
+        "밀도가 높은 곳이 포함되어 있으므로 주의가 필요합니다."
+    ]
+    input_not_high = {
+        **_INPUT,
+        "crime": {
+            "max_grad": 7,
+            "max_grad_level": "고등급 아님",
+            "near_grad": 3,
+            "near_grad_level": "고등급 아님",
+        },
+    }
 
-    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+    errors = validate_report(payload, input_not_high, "template", version="v3")
 
     assert len(errors) == 1
-    assert "crime.max_grad_level" in errors[0]
-    assert "고등급" in errors[0]
-
-
-def test_v3_grad_level_evaluation_fails_when_non_high_grade_called_high():
-    payload = _v3_valid_template_payload()
-    payload["risks"] = ["건물 50m 이내 최고 등급은 {{crime.near_grad_level}}이지만 꽤 높은 수준입니다."]
-
-    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
-
-    assert len(errors) == 1
-    assert "crime.near_grad_level" in errors[0]
+    assert "밀도가 높" in errors[0]
     assert "고등급 아님" in errors[0]
+
+
+def test_v3_field_grade_evaluation_fails_when_high_grade_called_low_in_same_field():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = [
+        "반경 안 최고 등급은 {{crime.max_grad}}입니다. 다만 낮은 편이라 유의할 점은 적습니다."
+    ]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "낮은 편" in errors[0]
+
+
+def test_v3_field_grade_evaluation_ignores_phrase_in_field_without_crime_keys():
+    """crime.* 자리 표시가 없는 필드의 "낮다"(예: 녹지율 비교)는 건드리지 않는다."""
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["녹지율은 {{green.ratio_pct}}로 지역 평균보다 낮은 편입니다."]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+
+    assert errors == []
 
 
 def test_forbidden_phrase_error_names_field_and_suggests_replacement():

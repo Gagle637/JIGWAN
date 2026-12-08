@@ -1,8 +1,9 @@
 """리포트 출력 검증기(spec 7-4). v1·v2: 스키마 → evidence 키 존재·non-null → 본문 숫자
-일치 → 금지어. v3: 스키마(evidence 없음) → 자리 표시 키 존재·non-null(목록 칸 번호·방향
-키 금지) → 자리 표시 밖 숫자 금지 → 말 단위 중복 금지 → 방향 말 일치 → 비교 문장(본래
-값·비교 대상 동반) → 등급 평가어(반대 평가어 금지) → 금지어 → 치환 후 글자 수.
-하나라도 걸리면 실패 사유 목록을 돌려준다(빈 리스트면 통과)."""
+일치 → 금지어. v3: 스키마(evidence 없음) → 자리 표시 키 존재·non-null(목록 칸 번호·방향·
+등급 구분 키 금지) → 자리 표시 밖 숫자 금지 → 말 단위 중복 금지 → 방향 말 일치 → 비교
+문장(본래 값·비교 대상 동반) → 등급 평가어(crime.* 자리 표시가 있는 필드 전체에서 반대
+평가어 금지) → 금지어 → 치환 후 글자 수. 하나라도 걸리면 실패 사유 목록을 돌려준다
+(빈 리스트면 통과)."""
 import re
 
 import jsonschema
@@ -196,11 +197,18 @@ def _v3_placeholder_key_errors(key: str) -> list[str]:
             f"자리 표시에 목록 칸 번호를 쓸 수 없습니다: '{{{{{key}}}}}' "
             "(목록 값은 미리 계산된 필드를 써라)"
         ]
-    if key.rsplit(".", 1)[-1].endswith("_direction"):
+    leaf = key.rsplit(".", 1)[-1]
+    if leaf.endswith("_direction"):
         return [
             f"방향 값 '{{{{{key}}}}}'는 자리 표시로 쓸 수 없습니다"
             "(그대로 쓰면 '낮음으로 낮음 편이며'처럼 어색해진다). "
             "높고 낮음은 자연스러운 말로 쓰고, 차이는 *_abs 자리 표시로 쓴다."
+        ]
+    if leaf.endswith("_grad_level"):
+        return [
+            f"등급 구분 값 '{{{{{key}}}}}'는 자리 표시로 쓸 수 없습니다"
+            "(그대로 끼워 넣으면 '고등급 아님으로 판단됩니다'처럼 어색해진다). "
+            "등급 구분은 그 값에 맞는 자연스러운 말로 쓰고, 등급 자체는 *_grad 자리 표시로 쓴다."
         ]
     return []
 
@@ -310,28 +318,38 @@ def _comparison_sentence_errors(text: str) -> list[str]:
     return errors
 
 
-def _grad_level_evaluation_errors(text: str, input_snapshot: dict) -> list[str]:
-    """*_grad_level 값과 반대되는 평가어가 같은 문장에 있으면 실패(계획 승인 메시지
-    2026-12-08 3번) — 모델이 등급의 높고 낮음을 스스로 평가하지 못하게 한다. 방향
-    검증과 달리 맞는 말이 꼭 있어야 하는 건 아니고, 반대되는 말만 막는다(단순한 규칙)."""
+# 등급 자기평가를 막는 구체적인 평가어(계획 승인 메시지 2026-12-08 2번: "평가어 목록은
+# 코드 한 곳에 둬라"). "높"·"낮" 한 글자가 아니라 구체적인 구절만 막아, 같은 필드에 섞여
+# 쓰이는 다른 문맥(green.diff_direction의 "낮습니다" 등)까지 걸리지 않게 한다.
+_HIGH_GRADE_EVAL_PHRASES = ["밀도가 높", "높은 등급", "높은 지역", "높은 수준", "높은 편"]
+_LOW_GRADE_EVAL_PHRASES = ["밀도가 낮", "낮은 등급", "낮은 지역", "낮은 수준", "낮은 편"]
+
+
+def _crime_grade_is_high(input_snapshot: dict) -> bool:
+    for key in ("crime.max_grad_level", "crime.near_grad_level"):
+        if lookup_path(key, input_snapshot) == "고등급":
+            return True
+    return False
+
+
+def _field_grade_evaluation_errors(label: str, text: str, input_snapshot: dict) -> list[str]:
+    """범죄 등급을 적은 문장과 스스로 평가하는 문장이 나뉘면 문장 단위 검사로는 빠져나간다
+    (계획 승인 메시지 2026-12-08 2번: 166047 "밀도가 높은 지역이 포함되어"가 등급을 적은
+    문장과 다른 문장에 있어 못 잡혔다) — 그래서 crime.* 자리 표시가 하나라도 있는 필드
+    전체를 검사 범위로 한다."""
+    if not any(key.startswith("crime.") for key in placeholders.extract_keys(text)):
+        return []
+    is_high = _crime_grade_is_high(input_snapshot)
+    phrases = _LOW_GRADE_EVAL_PHRASES if is_high else _HIGH_GRADE_EVAL_PHRASES
+    level_desc = "고등급" if is_high else "고등급 아님"
     errors = []
-    for sentence in _split_into_sentences(text):
-        for key in placeholders.extract_keys(sentence):
-            if not key.rsplit(".", 1)[-1].endswith("_grad_level"):
-                continue
-            level = lookup_path(key, input_snapshot)
-            if level is MISSING or level is None:
-                continue
-            if level == "고등급" and _LOW_WORD in sentence:
-                errors.append(
-                    f"'{{{{{key}}}}}'가 들어간 문장에 실제 값(고등급)과 반대되는 "
-                    "'낮다'는 말이 있습니다. 등급 평가는 스스로 하지 말고 값을 그대로 쓴다."
-                )
-            elif level == "고등급 아님" and _HIGH_WORD in sentence:
-                errors.append(
-                    f"'{{{{{key}}}}}'가 들어간 문장에 실제 값(고등급 아님)과 반대되는 "
-                    "'높다'는 말이 있습니다. 등급 평가는 스스로 하지 말고 값을 그대로 쓴다."
-                )
+    for phrase in phrases:
+        if phrase in text:
+            errors.append(
+                f"{label}에 실제 등급({level_desc})과 반대되는 평가 표현 '{phrase}'가 있습니다. "
+                "등급 평가는 스스로 하지 말고 crime.max_grad·crime.near_grad 값과 "
+                "자연스러운 말로만 쓴다."
+            )
     return errors
 
 
@@ -372,7 +390,8 @@ def _validate_report_v3(payload, input_snapshot: dict, report_type: str) -> list
         return [_schema_error_message(exc)]  # 스키마가 안 맞으면 이후 검사는 의미 없음
 
     errors: list[str] = []
-    for _field, _index, text in _labeled_prose_fields(payload, report_type):
+    for field, index, text in _labeled_prose_fields(payload, report_type):
+        label = field if index is None else f"{field}[{index}]"
         for key in placeholders.extract_keys(text):
             key_errors = _v3_placeholder_key_errors(key)
             if key_errors:
@@ -387,7 +406,7 @@ def _validate_report_v3(payload, input_snapshot: dict, report_type: str) -> list
         errors.extend(_word_unit_errors(text))
         errors.extend(_direction_consistency_errors(text, input_snapshot))
         errors.extend(_comparison_sentence_errors(text))
-        errors.extend(_grad_level_evaluation_errors(text, input_snapshot))
+        errors.extend(_field_grade_evaluation_errors(label, text, input_snapshot))
 
     errors.extend(_forbidden_phrase_errors(payload, report_type))
 

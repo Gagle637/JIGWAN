@@ -64,9 +64,9 @@ KEY_GLOSSARY: dict[str, str] = {
     "crime.flagged_area_m2": "반경 안에서 범죄주의구간으로 표시된 면적 합",
     "crime.high_share_pct": "그 주의구간 면적 중 고등급 구간이 차지하는 비중",
     "crime.max_grad_level": "crime.max_grad이 고등급 기준 이상인지 — '고등급' 또는 '고등급 아님' "
-    "둘 중 하나(백엔드가 이미 판정해 둔 값, 그대로 쓴다)",
+    "둘 중 하나. 자리 표시로 쓰지 않고, 이 값에 맞는 자연스러운 말로 등급 구분을 쓸 때 참고한다",
     "crime.near_grad_level": "crime.near_grad이 고등급 기준 이상인지 — '고등급' 또는 '고등급 아님' "
-    "둘 중 하나(백엔드가 이미 판정해 둔 값, 그대로 쓴다)",
+    "둘 중 하나. 자리 표시로 쓰지 않고, 이 값에 맞는 자연스러운 말로 등급 구분을 쓸 때 참고한다",
 }
 
 # 등급 체계 자체(몇 단계인지, 숫자가 클수록 무엇이 높은지)에 대한 설명 — docs/spec.md 5-6과
@@ -142,6 +142,8 @@ def unit_suffix_for(path: str) -> str | None:
     leaf = _leaf(path)
     if leaf == "count" or leaf.endswith("_count"):
         return "건"
+    if leaf == "months":
+        return "개월"
     for suffix, unit in _UNIT_SUFFIXES:
         if leaf.endswith(suffix):
             return unit
@@ -157,10 +159,110 @@ def format_value(path: str, value) -> str:
     leaf = _leaf(path)
     if leaf == "count" or leaf.endswith("_count"):
         return f"{int(value)}건"
+    if leaf == "months":
+        return f"{int(value)}개월"
     for suffix, formatter in _NUMERIC_FORMATTERS:
         if leaf.endswith(suffix):
             return formatter(value)
     return _format_plain_number(value)
+
+
+# 한자어 숫자 읽기의 받침 여부·ㄹ받침 여부(계획 승인 메시지 2026-12-08 3번: "숫자로 끝나면
+# 숫자 읽기로 판단한다") — 영(0)·일(1)·삼(3)·육(6)·칠(7)·팔(8)은 받침이 있고, 그중 일·칠·팔은
+# ㄹ받침이라 "로"가 "으로"로 안 바뀐다.
+_DIGIT_READING_BATCHIM: dict[str, tuple[bool, bool]] = {
+    "0": (True, False),
+    "1": (True, True),
+    "2": (False, False),
+    "3": (True, False),
+    "4": (False, False),
+    "5": (False, False),
+    "6": (True, False),
+    "7": (True, True),
+    "8": (True, True),
+    "9": (False, False),
+}
+
+_HANGUL_BASE = 0xAC00
+_HANGUL_LAST = 0xD7A3
+_JONG_COUNT = 28
+_JONG_RIEUL = 8  # 종성 인덱스: 0=받침 없음, 8=ㄹ(2026-12-08 3번: "로"는 ㄹ받침에서도 안 바뀜)
+
+
+def _final_sound_batchim(text: str) -> tuple[bool, bool]:
+    """문자열 끝소리의 (받침 있음?, ㄹ받침?) — 자리 표시 뒤 조사를 받침에 맞게 고치는 데
+    쓴다. 한글 음절은 유니코드 분해로, 숫자로 끝나면 숫자 읽기로 판단하고, 그 외(%·㎡·m 같은
+    기호·영문자로 끝나는 "퍼센트"·"제곱미터"·"미터")는 받침 없는 소리로 본다."""
+    if not text:
+        return False, False
+    ch = text[-1]
+    code = ord(ch)
+    if _HANGUL_BASE <= code <= _HANGUL_LAST:
+        jong = (code - _HANGUL_BASE) % _JONG_COUNT
+        return jong != 0, jong == _JONG_RIEUL
+    if ch.isdigit():
+        return _DIGIT_READING_BATCHIM[ch]
+    return False, False
+
+
+# (받침 없음 형태, 받침 있음 형태) — 받침에 따라 둘 중 하나만 맞고 반대 방향도 고쳐야
+# 하는 조사. "로"는 받침이 없거나 ㄹ받침일 때만 받침 없음 형태가 맞는 예외라 _fix_particle에서
+# 따로 다룬다(계획 승인 메시지 2026-12-08 3번: "개월로").
+_STRICT_PARTICLE_PAIRS: list[tuple[str, str]] = [
+    ("는", "은"),
+    ("가", "이"),
+    ("를", "을"),
+    ("와", "과"),
+    ("로", "으로"),
+]
+
+# (받침 없음 형태, 받침 있음 형태) — 서술격 조사(이다·이며)는 받침이 있으면 "이-"형이
+# 반드시 필요하지만, 받침이 없을 때는 "이-"형도 틀리지 않다("262.4만원/㎡이며"는 맞는
+# 표현이다 — 계획 승인 메시지 2026-12-08 3번 재확인). 그래서 받침 있을 때 짧은 형태만
+# 길게 고치고, 반대 방향(길게 쓴 걸 짧게)으로는 고치지 않는다.
+_COPULA_PARTICLE_PAIRS: list[tuple[str, str]] = [
+    ("며", "이며"),
+    ("다", "이다"),
+]
+
+
+def _is_hangul_syllable(ch: str) -> bool:
+    return bool(ch) and _HANGUL_BASE <= ord(ch) <= _HANGUL_LAST
+
+
+def _followed_by_word_boundary(rest: str, consumed: int) -> bool:
+    """조사라고 본 글자 바로 뒤가 한글 음절이면(공백·마침표가 아니면) "이고"·"가장"처럼
+    조사로 시작하는 다른 낱말일 수 있어 조사로 보지 않는다(단순한 경계 판단)."""
+    return not _is_hangul_syllable(rest[consumed : consumed + 1])
+
+
+def _fix_particle(rest: str, has_batchim: bool, is_rieul: bool) -> tuple[str, int] | None:
+    """rest(자리 표시 바로 뒤 문자열)가 조사로 시작하면 받침에 맞는 형태와, 원문에서
+    그 조사가 차지하던 길이를 돌려준다. 조사로 시작하지 않거나(또는 이미 맞으면) None.
+
+    서술격 조사(이며·이다)를 먼저 본다 — "이며"는 "이"(이/가 조사의 받침 있음 형태)로
+    시작해서, "이/가"를 먼저 보면 "이며"를 "이"+나머지로 잘못 쪼갠다."""
+    for no_batchim_form, batchim_form in _COPULA_PARTICLE_PAIRS:
+        if rest.startswith(batchim_form) and _followed_by_word_boundary(rest, len(batchim_form)):
+            return None  # "이며"·"이다"는 받침 여부와 상관없이 항상 맞다
+        if rest.startswith(no_batchim_form) and _followed_by_word_boundary(rest, len(no_batchim_form)):
+            if has_batchim:
+                return batchim_form, len(no_batchim_form)
+            return None  # 받침 없으면 짧은 형태도 맞다
+
+    for no_batchim_form, batchim_form in _STRICT_PARTICLE_PAIRS:
+        if rest.startswith(batchim_form) and _followed_by_word_boundary(rest, len(batchim_form)):
+            consumed = len(batchim_form)
+        elif rest.startswith(no_batchim_form) and _followed_by_word_boundary(rest, len(no_batchim_form)):
+            consumed = len(no_batchim_form)
+        else:
+            continue
+        if no_batchim_form == "로":
+            correct = "로" if (not has_batchim or is_rieul) else "으로"
+        else:
+            correct = batchim_form if has_batchim else no_batchim_form
+        return correct, consumed
+    return None
 
 
 def extract_keys(text: str) -> list[str]:
@@ -184,7 +286,11 @@ def render_text(text: str, input_snapshot: dict) -> str:
 
     형식 값에 이미 단위가 들어 있는데, 모델이 자리 표시 바로 뒤(공백 하나까지)에 같은
     단위 기호를 또 쓰는 경우가 있다("{{x_m2}}㎡" → 그대로 치환하면 "...㎡㎡"). 재시도로
-    고치게 하지 않고, 여기서 뒤에 붙은 중복 기호를 조용히 지운다."""
+    고치게 하지 않고, 여기서 뒤에 붙은 중복 기호를 조용히 지운다.
+
+    자리 표시가 단위까지 붙은 값으로 바뀌면서 받침이 달라져 모델이 쓴 조사가 안 맞을 수
+    있다("{{crime.max_grad}}로" → "7등급로"). 단위 중복을 지운 다음 남는 조사도 받침에
+    맞게 고친다(계획 승인 메시지 2026-12-08 3번)."""
     pieces: list[str] = []
     pos = 0
     for match in PLACEHOLDER_PATTERN.finditer(text):
@@ -201,6 +307,13 @@ def render_text(text: str, input_snapshot: dict) -> str:
                 pos += len(unit)
             elif rest.startswith(f" {unit}"):
                 pos += len(unit) + 1
+
+        has_batchim, is_rieul = _final_sound_batchim(formatted)
+        particle_fix = _fix_particle(text[pos:], has_batchim, is_rieul)
+        if particle_fix is not None:
+            corrected, consumed = particle_fix
+            pieces.append(corrected)
+            pos += consumed
     pieces.append(text[pos:])
     return "".join(pieces)
 

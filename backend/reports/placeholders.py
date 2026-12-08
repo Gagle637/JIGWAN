@@ -16,6 +16,8 @@
 """
 import re
 
+from crime.radius_stats import HIGH_GRAD_THRESHOLD
+
 from .jsonpath import lookup_path
 
 PLACEHOLDER_PATTERN = re.compile(r"\{\{\s*([A-Za-z0-9_.]+)\s*\}\}")
@@ -60,8 +62,21 @@ KEY_GLOSSARY: dict[str, str] = {
     "crime.near_grad": "건물에서 50m 이내로 좁혀 본 가장 높은 '범죄 발생 밀도' 등급"
     "(반경 전체 등급인 max_grad와는 범위가 다르다 — '인근 지역'이 아니라 '건물 바로 주변'이다)",
     "crime.flagged_area_m2": "반경 안에서 범죄주의구간으로 표시된 면적 합",
-    "crime.high_share_pct": "그 주의구간 면적 중 고등급(8~10등급) 구간이 차지하는 비중",
+    "crime.high_share_pct": "그 주의구간 면적 중 고등급 구간이 차지하는 비중",
+    "crime.max_grad_level": "crime.max_grad이 고등급 기준 이상인지 — '고등급' 또는 '고등급 아님' "
+    "둘 중 하나(백엔드가 이미 판정해 둔 값, 그대로 쓴다)",
+    "crime.near_grad_level": "crime.near_grad이 고등급 기준 이상인지 — '고등급' 또는 '고등급 아님' "
+    "둘 중 하나(백엔드가 이미 판정해 둔 값, 그대로 쓴다)",
 }
+
+# 등급 체계 자체(몇 단계인지, 숫자가 클수록 무엇이 높은지)에 대한 설명 — docs/spec.md 5-6과
+# crime.radius_stats.HIGH_GRAD_THRESHOLD로 확인한 사실만 적는다(계획 승인 메시지 2026-12-08
+# 2번: 코드에서 확인한 사실만). 중간·저등급을 나누는 기준은 spec·코드 어디에도 없어 적지
+# 않는다 — crime.max_grad_level·near_grad_level도 "고등급"/"고등급 아님" 두 단계만 쓴다.
+GRADE_SCALE_NOTE = (
+    "범죄 등급(GRAD)은 1~10등급이며, 숫자가 클수록 최근 1년 범죄 발생 밀도가 높다(그 지역이 "
+    f"위험하다는 뜻은 아니다). {HIGH_GRAD_THRESHOLD}등급 이상을 고등급으로 본다."
+)
 
 
 def glossary_text() -> str:

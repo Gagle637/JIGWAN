@@ -8,6 +8,7 @@ from . import placeholders
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 _KEY_GLOSSARY_MARKER = "<<KEY_GLOSSARY>>"
+_GRADE_SCALE_MARKER = "<<CRIME_GRADE_SCALE>>"
 
 TEMPLATE_VERSION = "v3"
 PROMPT_VERSION = "v3"
@@ -30,6 +31,8 @@ def build_messages(
     system_content = _prompt_file(report_type, resolved_version).read_text(encoding="utf-8")
     if _KEY_GLOSSARY_MARKER in system_content:
         system_content = system_content.replace(_KEY_GLOSSARY_MARKER, placeholders.glossary_text())
+    if _GRADE_SCALE_MARKER in system_content:
+        system_content = system_content.replace(_GRADE_SCALE_MARKER, placeholders.GRADE_SCALE_NOTE)
 
     if report_type == "template":
         user_content = f"입력: {input_json}"

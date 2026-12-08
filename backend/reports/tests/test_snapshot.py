@@ -1,3 +1,5 @@
+from crime.radius_stats import HIGH_GRAD_THRESHOLD
+
 from reports import snapshot
 
 
@@ -43,3 +45,34 @@ def test_build_report_input_handles_pending_status_without_change_section(monkey
     assert result["change"] is None
     assert "geometry" not in result["building"]
     assert "my" not in result
+
+
+def test_build_report_input_marks_high_grade_level(monkeypatch):
+    fake_response = {
+        "crime": {"max_grad": HIGH_GRAD_THRESHOLD, "near_grad": HIGH_GRAD_THRESHOLD - 1},
+    }
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    result = snapshot.build_report_input(object(), 500)
+
+    assert result["crime"]["max_grad_level"] == "고등급"
+    assert result["crime"]["near_grad_level"] == "고등급 아님"
+
+
+def test_build_report_input_omits_grad_level_when_crime_is_none(monkeypatch):
+    fake_response = {"crime": None}
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    result = snapshot.build_report_input(object(), 500)
+
+    assert result["crime"] is None
+
+
+def test_build_report_input_omits_grad_level_when_grad_missing(monkeypatch):
+    fake_response = {"crime": {"flagged_area_m2": 10.0}}
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    result = snapshot.build_report_input(object(), 500)
+
+    assert "max_grad_level" not in result["crime"]
+    assert "near_grad_level" not in result["crime"]

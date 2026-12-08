@@ -455,6 +455,43 @@ def test_v3_comparison_sentence_passes_when_base_and_target_in_different_sentenc
     assert "green.region_avg_pct" in errors[0]
 
 
+_INPUT_WITH_GRAD_LEVEL = {
+    **_INPUT,
+    "crime": {"max_grad": 9, "max_grad_level": "고등급", "near_grad": 3, "near_grad_level": "고등급 아님"},
+}
+
+
+def test_v3_grad_level_evaluation_passes_when_no_contradicting_word():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["반경 안 최고 등급은 {{crime.max_grad_level}}입니다."]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+
+    assert errors == []
+
+
+def test_v3_grad_level_evaluation_fails_when_high_grade_called_low():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["반경 안 최고 등급은 {{crime.max_grad_level}}이지만 실제로는 낮은 편입니다."]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "crime.max_grad_level" in errors[0]
+    assert "고등급" in errors[0]
+
+
+def test_v3_grad_level_evaluation_fails_when_non_high_grade_called_high():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["건물 50m 이내 최고 등급은 {{crime.near_grad_level}}이지만 꽤 높은 수준입니다."]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "crime.near_grad_level" in errors[0]
+    assert "고등급 아님" in errors[0]
+
+
 def test_forbidden_phrase_error_names_field_and_suggests_replacement():
     payload = _valid_template_payload()
     payload["living_view"] = "이 지역은 위험합니다."

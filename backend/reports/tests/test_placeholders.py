@@ -80,6 +80,17 @@ def test_glossary_text_includes_keys_prone_to_misreading():
     assert "50m" in text
     assert "- crime.max_grad:" in text
     assert "- green.diff_pp_abs:" in text
+    assert "- crime.max_grad_level:" in text
+    assert "- crime.near_grad_level:" in text
+
+
+def test_grade_scale_note_states_scale_and_high_threshold():
+    from crime.radius_stats import HIGH_GRAD_THRESHOLD
+
+    note = placeholders.GRADE_SCALE_NOTE
+
+    assert "1~10등급" in note
+    assert str(HIGH_GRAD_THRESHOLD) in note
 
 
 def test_unit_suffix_for_matches_format_value_units():

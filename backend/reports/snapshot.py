@@ -7,6 +7,7 @@ insight.py)은 건드리지 않는다 — 이 파일에서만, 리포트 입력�
 import copy
 
 from buildings.insight import TRADES_RADIUS_M, get_insight_cached
+from crime.radius_stats import HIGH_GRAD_THRESHOLD
 
 
 def _add_green_direction_fields(green: dict | None) -> None:
@@ -43,10 +44,32 @@ def _add_change_derived_fields(change: dict | None) -> None:
     change["largest_distance_m"] = largest["distance_m"]
 
 
+def _grad_level(grad: int | None) -> str | None:
+    """등급의 높낮음을 모델이 스스로 평가하지 않게, crime 앱의 고등급 기준(spec 5-6:
+    GRAD>=HIGH_GRAD_THRESHOLD, 8~10등급 적색 계열)만 따라 두 단계로 나눈다. 그 밖의
+    중간·저등급 구분 기준은 spec·코드 어디에도 없어 임의로 만들지 않는다(계획 승인 메시지
+    2026-12-08 1번)."""
+    if grad is None:
+        return None
+    return "고등급" if grad >= HIGH_GRAD_THRESHOLD else "고등급 아님"
+
+
+def _add_crime_derived_fields(crime: dict | None) -> None:
+    if crime is None:
+        return
+    max_level = _grad_level(crime.get("max_grad"))
+    if max_level is not None:
+        crime["max_grad_level"] = max_level
+    near_level = _grad_level(crime.get("near_grad"))
+    if near_level is not None:
+        crime["near_grad_level"] = near_level
+
+
 def _add_derived_fields(snapshot: dict) -> dict:
     _add_green_direction_fields(snapshot.get("green"))
     _add_trades_derived_fields(snapshot.get("trades"))
     _add_change_derived_fields(snapshot.get("change"))
+    _add_crime_derived_fields(snapshot.get("crime"))
     return snapshot
 
 

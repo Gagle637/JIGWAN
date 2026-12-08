@@ -1,8 +1,8 @@
 """리포트 출력 검증기(spec 7-4). v1·v2: 스키마 → evidence 키 존재·non-null → 본문 숫자
 일치 → 금지어. v3: 스키마(evidence 없음) → 자리 표시 키 존재·non-null(목록 칸 번호·방향
 키 금지) → 자리 표시 밖 숫자 금지 → 말 단위 중복 금지 → 방향 말 일치 → 비교 문장(본래
-값·비교 대상 동반) → 금지어 → 치환 후 글자 수. 하나라도 걸리면 실패 사유 목록을
-돌려준다(빈 리스트면 통과)."""
+값·비교 대상 동반) → 등급 평가어(반대 평가어 금지) → 금지어 → 치환 후 글자 수.
+하나라도 걸리면 실패 사유 목록을 돌려준다(빈 리스트면 통과)."""
 import re
 
 import jsonschema
@@ -310,6 +310,31 @@ def _comparison_sentence_errors(text: str) -> list[str]:
     return errors
 
 
+def _grad_level_evaluation_errors(text: str, input_snapshot: dict) -> list[str]:
+    """*_grad_level 값과 반대되는 평가어가 같은 문장에 있으면 실패(계획 승인 메시지
+    2026-12-08 3번) — 모델이 등급의 높고 낮음을 스스로 평가하지 못하게 한다. 방향
+    검증과 달리 맞는 말이 꼭 있어야 하는 건 아니고, 반대되는 말만 막는다(단순한 규칙)."""
+    errors = []
+    for sentence in _split_into_sentences(text):
+        for key in placeholders.extract_keys(sentence):
+            if not key.rsplit(".", 1)[-1].endswith("_grad_level"):
+                continue
+            level = lookup_path(key, input_snapshot)
+            if level is MISSING or level is None:
+                continue
+            if level == "고등급" and _LOW_WORD in sentence:
+                errors.append(
+                    f"'{{{{{key}}}}}'가 들어간 문장에 실제 값(고등급)과 반대되는 "
+                    "'낮다'는 말이 있습니다. 등급 평가는 스스로 하지 말고 값을 그대로 쓴다."
+                )
+            elif level == "고등급 아님" and _HIGH_WORD in sentence:
+                errors.append(
+                    f"'{{{{{key}}}}}'가 들어간 문장에 실제 값(고등급 아님)과 반대되는 "
+                    "'높다'는 말이 있습니다. 등급 평가는 스스로 하지 말고 값을 그대로 쓴다."
+                )
+    return errors
+
+
 def _validate_report_v1v2(payload, input_snapshot: dict, report_type: str) -> list[str]:
     errors: list[str] = []
 
@@ -362,6 +387,7 @@ def _validate_report_v3(payload, input_snapshot: dict, report_type: str) -> list
         errors.extend(_word_unit_errors(text))
         errors.extend(_direction_consistency_errors(text, input_snapshot))
         errors.extend(_comparison_sentence_errors(text))
+        errors.extend(_grad_level_evaluation_errors(text, input_snapshot))
 
     errors.extend(_forbidden_phrase_errors(payload, report_type))
 

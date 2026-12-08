@@ -11,4 +11,13 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8000',
+      '/titiler': {
+        target: 'http://localhost:8001',
+        rewrite: (path) => path.replace(/^\/titiler/, ''),
+      },
+    },
+  },
 });

@@ -94,7 +94,7 @@ export function restoreSession(): Promise<void> {
   return restoreInFlight;
 }
 
-const defaultApiBase = 'http://localhost:8000';
+const defaultApiBase = '';
 
 function apiBase(): string {
   return import.meta.env.VITE_API_BASE ?? defaultApiBase;

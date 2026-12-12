@@ -6,17 +6,20 @@ interface EvidenceChipsProps {
 }
 
 export function EvidenceChips({ items }: EvidenceChipsProps) {
-  const keys = items.flatMap((item) => item.keys);
-  if (keys.length === 0) return null;
+  const labels = items
+    .flatMap((item) => item.keys)
+    .map((key) => ({ key, label: evidenceKeyLabel(key) }))
+    .filter((entry): entry is { key: string; label: string } => entry.label !== null);
+  if (labels.length === 0) return null;
 
   return (
     <div className="mt-1 flex flex-wrap gap-1">
-      {keys.map((key, index) => (
+      {labels.map(({ key, label }, index) => (
         <span
           key={`${key}-${index}`}
           className="rounded bg-surface-muted px-1.5 py-0.5 text-xs text-foreground-muted"
         >
-          {evidenceKeyLabel(key)}
+          {label}
         </span>
       ))}
     </div>

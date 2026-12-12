@@ -93,7 +93,7 @@ export function BuildingPanel({ reportListSlot, reportDetailSlot }: BuildingPane
           <dl className="mt-4 space-y-1 border-t border-border pt-3 text-xs text-foreground-muted">
             <div className="flex justify-between">
               <dt>위성 촬영 기간</dt>
-              <dd>{insight.as_of.satellite_period ?? '-'}</dd>
+              <dd>{insight.as_of.satellite_period ?? '데이터 없음(위성 분석 없음)'}</dd>
             </div>
             <div className="flex justify-between">
               <dt>실거래 동기화</dt>
@@ -101,7 +101,7 @@ export function BuildingPanel({ reportListSlot, reportDetailSlot }: BuildingPane
             </div>
             <div className="flex justify-between">
               <dt>범죄 데이터 기간</dt>
-              <dd>{insight.as_of.crime_data_period ?? '-'}</dd>
+              <dd>{insight.as_of.crime_data_period ?? '데이터 없음(동기화 전)'}</dd>
             </div>
           </dl>
           <p className="mt-2 text-xs text-foreground-muted">투자 자문이 아닌 참고 정보입니다.</p>

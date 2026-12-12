@@ -18,12 +18,17 @@ export function RootLayout() {
               </Link>
             )
           : (
-              <Link
-                className="text-sm text-foreground-muted hover:text-foreground"
-                to={buildLoginPath(location)}
-              >
-                로그인
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link
+                  className="text-sm text-foreground-muted hover:text-foreground"
+                  to={buildLoginPath(location)}
+                >
+                  로그인
+                </Link>
+                <Link className="text-sm text-foreground-muted hover:text-foreground" to="/signup">
+                  회원가입
+                </Link>
+              </div>
             )}
       </header>
       <main className="flex-1 overflow-hidden">

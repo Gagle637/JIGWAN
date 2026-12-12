@@ -21,7 +21,7 @@ export function SpecCard({ insight }: SpecCardProps) {
     <Card title="건물 스펙">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
         <dt className="text-foreground-muted">용도</dt>
-        <dd>{spec.use ?? '-'}</dd>
+        <dd>{spec.use ?? '데이터 없음(건축물대장 미기재)'}</dd>
         <dt className="text-foreground-muted">대지면적</dt>
         <dd>{formatArea(spec.land_area_m2)}</dd>
         <dt className="text-foreground-muted">연면적</dt>
@@ -31,7 +31,11 @@ export function SpecCard({ insight }: SpecCardProps) {
         <dt className="text-foreground-muted">용적률</dt>
         <dd>{formatPercent(spec.far_pct)}</dd>
         <dt className="text-foreground-muted">사용승인일</dt>
-        <dd>{`${spec.approval_date ?? '-'} (${formatYears(spec.age_years)})`}</dd>
+        <dd>
+          {spec.approval_date
+            ? `${spec.approval_date} (${formatYears(spec.age_years)})`
+            : '데이터 없음(건축물대장 미기재)'}
+        </dd>
       </dl>
     </Card>
   );

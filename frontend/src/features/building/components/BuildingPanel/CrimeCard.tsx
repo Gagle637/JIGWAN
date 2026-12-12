@@ -29,16 +29,16 @@ export function CrimeCard({ insight }: CrimeCardProps) {
   return (
     <Card title="범죄 발생 밀도">
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-        <dt className="text-foreground-muted">최고 등급</dt>
+        <dt className="break-keep text-foreground-muted">반경 안 최고 등급</dt>
         <dd>{`${crime.max_grad}등급`}</dd>
-        <dt className="text-foreground-muted">인접 등급</dt>
-        <dd>{crime.near_grad !== null ? `${crime.near_grad}등급` : '-'}</dd>
+        <dt className="break-keep text-foreground-muted">건물 50m 이내 최고 등급</dt>
+        <dd>{crime.near_grad !== null ? `${crime.near_grad}등급` : '주의구간 미지정'}</dd>
         <dt className="text-foreground-muted">주의구역 면적</dt>
         <dd>{formatArea(crime.flagged_area_m2)}</dd>
         <dt className="text-foreground-muted">고등급 비중</dt>
         <dd>{formatPercent(crime.high_share_pct)}</dd>
         <dt className="text-foreground-muted">데이터 기간</dt>
-        <dd>{insight.as_of.crime_data_period ?? '-'}</dd>
+        <dd>{insight.as_of.crime_data_period ?? '데이터 없음(동기화 전)'}</dd>
       </dl>
       {notice && <p className="mt-2 text-xs text-foreground-muted">{notice}</p>}
     </Card>

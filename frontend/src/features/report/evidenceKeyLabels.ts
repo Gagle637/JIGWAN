@@ -1,6 +1,7 @@
-// reports/snapshot.py가 담는 insight 스냅샷의 키 중 실제로 근거로 쓰이는 것들(backend/prompts의
-// 예시 기준)만 추려, 화면에 이미 쓰는 한국어 라벨(SpecCard·GreenCard·CrimeCard·ChangeCard)을 그대로 쓴다.
+import { isDevMode } from '@/lib/devMode';
+
 const evidenceKeyLabels: Record<string, string> = {
+  'radius_m': '조회 반경',
   'spec.use': '용도',
   'spec.land_area_m2': '대지면적',
   'spec.total_floor_area_m2': '연면적',
@@ -11,20 +12,30 @@ const evidenceKeyLabels: Record<string, string> = {
   'green.ratio_pct': '녹지율',
   'green.region_avg_pct': '시·구 평균 녹지율',
   'green.diff_pp': '평균 대비',
+  'green.diff_pp_abs': '지역 평균과의 차이',
   'green.coverage_pct': '녹지 유효 비율',
   'change.total_area_m2': '총 변화 면적',
+  'change.largest_area_m2': '가장 큰 변화 구역 면적',
+  'change.largest_distance_m': '그 구역과 건물 사이 거리',
   'trades.count': '거래 건수',
   'trades.monthly': '월별 거래',
   'trades.months': '거래 집계 기간',
   'trades.from_ym': '거래 집계 시작월',
   'trades.to_ym': '거래 집계 종료월',
-  'crime.max_grad': '최고 등급',
-  'crime.near_grad': '인접 등급',
+  'trades.radius_m': '실거래 집계 반경',
+  'trades.latest_ym': '최근 거래월',
+  'trades.latest_median_price_per_m2': '최근 거래월 실거래가(㎡당)',
+  'trades.latest_count': '최근 거래월 거래 건수',
+  'crime.max_grad': '반경 안 최고 등급',
+  'crime.near_grad': '건물 50m 이내 최고 등급',
   'crime.flagged_area_m2': '주의구역 면적',
   'crime.high_share_pct': '고등급 비중',
-  'missing': '데이터 없음',
 };
 
-export function evidenceKeyLabel(key: string): string {
-  return evidenceKeyLabels[key] ?? key;
+export function evidenceKeyLabel(key: string): string | null {
+  const label = evidenceKeyLabels[key];
+  if (label === undefined && isDevMode) {
+    console.warn(`evidenceKeyLabels에 없는 근거 키: ${key}`);
+  }
+  return label ?? null;
 }

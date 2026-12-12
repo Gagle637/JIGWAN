@@ -1,4 +1,4 @@
-const emptyValue = '-';
+const emptyValue = '데이터 없음';
 
 export function formatPercent(value: number | null, digits = 1): string {
   if (value === null) return emptyValue;

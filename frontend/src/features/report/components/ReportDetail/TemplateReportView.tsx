@@ -43,7 +43,7 @@ export function TemplateReportView({ result }: TemplateReportViewProps) {
 
       {result.risks.length > 0 && (
         <section>
-          <h4 className="text-sm font-semibold text-foreground">위험 요소</h4>
+          <h4 className="text-sm font-semibold text-foreground">유의할 점</h4>
           <ul className="mt-1 space-y-2">
             {result.risks.map((risk, index) => (
               <li key={index}>

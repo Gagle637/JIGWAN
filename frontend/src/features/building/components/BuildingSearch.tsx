@@ -110,7 +110,7 @@ export function BuildingSearch() {
   const activeOptionId = activeIndex !== null ? `${listboxId}-option-${activeIndex}` : undefined;
 
   return (
-    <div ref={containerRef} className="absolute top-4 left-4 z-10 w-72">
+    <div ref={containerRef} className="absolute top-4 left-4 z-30 w-72">
       <div className="relative">
         <Input
           role="combobox"

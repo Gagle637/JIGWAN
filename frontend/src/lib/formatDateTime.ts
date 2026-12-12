@@ -1,4 +1,4 @@
-const emptyValue = '-';
+const emptyValue = '데이터 없음';
 
 export function formatDateTime(value: string | null): string {
   if (value === null) return emptyValue;

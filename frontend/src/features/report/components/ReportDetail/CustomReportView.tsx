@@ -6,6 +6,10 @@ interface CustomReportViewProps {
   result: CustomReportResult;
 }
 
+const evidenceSectionLabels: Record<string, string> = {
+  answer: '답변',
+};
+
 function groupEvidenceBySection(evidence: ReportEvidenceItem[]): Map<string, ReportEvidenceItem[]> {
   const bySection = new Map<string, ReportEvidenceItem[]>();
   for (const item of evidence) {
@@ -32,7 +36,7 @@ export function CustomReportView({ result }: CustomReportViewProps) {
           <div className="mt-1 space-y-2">
             {[...evidenceBySection.entries()].map(([section, items]) => (
               <div key={section}>
-                <p className="text-xs text-foreground-muted">{section}</p>
+                <p className="text-xs text-foreground-muted">{evidenceSectionLabels[section] ?? section}</p>
                 <EvidenceChips items={items} />
               </div>
             ))}

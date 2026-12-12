@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react';
 import { useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ApiError } from '@/api/fetch';
 import { Button } from '@/components/ui/Button';
@@ -89,6 +89,12 @@ export function LoginForm() {
           로그인
         </Button>
       </form>
+      <p className="mt-3 text-center text-sm text-foreground-muted">
+        계정이 없으신가요?{' '}
+        <Link to="/signup" className="text-primary underline">
+          회원가입
+        </Link>
+      </p>
     </Card>
   );
 }

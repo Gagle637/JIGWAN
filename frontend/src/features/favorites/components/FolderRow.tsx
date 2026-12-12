@@ -56,7 +56,7 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
     <li>
       <div
         className={cn(
-          'flex items-center gap-1 rounded-md px-2 py-1',
+          'group flex items-center gap-1 rounded-md px-2 py-1',
           isSelected ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-surface-muted',
         )}
         style={{ paddingLeft: `${depth * 16 + 8}px` }}
@@ -80,40 +80,48 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
                     style={{ backgroundColor: folder.color }}
                   />
                 )}
-                {folder.name} ({folder.building_count})
+                {folder.name}
               </button>
             )}
+        <span className="flex-shrink-0 text-xs opacity-80">({folder.building_count})</span>
 
-        <button type="button" aria-label="이름 바꾸기" className={iconButtonClass} onClick={() => setIsEditingName(true)}>
-          <FontAwesomeIcon icon={faPen} className="h-3 w-3" />
-        </button>
-        <button type="button" aria-label="색 바꾸기" className={iconButtonClass} onClick={() => setIsPickingColor((prev) => !prev)}>
-          <FontAwesomeIcon icon={faPalette} className="h-3 w-3" />
-        </button>
-        <button
-          type="button"
-          aria-label={folder.is_hidden ? '폴더 보이기' : '폴더 숨기기'}
-          className={iconButtonClass}
-          onClick={() => updateMutation.mutate({ is_hidden: !folder.is_hidden })}
+        <div
+          className={cn(
+            'flex-shrink-0 items-center gap-1',
+            isSelected ? 'flex' : 'hidden group-hover:flex group-focus-within:flex',
+          )}
         >
-          <FontAwesomeIcon icon={folder.is_hidden ? faEyeSlash : faEye} className="h-3 w-3" />
-        </button>
-        <button
-          type="button"
-          aria-label="다른 폴더로 옮기기"
-          className={iconButtonClass}
-          onClick={() => setIsPickingParent((prev) => !prev)}
-        >
-          <FontAwesomeIcon icon={faRightLeft} className="h-3 w-3" />
-        </button>
-        <button
-          type="button"
-          aria-label={deleteConfirming ? '정말 삭제' : '폴더 삭제'}
-          className={cn(iconButtonClass, deleteConfirming && 'text-danger')}
-          onClick={handleDelete}
-        >
-          <FontAwesomeIcon icon={faTrash} className="h-3 w-3" />
-        </button>
+          <button type="button" aria-label="이름 바꾸기" className={iconButtonClass} onClick={() => setIsEditingName(true)}>
+            <FontAwesomeIcon icon={faPen} className="h-3 w-3" />
+          </button>
+          <button type="button" aria-label="색 바꾸기" className={iconButtonClass} onClick={() => setIsPickingColor((prev) => !prev)}>
+            <FontAwesomeIcon icon={faPalette} className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            aria-label={folder.is_hidden ? '폴더 보이기' : '폴더 숨기기'}
+            className={iconButtonClass}
+            onClick={() => updateMutation.mutate({ is_hidden: !folder.is_hidden })}
+          >
+            <FontAwesomeIcon icon={folder.is_hidden ? faEyeSlash : faEye} className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            aria-label="다른 폴더로 옮기기"
+            className={iconButtonClass}
+            onClick={() => setIsPickingParent((prev) => !prev)}
+          >
+            <FontAwesomeIcon icon={faRightLeft} className="h-3 w-3" />
+          </button>
+          <button
+            type="button"
+            aria-label={deleteConfirming ? '정말 삭제' : '폴더 삭제'}
+            className={cn(iconButtonClass, deleteConfirming && 'text-danger')}
+            onClick={handleDelete}
+          >
+            <FontAwesomeIcon icon={faTrash} className="h-3 w-3" />
+          </button>
+        </div>
       </div>
 
       {deleteConfirming && (

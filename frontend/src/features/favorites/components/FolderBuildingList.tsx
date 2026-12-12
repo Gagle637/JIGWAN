@@ -16,7 +16,7 @@ interface FolderBuildingListProps {
 
 function buildingDisplayText(feature: MyBuildingFeature): string {
   const { name, address, label } = feature.properties;
-  return name ?? address ?? label ?? '이름 없는 건물';
+  return label ?? name ?? address ?? '이름 없는 건물';
 }
 
 export function FolderBuildingList({ folderFilter, tree, onSelectBuilding }: FolderBuildingListProps) {

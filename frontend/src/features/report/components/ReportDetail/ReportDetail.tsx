@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '@/api/fetch';
 import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
 import { Button } from '@/components/ui/Button';
+import { InkLoader } from '@/components/ui/InkLoader';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { useCreateReportMutation, useDeleteReportMutation, useReportDetailQuery } from '@/features/report/queries';
 import { formatDateTime } from '@/lib/formatDateTime';
@@ -134,7 +135,8 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
 
       {detail.status === 'generating' && (
         <div className="mt-4">
-          <p className="text-sm text-foreground-muted">
+          <InkLoader className="mx-auto" />
+          <p className="mt-2 text-sm text-foreground-muted">
             생성 중... ({formatElapsed(now - new Date(detail.created_at).getTime())})
           </p>
           <p className="mt-1 text-xs text-foreground-muted">로컬 모델이라 몇 분 걸릴 수 있어요.</p>

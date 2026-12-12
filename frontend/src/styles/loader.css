@@ -1,0 +1,79 @@
+.jg-ink-aura-wrap,
+.jg-ink-bleed-wrap,
+.jg-ink-core-wrap {
+  transform-origin: center;
+  will-change: transform;
+}
+
+.jg-ink-aura-wrap {
+  animation: auraSpread 3s linear infinite;
+}
+
+.jg-ink-bleed-wrap {
+  animation: fiberSpread 3s linear infinite;
+}
+
+.jg-ink-core-wrap {
+  animation: coreBloom 3s linear infinite;
+}
+
+@keyframes auraSpread {
+  0% {
+    transform: scale(0.1);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  42% {
+    transform: scale(1.18);
+    opacity: 0.55;
+    animation-timing-function: cubic-bezier(0.32, 0, 0.68, 1);
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+@keyframes fiberSpread {
+  0% {
+    transform: scale(0.05);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.14, 0.9, 0.28, 1);
+  }
+  42% {
+    transform: scale(1.12);
+    opacity: 0.84;
+    animation-timing-function: cubic-bezier(0.35, 0, 0.65, 1);
+  }
+  100% {
+    transform: scale(1.32);
+    opacity: 0;
+  }
+}
+
+@keyframes coreBloom {
+  0% {
+    transform: scale(0.04);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 1, 0.36, 1);
+  }
+  38% {
+    transform: scale(1);
+    opacity: 0.98;
+    animation-timing-function: cubic-bezier(0.38, 0, 0.62, 1);
+  }
+  100% {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jg-ink-aura-wrap,
+  .jg-ink-bleed-wrap,
+  .jg-ink-core-wrap {
+    animation: none;
+    opacity: 0.92;
+    transform: scale(1);
+  }
+}

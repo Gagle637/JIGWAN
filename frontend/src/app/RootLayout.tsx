@@ -4,6 +4,7 @@ import { useIsAuthenticated } from '@/api/session';
 import dancheongBandPlain from '@/assets/brand/dancheong-band-plain.webp';
 import dancheongBand from '@/assets/brand/dancheong-band.webp';
 import sealHeader from '@/assets/brand/jigwan-seal-128.png';
+import { LoadingOverlay } from '@/components/ui/LoadingOverlay';
 import { Toast } from '@/components/ui/Toast';
 import { buildLoginPath } from '@/lib/loginRedirect';
 
@@ -73,6 +74,7 @@ export function RootLayout() {
         <Outlet />
       </main>
       <Toast />
+      <LoadingOverlay />
     </div>
   );
 }

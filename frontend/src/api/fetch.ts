@@ -174,10 +174,11 @@ async function performFetch<T>(
   if (!response.ok) {
     throw await toApiError(response);
   }
-  if (response.status === 204) {
+  const text = await response.text();
+  if (!text) {
     return undefined as T;
   }
-  return (await response.json()) as T;
+  return JSON.parse(text) as T;
 }
 
 export function apiFetch<T>(path: string, options: ApiFetchOptions = {}): Promise<T> {

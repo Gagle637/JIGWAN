@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "django.contrib.gis",
     "rest_framework",
+    "rest_framework_simplejwt.token_blacklist",
     "drf_spectacular",
     "corsheaders",
     "django_celery_beat",
@@ -141,6 +142,11 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "insight": "60/min",
         "search": "30/min",
+        # 비밀번호 재설정(spec '비밀번호 재설정'): IP 축 + 대상 이메일 축(accounts.throttling)
+        # 둘 다 걸어 한 사람 받은편지함이 여러 IP로 스팸처럼 요청받는 것도 막는다.
+        "password_reset": "10/hour",
+        "password_reset_email": "3/hour",
+        "password_reset_confirm": "20/hour",
     },
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
 }
@@ -159,6 +165,12 @@ SIMPLE_JWT = {
     "REFRESH_TOKEN_LIFETIME": timedelta(days=14),
     "SIGNING_KEY": env("JWT_SIGNING_KEY"),
 }
+
+# --- 비밀번호 재설정(spec '비밀번호 재설정') ---
+EMAIL_BACKEND = env("EMAIL_BACKEND", default="django.core.mail.backends.console.EmailBackend")
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@jigwan.local")
+FRONTEND_BASE_URL = env("FRONTEND_BASE_URL", default="http://localhost:5173")
+PASSWORD_RESET_TIMEOUT = 3600
 
 # --- Celery: 큐 3개(io/cpu/gpu) + 라우팅 안 된 잡이 빠지는 함정 큐("unrouted", 아무 워커도
 # 구독하지 않음). 원래는 이 기본 큐 이름을 아예 선언 안 해서 디스패치 시점에 KeyError가 나게
@@ -195,6 +207,7 @@ CELERY_TASK_ROUTES = {
     "crime.tasks.safety_sync": {"queue": "io"},
     "crime.tasks.trigger_safety_sync_for_enabled_regions": {"queue": "io"},
     "reports.tasks.generate_report": {"queue": "gpu"},
+    "accounts.tasks.send_password_reset_email": {"queue": "io"},
     # 정리(보관 기한) 잡 — 외부 호출 없는 로컬 DB·파일 정리라 cpu 큐(감사 결과 반영).
     "core.tasks.cleanup_index_runs_task": {"queue": "cpu"},
     "satellite.tasks.cleanup_scene_cogs_task": {"queue": "cpu"},

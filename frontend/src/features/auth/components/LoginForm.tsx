@@ -92,9 +92,14 @@ export function LoginForm() {
             로그인
           </Button>
         </form>
-        <p className="mt-4 text-center text-sm text-foreground-muted">
-          계정이 없으신가요? <Link to="/signup" className="text-primary hover:underline">회원가입</Link>
-        </p>
+        <div className="mt-4 flex items-center justify-between text-sm text-foreground-muted">
+          <Link to="/forgot-password" className="text-primary hover:underline">
+            비밀번호를 잊으셨나요?
+          </Link>
+          <span>
+            계정이 없으신가요? <Link to="/signup" className="text-primary hover:underline">회원가입</Link>
+          </span>
+        </div>
       </div>
     </AuthScreenLayout>
   );

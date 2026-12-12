@@ -6,6 +6,8 @@ import type {
   LoginRequest,
   LoginResponse,
   MeResponse,
+  PasswordResetConfirmBody,
+  PasswordResetRequestBody,
   RegisterRequest,
   RegisterResponse,
 } from '@/types/auth';
@@ -36,5 +38,19 @@ export function useLogout() {
 export function useDeleteAccountMutation() {
   return useMutation({
     mutationFn: () => apiFetch<void>('/api/auth/me', { method: 'DELETE' }),
+  });
+}
+
+export function useRequestPasswordResetMutation() {
+  return useMutation({
+    mutationFn: (body: PasswordResetRequestBody) =>
+      apiFetch<void>('/api/auth/password-reset', { method: 'POST', json: body }),
+  });
+}
+
+export function useConfirmPasswordResetMutation() {
+  return useMutation({
+    mutationFn: (body: PasswordResetConfirmBody) =>
+      apiFetch<void>('/api/auth/password-reset/confirm', { method: 'POST', json: body }),
   });
 }

@@ -1,17 +1,39 @@
 from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
 from django.db import transaction
 from django.utils import timezone
+from django.utils.encoding import force_str
+from django.utils.http import urlsafe_base64_decode
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from favorites.models import FavoriteFolder, UserBuilding
 
 from .models import User
+from .tasks import send_password_reset_email
+from .throttling import PasswordResetEmailThrottle
+
+TOKEN_INVALID_MESSAGE = "링크가 만료되었거나 이미 사용했어요. 다시 요청해 주세요."
+
+
+def _user_from_uid(uid):
+    try:
+        pk = force_str(urlsafe_base64_decode(uid))
+        return User.objects.get(pk=pk)
+    except (TypeError, ValueError, OverflowError, UnicodeDecodeError, User.DoesNotExist):
+        return None
+
+
+def _blacklist_all_refresh_tokens(user):
+    for outstanding in OutstandingToken.objects.filter(user=user):
+        BlacklistedToken.objects.get_or_create(token=outstanding)
 
 
 class LoginView(TokenObtainPairView):
@@ -89,4 +111,60 @@ class MeView(APIView):
             FavoriteFolder.objects.filter(user=user).update(parent=None)
             FavoriteFolder.objects.filter(user=user).delete()
             user.delete()
+        return Response(status=204)
+
+
+class RequestPasswordResetView(APIView):
+    """POST /api/auth/password-reset — spec '비밀번호 재설정': 가입 여부와 상관없이
+    항상 같은 응답을 준다. 사용자 조회·토큰 생성·메일 발송은 전부 accounts.tasks의
+    태스크 안에서 하고, 여기서는 가입 여부를 아예 조회하지 않는다 — 응답 시간 차이로도
+    가입 여부가 새지 않게 하기 위해서다."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle, PasswordResetEmailThrottle]
+    throttle_scope = "password_reset"
+
+    def post(self, request):
+        email = (request.data.get("email") or "").strip()
+        if not email:
+            raise ValidationError({"email": ["email은 필수입니다."]})
+        try:
+            validate_email(email)
+        except DjangoValidationError:
+            raise ValidationError({"email": ["올바른 이메일 형식이 아닙니다."]})
+
+        send_password_reset_email.delay(email)
+        return Response(status=202)
+
+
+class ConfirmPasswordResetView(APIView):
+    """POST /api/auth/password-reset/confirm — spec '비밀번호 재설정': 잘못된 uid,
+    잘못된 토큰, 만료, 재사용을 전부 같은 메시지로 묶는다 — 사유를 구분해 알려주면
+    공격자에게 어느 부분이 틀렸는지 알려주는 오라클이 되기 때문이다."""
+
+    authentication_classes = []
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = "password_reset_confirm"
+
+    def post(self, request):
+        uid = request.data.get("uid") or ""
+        token = request.data.get("token") or ""
+        new_password = request.data.get("new_password") or ""
+
+        user = _user_from_uid(uid)
+        if user is None or not default_token_generator.check_token(user, token):
+            raise ValidationError({"token": [TOKEN_INVALID_MESSAGE]})
+
+        if not new_password:
+            raise ValidationError({"new_password": ["새 비밀번호를 입력해주세요."]})
+        try:
+            validate_password(new_password, user=user)
+        except DjangoValidationError as exc:
+            raise ValidationError({"new_password": list(exc.messages)})
+
+        user.set_password(new_password)
+        user.save()
+        _blacklist_all_refresh_tokens(user)
         return Response(status=204)

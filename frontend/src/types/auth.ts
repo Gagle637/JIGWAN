@@ -27,3 +27,13 @@ export interface MeResponse {
   id: number;
   email: string;
 }
+
+export interface PasswordResetRequestBody {
+  email: string;
+}
+
+export interface PasswordResetConfirmBody {
+  uid: string;
+  token: string;
+  new_password: string;
+}

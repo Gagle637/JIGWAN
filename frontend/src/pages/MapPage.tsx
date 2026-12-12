@@ -3,7 +3,6 @@ import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { ErrorState } from '@/components/ui/ErrorState';
-import { Toast } from '@/components/ui/Toast';
 import { BeforeAfterSwipeControl } from '@/features/building/components/BeforeAfterSwipeControl';
 import { BeforeAfterSwipeLayer } from '@/features/building/components/BeforeAfterSwipeLayer';
 import { BuildingClickHandler } from '@/features/building/components/BuildingClickHandler';
@@ -108,7 +107,6 @@ export function MapPage() {
       <FavoritesPanel onSelectBuilding={select} />
       <LayerOverlays />
       <ReportGenerationTracker onOpen={handleOpenTrackedReport} />
-      <Toast />
       {isError && (
         <ErrorState
           className="absolute inset-0 z-20 bg-surface/90"

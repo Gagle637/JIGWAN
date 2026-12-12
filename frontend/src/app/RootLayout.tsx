@@ -4,6 +4,7 @@ import { useIsAuthenticated } from '@/api/session';
 import dancheongBandPlain from '@/assets/brand/dancheong-band-plain.webp';
 import dancheongBand from '@/assets/brand/dancheong-band.webp';
 import sealHeader from '@/assets/brand/jigwan-seal-128.png';
+import { Toast } from '@/components/ui/Toast';
 import { buildLoginPath } from '@/lib/loginRedirect';
 
 const headerLinkClassName
@@ -71,6 +72,7 @@ export function RootLayout() {
       <main className="flex-1 overflow-hidden">
         <Outlet />
       </main>
+      <Toast />
     </div>
   );
 }

@@ -11,7 +11,7 @@ import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useMapInstance } from '@/features/map/mapContext';
 import { useLayersQuery } from '@/features/map/queries';
-import { useBeforeAfterSwipeStore } from '@/features/map/store';
+import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
 import type { ChangeComparePeriod, Insight, InsightChangeArea } from '@/types/insight';
 import type { MapLayer } from '@/types/layer';
 

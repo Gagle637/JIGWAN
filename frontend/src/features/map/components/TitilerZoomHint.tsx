@@ -1,7 +1,8 @@
 import { MapHint } from '@/components/ui/MapHint';
 import { isBelowMaxZoom } from '@/features/map/layers/zoomRange';
 import { useLayersQuery } from '@/features/map/queries';
-import { useLayerPanelStore, useMapViewStore } from '@/features/map/store';
+import { useLayerPanelStore } from '@/stores/layerPanelStore';
+import { useMapViewStore } from '@/stores/mapViewStore';
 import type { MapLayer } from '@/types/layer';
 
 type TitilerLayer = Extract<MapLayer, { source_type: 'titiler' }>;

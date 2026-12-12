@@ -6,9 +6,9 @@ import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
 import { apiErrorMessage } from '@/features/favorites/apiErrorMessage';
 import { flattenFolderTree } from '@/features/favorites/folderTree';
 import { useDeleteFolderMutation, useUpdateFolderMutation } from '@/features/favorites/queries';
-import { useFavoritesStore } from '@/features/favorites/store';
 import { cn } from '@/lib/cn';
 import { favoritePaletteColors } from '@/lib/favoriteColors';
+import { useFavoritesStore } from '@/stores/favoritesStore';
 import type { FavoriteFolderNode, FolderTreeNode } from '@/types/favorite';
 
 interface FolderRowProps {
@@ -23,7 +23,11 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
   const selectedFolderFilter = useFavoritesStore((state) => state.selectedFolderFilter);
   const setSelectedFolderFilter = useFavoritesStore((state) => state.setSelectedFolderFilter);
   const updateMutation = useUpdateFolderMutation(folder.id);
-  const deleteMutation = useDeleteFolderMutation();
+  const deleteMutation = useDeleteFolderMutation((deletedFolderId) => {
+    if (useFavoritesStore.getState().selectedFolderFilter === deletedFolderId) {
+      useFavoritesStore.getState().setSelectedFolderFilter('all');
+    }
+  });
 
   const [nameDraft, setNameDraft] = useState(folder.name);
   const [isEditingName, setIsEditingName] = useState(false);

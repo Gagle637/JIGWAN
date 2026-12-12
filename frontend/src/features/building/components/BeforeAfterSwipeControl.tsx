@@ -2,7 +2,7 @@ import { useRef } from 'react';
 
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
-import { useBeforeAfterSwipeStore } from '@/features/map/store';
+import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
 import type { ChangeComparePeriod } from '@/types/insight';
 
 const keyboardStepPct = 2;

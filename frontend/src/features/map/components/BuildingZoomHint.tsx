@@ -2,7 +2,7 @@ import { MapHint } from '@/components/ui/MapHint';
 import { isAboveMinZoom } from '@/features/map/layers/zoomRange';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useLayersQuery } from '@/features/map/queries';
-import { useMapViewStore } from '@/features/map/store';
+import { useMapViewStore } from '@/stores/mapViewStore';
 import type { MapLayer } from '@/types/layer';
 
 function selectBuildingFootprint(layers: MapLayer[]) {

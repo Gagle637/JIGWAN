@@ -1,18 +1,8 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { create } from 'zustand';
 
+import { useSelectionOriginStore } from '@/stores/selectionOriginStore';
 import type { Radius } from '@/types/insight';
-
-interface SelectionOriginState {
-  wasSelectedByClick: boolean;
-  setWasSelectedByClick: (value: boolean) => void;
-}
-
-const useSelectionOriginStore = create<SelectionOriginState>((set) => ({
-  wasSelectedByClick: false,
-  setWasSelectedByClick: (value) => set({ wasSelectedByClick: value }),
-}));
 
 function parseRadius(value: string | null): Radius {
   return value === '1000' ? 1000 : 500;

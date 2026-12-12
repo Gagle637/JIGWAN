@@ -6,8 +6,8 @@ import { radiusStyle } from '@/features/map/layers/mapStyle';
 import { selectionZIndexBase } from '@/features/map/layers/zIndex';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useLayersQuery } from '@/features/map/queries';
-import { useLayerVisible } from '@/features/map/store';
 import { useGeoJsonLayer } from '@/features/map/useGeoJsonLayer';
+import { useLayerVisible } from '@/stores/layerPanelStore';
 import type { MapLayer } from '@/types/layer';
 
 function selectRadiusLayerDef(layers: MapLayer[]) {

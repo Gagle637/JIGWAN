@@ -5,7 +5,7 @@ import Map from 'ol/Map';
 import View from 'ol/View';
 
 import { mapContext } from '@/features/map/mapContext';
-import { useMapViewStore } from '@/features/map/store';
+import { useMapViewStore } from '@/stores/mapViewStore';
 
 import 'ol/ol.css';
 

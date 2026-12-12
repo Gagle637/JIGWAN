@@ -4,8 +4,9 @@ import { createOlLayer } from '@/features/map/layers/createOlLayer';
 import { analysisRasterZIndexBase } from '@/features/map/layers/zIndex';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useLayersQuery } from '@/features/map/queries';
-import { useBeforeAfterSwipeStore, useLayerVisible } from '@/features/map/store';
 import { useOlLayer } from '@/features/map/useOlLayer';
+import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
+import { useLayerVisible } from '@/stores/layerPanelStore';
 import type { MapLayer } from '@/types/layer';
 
 type TileDrawableLayer = Extract<

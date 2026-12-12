@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { invalidateInsight, invalidateReportList, useReportDetailQuery } from '@/features/report/queries';
 import { useReportSelection } from '@/features/report/useReportSelection';
-import { useToastStore } from '@/lib/toastStore';
+import { useToastStore } from '@/stores/toastStore';
 import type { ReportStatus } from '@/types/report';
 
 interface TrackedReportWatcherProps {

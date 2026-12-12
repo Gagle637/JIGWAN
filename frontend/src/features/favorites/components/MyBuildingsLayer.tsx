@@ -2,15 +2,15 @@ import { useEffect, useMemo } from 'react';
 
 import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
 import { useMeBuildingsQuery } from '@/features/favorites/queries';
-import { useFavoritesStore } from '@/features/favorites/store';
 import { useDebouncedMapBbox } from '@/features/favorites/useDebouncedMapBbox';
 import { MyBuildingsLayer as MyBuildingsOlLayer } from '@/features/map/layers/MyBuildingsLayer';
 import { myBuildingsZIndex } from '@/features/map/layers/zIndex';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useMapInstance } from '@/features/map/mapContext';
 import { useLayersQuery } from '@/features/map/queries';
-import { useLayerVisible } from '@/features/map/store';
 import { useOlLayer } from '@/features/map/useOlLayer';
+import { useFavoritesStore } from '@/stores/favoritesStore';
+import { useLayerVisible } from '@/stores/layerPanelStore';
 import type { MyBuildingFeatureCollection } from '@/types/favorite';
 import type { MapLayer } from '@/types/layer';
 

@@ -1,6 +1,6 @@
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { useFloatingPanelStore } from '@/lib/floatingPanelStore';
+import { useFloatingPanelStore } from '@/stores/floatingPanelStore';
 
 import { LayerPanelList } from './LayerPanelList';
 

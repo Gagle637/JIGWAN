@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/fetch';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { useToastStore } from '@/lib/toastStore';
+import { useToastStore } from '@/stores/toastStore';
 
 import { useConfirmPasswordResetMutation } from '../queries';
 import { validateResetPasswordFields } from '../validatePasswordReset';

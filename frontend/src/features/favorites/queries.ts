@@ -2,8 +2,6 @@ import type { Query, QueryClient } from '@tanstack/react-query';
 import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { apiFetch } from '@/api/fetch';
-import type { FolderFilter } from '@/features/favorites/store';
-import { useFavoritesStore } from '@/features/favorites/store';
 import {
   favoriteFoldersQueryKeyPrefix,
   insightQueryKeyAllPrefix,
@@ -11,6 +9,7 @@ import {
   meBuildingsQueryKeyPrefix,
 } from '@/lib/queryKeys';
 import { userScopedQueryMeta } from '@/lib/queryScope';
+import type { FolderFilter } from '@/stores/favoritesStore';
 import type { FolderTreeNode, MyBuildingFeatureCollection } from '@/types/favorite';
 
 interface UseMeBuildingsQueryOptions {
@@ -144,7 +143,7 @@ export function useUpdateFolderMutation(folderId: number) {
   });
 }
 
-export function useDeleteFolderMutation() {
+export function useDeleteFolderMutation(onDeleted?: (folderId: number) => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (folderId: number) => apiFetch<void>(`/api/me/favorites/${folderId}`, { method: 'DELETE' }),
@@ -153,9 +152,7 @@ export function useDeleteFolderMutation() {
 
       // 선택을 먼저 '전체'로 되돌린 다음 invalidate해야, 지운 폴더 id로 나가는
       // /api/me/buildings?folder_id= 재요청(지도용·목록용)이 서버에 404로 남지 않는다.
-      if (useFavoritesStore.getState().selectedFolderFilter === folderId) {
-        useFavoritesStore.getState().setSelectedFolderFilter('all');
-      }
+      onDeleted?.(folderId);
 
       invalidateFolderTree(queryClient);
       invalidateMeBuildings(queryClient);

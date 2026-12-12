@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Card } from '@/components/ui/Card';
 import { layerAvailability } from '@/features/map/layerAvailability';
 import { useLayersQuery } from '@/features/map/queries';
-import { useLayerPanelStore } from '@/features/map/store';
+import { useLayerPanelStore } from '@/stores/layerPanelStore';
 import type { MapLayer } from '@/types/layer';
 
 function selectAnalysisLayers(layers: MapLayer[]) {

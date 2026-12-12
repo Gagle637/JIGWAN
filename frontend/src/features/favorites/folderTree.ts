@@ -1,4 +1,4 @@
-import type { FolderFilter } from '@/features/favorites/store';
+import type { FolderFilter } from '@/stores/favoritesStore';
 import type { FavoriteFolderNode, FolderTreeNode } from '@/types/favorite';
 
 export interface FlatFolderOption {

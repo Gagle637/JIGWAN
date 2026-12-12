@@ -4,8 +4,8 @@ import { Button } from '@/components/ui/Button';
 import { apiErrorMessage } from '@/features/favorites/apiErrorMessage';
 import { flattenFolderTree } from '@/features/favorites/folderTree';
 import { useFolderBuildingsQuery, useMoveBuildingsToFolderMutation } from '@/features/favorites/queries';
-import type { FolderFilter } from '@/features/favorites/store';
 import { cn } from '@/lib/cn';
+import type { FolderFilter } from '@/stores/favoritesStore';
 import type { FolderTreeNode, MyBuildingFeature } from '@/types/favorite';
 
 interface FolderBuildingListProps {

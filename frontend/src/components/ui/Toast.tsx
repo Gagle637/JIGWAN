@@ -3,8 +3,8 @@ import { faCircleCheck, faCircleExclamation, faXmark } from '@fortawesome/free-s
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { cn } from '@/lib/cn';
-import type { ToastItem } from '@/lib/toastStore';
-import { useToastStore } from '@/lib/toastStore';
+import type { ToastItem } from '@/stores/toastStore';
+import { useToastStore } from '@/stores/toastStore';
 
 interface ToastRowProps {
   toast: ToastItem;

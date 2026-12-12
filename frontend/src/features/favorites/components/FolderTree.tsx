@@ -1,6 +1,6 @@
 import { isRealFolderNode } from '@/features/favorites/folderTree';
-import { useFavoritesStore } from '@/features/favorites/store';
 import { cn } from '@/lib/cn';
+import { useFavoritesStore } from '@/stores/favoritesStore';
 import type { FolderTreeNode } from '@/types/favorite';
 
 import { CreateFolderForm } from './CreateFolderForm';

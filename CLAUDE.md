@@ -8,7 +8,8 @@ docs/spec.md(기술 명세)가 기준이다. 설계와 다르게 구현해야 �
 - Raster: rasterio, numpy, geopandas, shapely, pystac-client
 - Tiles: TiTiler(Docker)
 - LLM: gpt-oss-20b, OpenAI 호환 API. 기본은 로컬 Ollama, vLLM은 선택(GPU 있을 때). base_url은 환경 변수
-- Frontend: Vite + React + TypeScript, Tailwind CSS(v4, `@tailwindcss/vite`), Zustand(화면 상태),
+- Frontend: Vite + React + TypeScript, Tailwind CSS(v4, `@tailwindcss/vite`),
+  Zustand(여러 곳이 공유하는 UI 상태, 최소한만),
   TanStack Query(서버 데이터), React Router, OpenLayers, Chart.js(react-chartjs-2). 패키지 매니저 npm
 - 실행: docker compose
 
@@ -31,18 +32,25 @@ docs/spec.md(기술 명세)가 기준이다. 설계와 다르게 구현해야 �
 
 ## 프론트엔드 규칙
 - 폴더: `src/app`(App·router·RootLayout 등 앱 구성), `src/pages`(기능을 조립해 화면을 만듦),
-  `src/features/<기능>`(그 기능의 컴포넌트·훅·스토어·`queries.ts`·순수 함수 — `types.ts`는 두지
+  `src/features/<기능>`(그 기능의 컴포넌트·훅·`queries.ts`·순수 함수 — `types.ts`는 두지
   않음), `src/types/<백엔드 리소스>.ts`(여러 곳이 쓰는 타입·API 응답·도메인 데이터 타입),
-  `src/components/ui`(기능과 무관한 공용 UI), `src/lib`(공용 유틸), `src/api/fetch.ts`(API 호출
-  한 곳).
-- 의존 방향: `pages → features → components/ui·lib·api`. 기능끼리는 서로 import하지 않는다
-  (지도 기반인 `features/map`만 예외 — 다른 기능이 지도 인스턴스·레이어 훅을 가져다 쓸 수 있다.
-  반대 방향은 금지).
+  `src/components/ui`(기능과 무관한 공용 UI), `src/lib`(공용 유틸), `src/stores`(공유 UI 상태
+  스토어), `src/api/fetch.ts`(API 호출 한 곳).
+- 의존 방향: `pages → features → components/ui·lib·api·stores`. 기능끼리는 서로 import하지
+  않는다(지도 기반인 `features/map`만 예외 — 다른 기능이 지도 인스턴스·레이어 훅을 가져다 쓸
+  수 있다. 반대 방향은 금지). `stores`는 `features`·`components`를 import하지 않는다.
 - 라우팅은 React Router. 공통 레이아웃 라우트 아래에 페이지를 두는 구조(페이지를 늘릴 수 있게).
   없는 경로는 `/`로 보낸다. 로그인·회원가입·마이페이지 같은 경로는 그 기능을 만드는 단계에서
   라우트·헤더 링크를 같이 추가한다(미리 자리만 만들지 않음).
-- 서버 데이터는 TanStack Query로만 다룬다. 선택한 건물·반경은 URL 쿼리(`useBuildingSelection`),
-  레이어 켜짐·패널 열림 같은 화면 상태는 Zustand에 둔다.
+- 상태는 세 곳에만 둔다.
+  1) 로컬 state + props: 한 컴포넌트(와 그 자식)만 쓰는 상태. 일회성 팝업·확인 창의 열림 상태도
+     여기. props가 깊어지면 새 계층을 만들지 말고 children 합성으로 먼저 푼다.
+  2) Zustand 스토어(`src/stores/`): 여러 곳이 공유하거나 화면을 오가도 유지돼야 하는 UI 상태
+     (패널 열림, 폴더 필터, 지도 중심·줌·레이어 켜짐, 토스트). 상태·setter·reset만 두고
+     API 호출·서버 데이터·파생값은 넣지 않는다. 새 스토어는 먼저 묻는다.
+  3) TanStack Query: 서버 데이터 전부. `queries.ts`에서 스토어를 읽거나 바꾸지 않는다.
+  선택한 건물·반경은 URL 쿼리(`useBuildingSelection`).
+  예외: 인증 세션(`api/session.ts`)은 토큰·영속화를 다루는 API 계층이라 `api/`에 둔다.
 - export는 named만 쓴다(`vite.config.ts`, `eslint.config.js` 같은 설정 파일은 예외).
   `as` 타입 단언은 `src/api/fetch.ts` 밖에서 쓰지 않는다. `eslint-disable` 주석을 쓰지 않는다.
 - API 응답 형태는 추측하지 않는다. backend의 해당 뷰 코드와 docs/spec.md 6장으로 확인해서
@@ -125,9 +133,9 @@ backend/   Django 프로젝트(config/) + 앱: buildings, satellite, publicdata,
            reports, accounts, favorites, layers, core, demo
 backend/prompts/  리포트 LLM 프롬프트 템플릿
 frontend/  Vite+React+TS 앱. src/app(App·router·RootLayout), src/pages(기능 조립),
-           src/features/<기능>(컴포넌트·훅·스토어·queries.ts, 지금은 map만 있음),
+           src/features/<기능>(컴포넌트·훅·queries.ts, 지금은 map만 있음),
            src/types(리소스별 타입, 지금은 layer.ts만 있음),
-           src/components/ui(공용 UI), src/lib, src/api/fetch.ts
+           src/components/ui(공용 UI), src/lib, src/stores(공유 UI 상태 스토어), src/api/fetch.ts
 docker/    compose·이미지 설정
 data/raw/  원본 파일(git 제외)
 docs/      plan.md, spec.md

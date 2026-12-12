@@ -2,8 +2,9 @@ import { useIsAuthenticated } from '@/api/session';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { layerAvailability } from '@/features/map/layerAvailability';
 import { layerSlugs } from '@/features/map/layerSlugs';
-import { useBeforeAfterSwipeStore, useLayerPanelStore, useLayerVisible } from '@/features/map/store';
 import { cn } from '@/lib/cn';
+import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
+import { useLayerPanelStore, useLayerVisible } from '@/stores/layerPanelStore';
 import type { MapLayer } from '@/types/layer';
 
 interface LayerRowProps {

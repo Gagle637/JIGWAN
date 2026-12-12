@@ -9,8 +9,8 @@ import { selectionZIndexBase } from '@/features/map/layers/zIndex';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useMapInstance } from '@/features/map/mapContext';
 import { useLayersQuery } from '@/features/map/queries';
-import { useBeforeAfterSwipeStore } from '@/features/map/store';
 import { useOlLayer } from '@/features/map/useOlLayer';
+import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
 import type { MapLayer } from '@/types/layer';
 
 function selectBeforeAfterLayerDef(layers: MapLayer[]) {

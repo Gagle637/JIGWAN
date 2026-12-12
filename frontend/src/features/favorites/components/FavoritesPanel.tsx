@@ -5,10 +5,10 @@ import { useIsAuthenticated } from '@/api/session';
 import { Button } from '@/components/ui/Button';
 import { folderFilterExistsInTree } from '@/features/favorites/folderTree';
 import { useFoldersQuery } from '@/features/favorites/queries';
-import { useFavoritesStore } from '@/features/favorites/store';
 import { cn } from '@/lib/cn';
-import { useFloatingPanelStore } from '@/lib/floatingPanelStore';
 import { buildLoginPath } from '@/lib/loginRedirect';
+import { useFavoritesStore } from '@/stores/favoritesStore';
+import { useFloatingPanelStore } from '@/stores/floatingPanelStore';
 
 import { FolderBuildingList } from './FolderBuildingList';
 import { FolderTree } from './FolderTree';

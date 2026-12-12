@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import { onLoggedOut } from '@/api/session';
-import { useFloatingPanelStore } from '@/lib/floatingPanelStore';
+import { useFloatingPanelStore } from '@/stores/floatingPanelStore';
 
 export type FolderFilter = 'all' | 'unfiled' | number;
 

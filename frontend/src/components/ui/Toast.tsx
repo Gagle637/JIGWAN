@@ -24,7 +24,7 @@ function ToastRow({ toast }: ToastRowProps) {
     <div
       role="status"
       className={cn(
-        'flex items-center gap-2 rounded-md border border-l-4 border-border bg-surface px-3 py-2 text-sm shadow-sm',
+        'flex items-center gap-2 rounded-sm border border-l-4 border-border bg-surface px-3 py-2 text-sm',
         toast.tone === 'error' ? 'border-l-danger' : 'border-l-primary',
       )}
     >
@@ -63,7 +63,7 @@ export function Toast() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="absolute top-4 left-1/2 z-30 flex -translate-x-1/2 flex-col gap-2">
+    <div className="absolute top-4 left-1/2 z-50 flex -translate-x-1/2 flex-col gap-2">
       {toasts.map((toast) => (
         <ToastRow key={toast.key} toast={toast} />
       ))}

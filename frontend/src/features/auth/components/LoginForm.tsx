@@ -4,11 +4,11 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 
 import { ApiError } from '@/api/fetch';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { sanitizeRedirectTarget } from '@/lib/loginRedirect';
 
 import { useLoginMutation } from '../queries';
+import { AuthScreenLayout } from './AuthScreenLayout';
 
 interface LoginLocationState {
   email?: string;
@@ -58,43 +58,44 @@ export function LoginForm() {
   }
 
   return (
-    <Card title="로그인" className="mx-auto mt-10 w-full max-w-sm">
-      <form className="space-y-3" onSubmit={handleSubmit}>
-        {formError && <p className="text-sm text-danger">{formError}</p>}
-        <div>
-          <label className="mb-1 block text-sm text-foreground-muted" htmlFor="login-email">
-            이메일
-          </label>
-          <Input
-            id="login-email"
-            type="email"
-            className="w-full"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm text-foreground-muted" htmlFor="login-password">
-            비밀번호
-          </label>
-          <Input
-            id="login-password"
-            type="password"
-            className="w-full"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </div>
-        <Button type="submit" className="w-full" disabled={loginMutation.isPending}>
-          로그인
-        </Button>
-      </form>
-      <p className="mt-3 text-center text-sm text-foreground-muted">
-        계정이 없으신가요?{' '}
-        <Link to="/signup" className="text-primary underline">
-          회원가입
-        </Link>
-      </p>
-    </Card>
+    <AuthScreenLayout>
+      <div className="w-full max-w-[400px] border border-border bg-surface/92 px-10 pt-10 pb-8">
+        <h2 className="font-serif text-[28px] leading-[38px] text-foreground">로그인</h2>
+        <p className="mt-1.5 text-sm text-foreground-muted">대전의 건물을 한 채씩 읽어 드려요.</p>
+        <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+          {formError && <p className="text-sm text-danger">{formError}</p>}
+          <div>
+            <label className="mb-1 block text-[13px] font-medium text-foreground-muted" htmlFor="login-email">
+              이메일
+            </label>
+            <Input
+              id="login-email"
+              type="email"
+              className="h-[52px] w-full"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-[13px] font-medium text-foreground-muted" htmlFor="login-password">
+              비밀번호
+            </label>
+            <Input
+              id="login-password"
+              type="password"
+              className="h-[52px] w-full"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          </div>
+          <Button type="submit" className="h-[52px] w-full" disabled={loginMutation.isPending}>
+            로그인
+          </Button>
+        </form>
+        <p className="mt-4 text-center text-sm text-foreground-muted">
+          계정이 없으신가요? <Link to="/signup" className="text-primary hover:underline">회원가입</Link>
+        </p>
+      </div>
+    </AuthScreenLayout>
   );
 }

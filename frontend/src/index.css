@@ -1,13 +1,43 @@
 @import "tailwindcss";
 @import "./styles/openlayers.css";
+@import "./styles/fonts.css";
 
 @theme {
-  --color-primary: #0f172a;
-  --color-primary-foreground: #ffffff;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f1f5f9;
-  --color-border: #e2e8f0;
-  --color-foreground: #0f172a;
-  --color-foreground-muted: #64748b;
-  --color-danger: #dc2626;
+  --color-background: #f4efe6;
+  --color-surface: #fbf9f5;
+  --color-surface-muted: #eee8dd;
+  --color-border: #dcd4c6;
+  --color-border-strong: #8a7f70;
+  --color-foreground: #2a2622;
+  --color-foreground-muted: #6b6258;
+  --color-foreground-disabled: #a39888;
+  --color-primary: #2f4a5e;
+  --color-primary-hover: #22384a;
+  --color-primary-foreground: #fbf9f5;
+  --color-primary-soft: #e4e9ec;
+  --color-ring: #2f4a5e;
+  --color-seal: #c23b22;
+  --color-danger: #72305f;
+  --color-danger-soft: #f4e8ee;
+  --color-skeleton: #e9e3d8;
+  --color-skeleton-highlight: #f5f1ea;
+
+  --font-sans: "Pretendard Variable", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  --font-serif: "Gowun Batang", "Noto Serif KR", serif;
+  --font-brush: "Song Myung", "Gowun Batang", serif;
+
+  --radius-*: initial;
+  --radius-sm: 2px;
+  --radius-full: 9999px;
+
+  --shadow-*: initial;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    word-break: keep-all;
+  }
 }

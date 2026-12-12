@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 
 import { cn } from '@/lib/cn';
 
-type ButtonVariant = 'primary' | 'ghost';
+type ButtonVariant = 'primary' | 'secondary' | 'text' | 'ghost';
 type ButtonSize = 'sm' | 'md';
 
 interface ButtonProps extends ComponentProps<'button'> {
@@ -11,13 +11,15 @@ interface ButtonProps extends ComponentProps<'button'> {
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-primary-foreground hover:bg-primary/90',
+  primary: 'bg-primary text-primary-foreground hover:bg-primary-hover disabled:bg-surface-muted disabled:text-foreground-disabled',
+  secondary: 'border border-border-strong text-foreground hover:border-foreground disabled:border-border disabled:text-foreground-disabled',
+  text: 'text-primary hover:underline disabled:text-foreground-disabled',
   ghost: 'text-foreground-muted hover:bg-surface-muted',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
-  sm: 'px-3 py-1.5 text-sm',
-  md: 'px-4 py-2 text-sm',
+  sm: 'h-9 px-3 text-sm',
+  md: 'h-12 px-4 text-[15px]',
 };
 
 export function Button({
@@ -30,7 +32,12 @@ export function Button({
   return (
     <button
       type={type}
-      className={cn('rounded-md font-medium', variantClasses[variant], sizeClasses[size], className)}
+      className={cn(
+        'rounded-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        variantClasses[variant],
+        sizeClasses[size],
+        className,
+      )}
       {...props}
     />
   );

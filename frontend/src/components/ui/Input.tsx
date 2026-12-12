@@ -9,15 +9,15 @@ interface InputProps extends Omit<ComponentProps<'input'>, 'size'> {
 }
 
 const sizeClasses: Record<InputSize, string> = {
-  sm: 'px-2 py-1 text-sm',
-  md: 'px-3 py-2 text-sm',
+  sm: 'py-1 text-sm',
+  md: 'py-2 text-base',
 };
 
 export function Input({ size = 'md', className, ...props }: InputProps) {
   return (
     <input
       className={cn(
-        'rounded-md border border-border bg-surface text-foreground placeholder:text-foreground-muted focus:outline-none focus:ring-2 focus:ring-primary',
+        'border-x-0 border-t-0 border-b border-border-strong bg-transparent text-foreground placeholder:text-foreground-muted focus:border-b-2 focus:border-primary focus:outline-none aria-[invalid=true]:border-b-2 aria-[invalid=true]:border-danger disabled:border-dashed disabled:text-foreground-disabled',
         sizeClasses[size],
         className,
       )}

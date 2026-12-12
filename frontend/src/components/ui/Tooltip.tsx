@@ -45,7 +45,7 @@ export function Tooltip({ content }: TooltipProps) {
           <div
             ref={tooltipRef}
             role="tooltip"
-            className="z-30 max-w-64 rounded-md border border-border bg-surface p-2 text-xs text-foreground shadow-sm"
+            className="z-50 max-w-64 rounded-md border border-border bg-surface p-2 text-xs text-foreground shadow-sm"
           >
             {content}
           </div>,

@@ -8,7 +8,7 @@ import { apiErrorMessage } from '@/features/favorites/apiErrorMessage';
 import { flattenFolderTree } from '@/features/favorites/folderTree';
 import { useDeleteFolderMutation, useUpdateFolderMutation } from '@/features/favorites/queries';
 import { cn } from '@/lib/cn';
-import { favoritePaletteColors } from '@/lib/favoriteColors';
+import { favoriteColorName, favoritePaletteColors } from '@/lib/favoriteColors';
 import { useFavoritesStore } from '@/stores/favoritesStore';
 import type { FavoriteFolderNode, FolderTreeNode } from '@/types/favorite';
 
@@ -72,7 +72,10 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
               <button type="button" className="min-w-0 flex-1 truncate text-left text-label" onClick={() => setSelectedFolderFilter(folder.id)}>
                 {folder.color && (
                   <span
-                    className="mr-1 inline-block h-2 w-2 rounded-full align-middle"
+                    role="img"
+                    aria-label={favoriteColorName(folder.color)}
+                    title={favoriteColorName(folder.color)}
+                    className="mr-1 inline-block h-2 w-2 rounded-full border border-border-strong align-middle"
                     style={{ backgroundColor: folder.color }}
                   />
                 )}

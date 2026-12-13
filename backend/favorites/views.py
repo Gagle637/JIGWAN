@@ -27,8 +27,13 @@ def _get_owned_folder(folder_id, user) -> FavoriteFolder:
 
 
 def _validate_color(color):
-    if color is not None and color not in PALETTE_COLORS:
+    """color를 검증하고 저장할 값을 돌려준다(대소문자 구분 없이 받되 소문자로 저장)."""
+    if color is None:
+        return None
+    normalized = color.lower() if isinstance(color, str) else color
+    if normalized not in PALETTE_COLORS:
         raise ValidationError("color는 팔레트 8색 중 하나 또는 null이어야 합니다.")
+    return normalized
 
 
 def _serialize_folder(folder: FavoriteFolder) -> dict:
@@ -76,7 +81,7 @@ class MarkBuildingView(APIView):
         memo = request.data.get("memo") or None
         folder_id = request.data.get("folder_id")
 
-        _validate_color(color)
+        color = _validate_color(color)
         if label is not None and len(label) > 20:
             raise ValidationError("label은 20자 이내여야 합니다.")
         if memo is not None and len(memo) > 2000:
@@ -129,8 +134,7 @@ class FavoritesListCreateView(APIView):
         name = (request.data.get("name") or "").strip()
         if not name:
             raise ValidationError("name은 필수입니다.")
-        color = request.data.get("color")
-        _validate_color(color)
+        color = _validate_color(request.data.get("color"))
         parent_id = request.data.get("parent_id")
 
         folders = list(FavoriteFolder.objects.filter(user=request.user))
@@ -169,8 +173,7 @@ class FavoriteFolderDetailView(APIView):
                 raise ValidationError("name은 비어 있을 수 없습니다.")
             folder.name = name
         if "color" in data:
-            _validate_color(data["color"])
-            folder.color = data["color"]
+            folder.color = _validate_color(data["color"])
         if "is_hidden" in data:
             folder.is_hidden = bool(data["is_hidden"])
         if "sort_order" in data:

@@ -64,6 +64,24 @@ def test_put_creates_mark():
     assert mark.label == "후보"
 
 
+def test_put_normalizes_color_to_lowercase():
+    user = _make_user()
+    building = _make_building(building_key="MKBA", gis_bldg_id="MKBA", pnu="3011010300101530090")
+    client = APIClient()
+    client.force_authenticate(user=user)
+
+    response = client.put(
+        f"/api/buildings/{building.id}/mark",
+        {"is_favorite": True, "color": PALETTE_COLORS[0].upper()},
+        format="json",
+    )
+
+    assert response.status_code == 200
+    assert response.json()["color"] == PALETTE_COLORS[0]
+    mark = UserBuilding.objects.get(user=user, building=building)
+    assert mark.color == PALETTE_COLORS[0]
+
+
 def test_put_auto_deletes_when_everything_is_empty():
     user = _make_user()
     building = _make_building(building_key="MKB3", gis_bldg_id="MKB3", pnu="3011010300101530083")

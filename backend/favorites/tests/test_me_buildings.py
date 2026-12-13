@@ -3,7 +3,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from buildings.models import Building
-from favorites.colors import DEFAULT_FAVORITE_COLOR
+from favorites.colors import DEFAULT_FAVORITE_COLOR, PALETTE_COLORS
 from favorites.models import FavoriteFolder, UserBuilding
 
 pytestmark = pytest.mark.django_db
@@ -59,7 +59,7 @@ def test_without_folder_id_returns_favorited_and_memo_only_buildings():
 
 def test_memo_only_building_has_no_color_and_is_not_favorite():
     user = _make_user()
-    folder = FavoriteFolder.objects.create(user=user, name="색 있는 폴더", color="#1971c2")
+    folder = FavoriteFolder.objects.create(user=user, name="색 있는 폴더", color=PALETTE_COLORS[2])
     memo_only = _make_building(building_key="MBBH", gis_bldg_id="MBBH", pnu="3011010300101483")
     UserBuilding.objects.create(
         user=user, building=memo_only, is_favorite=False, memo="메모만", folder=None
@@ -78,10 +78,10 @@ def test_memo_only_building_has_no_color_and_is_not_favorite():
 
 def test_color_only_building_keeps_its_own_color_without_inheriting_folder_color():
     user = _make_user()
-    FavoriteFolder.objects.create(user=user, name="색 있는 폴더", color="#1971c2")
+    FavoriteFolder.objects.create(user=user, name="색 있는 폴더", color=PALETTE_COLORS[2])
     color_only = _make_building(building_key="MBBI", gis_bldg_id="MBBI", pnu="3011010300101484")
     UserBuilding.objects.create(
-        user=user, building=color_only, is_favorite=False, color="#e03131"
+        user=user, building=color_only, is_favorite=False, color=PALETTE_COLORS[3]
     )
     client = _authed_client(user)
 
@@ -90,7 +90,7 @@ def test_color_only_building_keeps_its_own_color_without_inheriting_folder_color
         f for f in response.json()["features"] if f["properties"]["building_id"] == color_only.id
     )
 
-    assert feature["properties"]["color"] == "#e03131"
+    assert feature["properties"]["color"] == PALETTE_COLORS[3]
     assert feature["properties"]["is_favorite"] is False
 
 
@@ -168,7 +168,7 @@ def test_hidden_folder_excludes_its_buildings_and_descendants():
 
 def test_color_priority_building_over_folder_over_default():
     user = _make_user()
-    folder = FavoriteFolder.objects.create(user=user, name="색 있는 폴더", color="#1971c2")
+    folder = FavoriteFolder.objects.create(user=user, name="색 있는 폴더", color=PALETTE_COLORS[2])
     with_own_color = _make_building(
         building_key="MBBB", gis_bldg_id="MBBB", pnu="3011010300101477"
     )
@@ -179,7 +179,7 @@ def test_color_priority_building_over_folder_over_default():
         building_key="MBBD", gis_bldg_id="MBBD", pnu="3011010300101479"
     )
     UserBuilding.objects.create(
-        user=user, building=with_own_color, is_favorite=True, folder=folder, color="#e03131"
+        user=user, building=with_own_color, is_favorite=True, folder=folder, color=PALETTE_COLORS[3]
     )
     UserBuilding.objects.create(
         user=user, building=inherits_folder_color, is_favorite=True, folder=folder
@@ -193,8 +193,8 @@ def test_color_priority_building_over_folder_over_default():
         for f in response.json()["features"]
     }
 
-    assert colors[with_own_color.id] == "#e03131"
-    assert colors[inherits_folder_color.id] == "#1971c2"
+    assert colors[with_own_color.id] == PALETTE_COLORS[3]
+    assert colors[inherits_folder_color.id] == PALETTE_COLORS[2]
     assert colors[no_folder_no_color.id] == DEFAULT_FAVORITE_COLOR
 
 

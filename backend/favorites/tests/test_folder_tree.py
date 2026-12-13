@@ -3,6 +3,7 @@ from rest_framework.test import APIClient
 
 from accounts.models import User
 from buildings.models import Building
+from favorites.colors import PALETTE_COLORS
 from favorites.models import FavoriteFolder, UserBuilding
 
 pytestmark = pytest.mark.django_db
@@ -42,7 +43,7 @@ def _authed_client(user):
 
 def test_get_favorites_returns_nested_tree_and_unclassified_last():
     user = _make_user()
-    root = FavoriteFolder.objects.create(user=user, name="대전 후보", color="#e8590c")
+    root = FavoriteFolder.objects.create(user=user, name="대전 후보", color=PALETTE_COLORS[0])
     child = FavoriteFolder.objects.create(user=user, parent=root, name="유성구")
     building1 = _make_building(building_key="FTB2", gis_bldg_id="FTB2", pnu="3011010300101530071")
     building2 = _make_building(building_key="FTB3", gis_bldg_id="FTB3", pnu="3011010300101530072")

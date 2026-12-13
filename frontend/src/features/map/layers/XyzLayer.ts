@@ -8,17 +8,19 @@ interface XyzLayerOptions {
   minZoom?: number;
   maxZoom?: number;
   opacity?: number;
+  className?: string;
   slug: string;
 }
 
 export class XyzLayer extends TileLayer {
-  constructor({ url, attributions, zIndex, minZoom, maxZoom, opacity, slug }: XyzLayerOptions) {
+  constructor({ url, attributions, zIndex, minZoom, maxZoom, opacity, className, slug }: XyzLayerOptions) {
     super({
       source: new XYZ({ url, attributions }),
       zIndex,
       minZoom,
       maxZoom,
       opacity,
+      className,
       properties: { slug },
     });
   }

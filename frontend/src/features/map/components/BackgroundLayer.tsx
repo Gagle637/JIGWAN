@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
+import type BaseLayer from 'ol/layer/Base';
 
 import { createOlLayer } from '@/features/map/layers/createOlLayer';
-import { backgroundZIndexBase } from '@/features/map/layers/zIndex';
+import { MapPaperLayer } from '@/features/map/layers/MapPaperLayer';
+import { backgroundPaperZIndex, backgroundZIndexBase } from '@/features/map/layers/zIndex';
 import { useLayersQuery } from '@/features/map/queries';
 import { useOlLayer } from '@/features/map/useOlLayer';
 import type { MapLayer } from '@/types/layer';
@@ -19,10 +21,14 @@ function selectBackgroundRasterLayers(layers: MapLayer[]) {
 export function BackgroundLayer() {
   const { data: layerDefs } = useLayersQuery(selectBackgroundRasterLayers);
 
-  const olLayers = useMemo(
+  const olLayers = useMemo<BaseLayer[] | null>(
     () =>
-      layerDefs?.map((def) =>
-        createOlLayer(def, { zIndex: backgroundZIndexBase + def.order })) ?? null,
+      layerDefs
+        ? [
+            ...layerDefs.map((def) => createOlLayer(def, { zIndex: backgroundZIndexBase + def.order })),
+            new MapPaperLayer({ zIndex: backgroundPaperZIndex }),
+          ]
+        : null,
     [layerDefs],
   );
 

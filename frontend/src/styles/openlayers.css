@@ -1,6 +1,27 @@
 .ol-attribution {
   right: auto;
   left: 0.5em;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
+}
+
+.ol-attribution ul {
+  font: 400 var(--text-caption) / var(--text-caption--line-height) var(--font-sans);
+  color: var(--color-foreground-muted);
+  text-shadow: none;
+}
+
+.basemap-tile-layer {
+  filter: var(--map-tile-filter);
+}
+
+.map-paper-layer {
+  position: absolute;
+  inset: 0;
+  background: var(--color-map-paper);
+  mix-blend-mode: multiply;
+  pointer-events: none;
 }
 
 .ol-zoom {

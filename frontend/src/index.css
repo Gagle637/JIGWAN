@@ -73,6 +73,18 @@
   --shadow-*: initial;
 
   --width-float-panel: 264px;
+
+  --color-map-paper: var(--color-background);
+  --color-map-radius-line: var(--color-foreground);
+  --color-map-radius-halo: #fbf9f5;
+  --color-map-selected: var(--color-primary);
+  --color-map-mine: var(--color-foreground);
+  --color-map-dev-zone: #2e6b63;
+
+  --opacity-map-selected-fill: 0.28;
+  --opacity-map-dev-fill: 0.12;
+
+  --map-tile-filter: saturate(0.2) contrast(0.88) brightness(1.08);
 }
 
 @layer base {

@@ -1,9 +1,11 @@
 import { faNoteSticky } from '@fortawesome/free-solid-svg-icons';
 import Icon from 'ol/style/Icon';
 
+import { mapTokens } from './mapTokens';
+
 const [iconWidth, iconHeight, , , iconPath] = faNoteSticky.icon;
 const memoIconDisplayHeightPx = 16;
-const memoIconColor = '#0f172a';
+const memoIconColor = mapTokens.mine;
 
 // 웹폰트를 로드하지 않고 캔버스에 그리기 위해, 이미 설치된 Font Awesome 아이콘 정의의
 // SVG path를 그대로 data URL로 만들어 쓴다(이모지는 OS마다 모양이 달라 쓰지 않음).

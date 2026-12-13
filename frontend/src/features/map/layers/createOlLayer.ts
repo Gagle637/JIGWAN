@@ -29,6 +29,9 @@ export function createOlLayer(def: DrawableMapLayer, options: CreateOlLayerOptio
         url: resolveApiUrl(def.source_params.url),
         attributions,
         zIndex: options.zIndex,
+        // 배경지도에만 CSS filter(map-tile-filter)를 걸기 위해 고유 className으로 캔버스를
+        // 분리한다 — wms·titiler 분기는 그대로 둬 필터 영향을 받지 않는다.
+        className: 'basemap-tile-layer',
         slug: def.slug,
       });
     case 'vector_tile':
@@ -63,8 +66,11 @@ export function createOlLayer(def: DrawableMapLayer, options: CreateOlLayerOptio
         zIndex: options.zIndex,
         minZoom: toOlMinZoom(def.min_zoom),
         maxZoom: def.max_zoom ?? undefined,
-        // def.opacity를 쓰지 않는다: 외부 WMS 타일은 이미 자체 alpha가 매우 낮아
-        // (예: crime_hotspot 원본 픽셀 alpha 최대 ~60%) 추가로 곱하면 거의 안 보인다.
+        // def.opacity도 디자인 토큰 opacity-crime-layer(0.45)도 쓰지 않는다: 실제 타일을
+        // 받아 확인한 결과 alpha가 픽셀마다 0~약 84%로 들쭉날쭉하고, 특히 눈에 덜 띄어야
+        // 하는 낮은 등급(1~2등급, 옅은 황색)일수록 alpha도 낮다 — 여기에 0.45를 추가로
+        // 곱하면 저등급 띠가 배경지도 색에 묻혀 거의 안 보인다(실제 타일을 OSM 배경 위에
+        // 올려 opacity 1 대 0.45로 비교해 확인함).
         opacity: 1,
         slug: def.slug,
       });

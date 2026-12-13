@@ -57,7 +57,7 @@ export function BeforeAfterSwipeControl() {
       <div className="absolute inset-y-0 w-px bg-surface" style={{ left: `${positionPct}%` }} />
       {beforeLabel && (
         <div
-          className="absolute top-16 -translate-x-full rounded-md bg-primary/80 px-2 py-1 text-xs text-primary-foreground"
+          className="absolute top-16 -translate-x-full border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
           style={{ left: `calc(${positionPct}% - 8px)` }}
         >
           {beforeLabel}
@@ -65,7 +65,7 @@ export function BeforeAfterSwipeControl() {
       )}
       {afterLabel && (
         <div
-          className="absolute top-16 rounded-md bg-primary/80 px-2 py-1 text-xs text-primary-foreground"
+          className="absolute top-16 border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
           style={{ left: `calc(${positionPct}% + 8px)` }}
         >
           {afterLabel}
@@ -78,7 +78,7 @@ export function BeforeAfterSwipeControl() {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(positionPct)}
-        className="pointer-events-auto absolute top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border border-border bg-surface shadow-sm"
+        className="pointer-events-auto absolute top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border border-border-strong bg-surface"
         style={{ left: `${positionPct}%` }}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);

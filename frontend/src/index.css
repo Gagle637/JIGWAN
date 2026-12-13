@@ -2,6 +2,7 @@
 @import "./styles/loader.css";
 @import "./styles/openlayers.css";
 @import "./styles/fonts.css";
+@import "./styles/progressBar.css";
 
 @theme {
   --color-background: #f4efe6;

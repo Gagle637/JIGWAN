@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { faTrash } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
-import { ConfirmButton } from '@/components/ui/ConfirmButton';
+import { Confirm } from '@/components/ui/popup/Confirm';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { useDeleteReportMutation } from '@/features/report/queries';
 import { formatDateTime } from '@/lib/formatDateTime';
@@ -24,6 +25,7 @@ function promptPreview(prompt: string | null): string | null {
 
 export function ReportRow({ item, buildingId, onOpen }: ReportRowProps) {
   const deleteMutation = useDeleteReportMutation(buildingId);
+  const [deleteConfirming, setDeleteConfirming] = useState(false);
 
   const preview = promptPreview(item.user_prompt);
 
@@ -42,18 +44,29 @@ export function ReportRow({ item, buildingId, onOpen }: ReportRowProps) {
           <span className="shrink-0 text-xs text-foreground-muted">{statusLabels[item.status]}</span>
           <span className="shrink-0 text-xs text-foreground-muted">{formatDateTime(item.created_at)}</span>
         </button>
-        <ConfirmButton
-          variant="ghost"
-          size="sm"
-          className="h-auto w-auto shrink-0 rounded p-1"
-          ariaLabel="리포트 삭제"
-          confirmLabel="정말 삭제"
-          onConfirm={() => deleteMutation.mutate(item.id)}
+        <button
+          type="button"
+          aria-label="리포트 삭제"
+          className="shrink-0 rounded p-1 text-foreground-muted hover:bg-surface-muted"
+          onClick={() => setDeleteConfirming(true)}
         >
           <FontAwesomeIcon icon={faTrash} className="h-3 w-3" />
-        </ConfirmButton>
+        </button>
       </div>
-      {deleteMutation.isError && <p className="px-2 text-xs text-danger">{apiErrorMessage(deleteMutation.error)}</p>}
+      <Confirm
+        open={deleteConfirming}
+        onConfirm={() => deleteMutation.mutate(item.id, { onSuccess: () => setDeleteConfirming(false) })}
+        onCancel={() => {
+          setDeleteConfirming(false);
+          deleteMutation.reset();
+        }}
+        title="리포트를 삭제할까요?"
+        description="삭제하면 되돌릴 수 없어요."
+        confirmLabel="삭제"
+        variant="danger"
+        pending={deleteMutation.isPending}
+        error={deleteMutation.isError ? apiErrorMessage(deleteMutation.error) : null}
+      />
     </li>
   );
 }

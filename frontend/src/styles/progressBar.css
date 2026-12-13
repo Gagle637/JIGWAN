@@ -1,0 +1,28 @@
+.jg-progress-bar-track {
+  position: relative;
+  overflow: hidden;
+}
+
+.jg-progress-bar-fill {
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  animation: jgProgressBarSlide 1.4s ease-in-out infinite;
+}
+
+@keyframes jgProgressBarSlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jg-progress-bar-fill {
+    animation: none;
+    width: 100%;
+    transform: none;
+  }
+}

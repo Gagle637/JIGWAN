@@ -6,8 +6,8 @@ import { useIsAuthenticated } from '@/api/session';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
-import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Input } from '@/components/ui/Input';
+import { Confirm } from '@/components/ui/popup/Confirm';
 import { Textarea } from '@/components/ui/Textarea';
 import { mergeMark } from '@/features/building/mergeMark';
 import { useDeleteMarkMutation, useSaveMarkMutation } from '@/features/building/queries';
@@ -43,6 +43,7 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
   const deleteMutation = useDeleteMarkMutation(buildingId);
   const [labelDraft, setLabelDraft] = useState(my.label ?? '');
   const [memoDraft, setMemoDraft] = useState(my.memo ?? '');
+  const [clearConfirming, setClearConfirming] = useState(false);
 
   const isSaving = saveMutation.isPending || deleteMutation.isPending;
   const activeError = saveMutation.error ?? deleteMutation.error;
@@ -60,6 +61,7 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
       onSuccess: () => {
         setLabelDraft('');
         setMemoDraft('');
+        setClearConfirming(false);
       },
     });
   }
@@ -120,17 +122,29 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
         저장
       </Button>
 
-      <ConfirmButton
+      <Button
         variant="ghost"
         size="sm"
         className="mt-2 w-full"
         disabled={isSaving}
-        confirmLabel="정말 지울까요?"
-        confirmAnnouncement="한 번 더 누르면 지워져요"
-        onConfirm={handleClearAll}
+        onClick={() => setClearConfirming(true)}
       >
         표시 모두 지우기
-      </ConfirmButton>
+      </Button>
+      <Confirm
+        open={clearConfirming}
+        onConfirm={handleClearAll}
+        onCancel={() => {
+          setClearConfirming(false);
+          deleteMutation.reset();
+        }}
+        title="표시를 모두 지울까요?"
+        description="즐겨찾기·색·라벨·메모가 모두 지워져요."
+        confirmLabel="지우기"
+        variant="danger"
+        pending={deleteMutation.isPending}
+        error={deleteMutation.isError ? markErrorMessage(deleteMutation.error) : null}
+      />
     </Card>
   );
 }

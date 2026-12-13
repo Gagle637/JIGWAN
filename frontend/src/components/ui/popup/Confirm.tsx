@@ -1,5 +1,4 @@
 import { Button } from '@/components/ui/Button';
-import { cn } from '@/lib/cn';
 
 import { PopupBase } from './PopupBase';
 
@@ -47,7 +46,7 @@ export function Confirm({
         </>
       )}
     >
-      <p className={cn(variant === 'danger' && 'text-danger')}>{description}</p>
+      <p className="text-foreground-muted">{description}</p>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
     </PopupBase>
   );

@@ -16,6 +16,7 @@ export function useRegisterMutation() {
   return useMutation({
     mutationFn: (body: RegisterRequest) =>
       apiFetch<RegisterResponse>('/api/auth/register', { method: 'POST', json: body }),
+    meta: { blocking: true },
   });
 }
 
@@ -28,6 +29,7 @@ export function useLoginMutation() {
       const me = await apiFetch<MeResponse>('/api/auth/me');
       applyEmail(me.email);
     },
+    meta: { blocking: true },
   });
 }
 
@@ -45,6 +47,7 @@ export function useRequestPasswordResetMutation() {
   return useMutation({
     mutationFn: (body: PasswordResetRequestBody) =>
       apiFetch<void>('/api/auth/password-reset', { method: 'POST', json: body }),
+    meta: { blocking: true },
   });
 }
 
@@ -52,5 +55,6 @@ export function useConfirmPasswordResetMutation() {
   return useMutation({
     mutationFn: (body: PasswordResetConfirmBody) =>
       apiFetch<void>('/api/auth/password-reset/confirm', { method: 'POST', json: body }),
+    meta: { blocking: true },
   });
 }

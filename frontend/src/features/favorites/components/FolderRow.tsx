@@ -3,7 +3,7 @@ import { faEye, faEyeSlash, faPalette, faPen, faRightLeft, faTrash } from '@fort
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
-import { ConfirmButton } from '@/components/ui/ConfirmButton';
+import { Confirm } from '@/components/ui/popup/Confirm';
 import { apiErrorMessage } from '@/features/favorites/apiErrorMessage';
 import { flattenFolderTree } from '@/features/favorites/folderTree';
 import { useDeleteFolderMutation, useUpdateFolderMutation } from '@/features/favorites/queries';
@@ -34,7 +34,7 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
   const [isEditingName, setIsEditingName] = useState(false);
   const [isPickingColor, setIsPickingColor] = useState(false);
   const [isPickingParent, setIsPickingParent] = useState(false);
-  const [deleteArmed, setDeleteArmed] = useState(false);
+  const [deleteConfirming, setDeleteConfirming] = useState(false);
 
   const isSelected = selectedFolderFilter === folder.id;
   const error = updateMutation.error ?? deleteMutation.error;
@@ -83,8 +83,8 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
 
         <div
           className={cn(
-            'flex-shrink-0 items-center gap-1',
-            isSelected ? 'flex' : 'hidden group-hover:flex group-focus-within:flex',
+            'flex flex-shrink-0 items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+            (isSelected || deleteConfirming) && 'opacity-100',
           )}
         >
           <button type="button" aria-label="이름 바꾸기" className={iconButtonClass} onClick={() => setIsEditingName(true)}>
@@ -109,23 +109,31 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
           >
             <FontAwesomeIcon icon={faRightLeft} className="h-3 w-3" />
           </button>
-          <ConfirmButton
-            variant="ghost"
-            size="sm"
-            className="h-auto w-auto p-1"
-            ariaLabel="폴더 삭제"
-            confirmLabel="정말 삭제"
-            onArmedChange={setDeleteArmed}
-            onConfirm={() => deleteMutation.mutate(folder.id)}
+          <button
+            type="button"
+            aria-label="폴더 삭제"
+            className={iconButtonClass}
+            onClick={() => setDeleteConfirming(true)}
           >
             <FontAwesomeIcon icon={faTrash} className="h-3 w-3" />
-          </ConfirmButton>
+          </button>
         </div>
       </div>
 
-      {deleteArmed && (
-        <p className="ml-2 text-xs text-danger">하위 폴더와 건물은 상위 폴더로 옮겨집니다. 다시 누르면 삭제됩니다.</p>
-      )}
+      <Confirm
+        open={deleteConfirming}
+        onConfirm={() => deleteMutation.mutate(folder.id, { onSuccess: () => setDeleteConfirming(false) })}
+        onCancel={() => {
+          setDeleteConfirming(false);
+          deleteMutation.reset();
+        }}
+        title="폴더를 삭제할까요?"
+        description="하위 폴더와 건물은 상위 폴더로 옮겨져요."
+        confirmLabel="삭제"
+        variant="danger"
+        pending={deleteMutation.isPending}
+        error={deleteMutation.isError ? apiErrorMessage(deleteMutation.error) : null}
+      />
       {error && <p className="ml-2 text-xs text-danger">{apiErrorMessage(error)}</p>}
 
       {isPickingColor && (

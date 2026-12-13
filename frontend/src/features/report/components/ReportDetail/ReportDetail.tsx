@@ -4,8 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '@/api/fetch';
 import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
 import { Button } from '@/components/ui/Button';
-import { ConfirmButton } from '@/components/ui/ConfirmButton';
-import { InkLoader } from '@/components/ui/InkLoader';
+import { Confirm } from '@/components/ui/popup/Confirm';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { useCreateReportMutation, useDeleteReportMutation, useReportDetailQuery } from '@/features/report/queries';
 import { formatDateTime } from '@/lib/formatDateTime';
@@ -59,6 +58,7 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
   );
   const deleteMutation = useDeleteReportMutation(buildingId);
   const retryMutation = useCreateReportMutation(buildingId);
+  const [deleteConfirming, setDeleteConfirming] = useState(false);
 
   const now = useNowTick(detail?.status === 'generating');
 
@@ -111,22 +111,36 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
     <div>
       <div className="flex items-center justify-between">
         <BackButton onBack={onBack} />
-        <ConfirmButton
-          variant="ghost"
-          size="sm"
-          confirmLabel="정말 삭제"
-          onConfirm={() => deleteMutation.mutate(reportId, { onSuccess: onBack })}
-        >
+        <Button variant="ghost" size="sm" onClick={() => setDeleteConfirming(true)}>
           삭제
-        </ConfirmButton>
+        </Button>
+        <Confirm
+          open={deleteConfirming}
+          onConfirm={() =>
+            deleteMutation.mutate(reportId, {
+              onSuccess: () => {
+                setDeleteConfirming(false);
+                onBack();
+              },
+            })}
+          onCancel={() => {
+            setDeleteConfirming(false);
+            deleteMutation.reset();
+          }}
+          title="리포트를 삭제할까요?"
+          description="삭제하면 되돌릴 수 없어요."
+          confirmLabel="삭제"
+          variant="danger"
+          pending={deleteMutation.isPending}
+          error={deleteMutation.isError ? apiErrorMessage(deleteMutation.error) : null}
+        />
       </div>
-      {deleteMutation.isError && (
-        <p className="mt-2 text-xs text-danger">{apiErrorMessage(deleteMutation.error)}</p>
-      )}
 
       {detail.status === 'generating' && (
         <div className="mt-4">
-          <InkLoader className="mx-auto" />
+          <div className="jg-progress-bar-track h-0.5 w-full bg-surface-muted" aria-hidden="true">
+            <div className="jg-progress-bar-fill bg-primary" />
+          </div>
           <p className="mt-2 text-sm text-foreground-muted">
             생성 중... ({formatElapsed(now - new Date(detail.created_at).getTime())})
           </p>

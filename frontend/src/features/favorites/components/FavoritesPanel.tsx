@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
 import { Button } from '@/components/ui/Button';
+import { FloatPanel } from '@/components/ui/FloatPanel';
 import { folderFilterExistsInTree } from '@/features/favorites/folderTree';
 import { useFoldersQuery } from '@/features/favorites/queries';
 import { cn } from '@/lib/cn';
@@ -40,7 +41,7 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
       <div className="absolute top-14 left-28 z-20">
         <Link
           to={buildLoginPath(location)}
-          className="inline-block rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-foreground-muted shadow-sm hover:bg-surface-muted"
+          className="inline-block border border-border-strong bg-surface px-3 py-1.5 text-label text-foreground-muted hover:bg-surface-muted"
         >
           내 건물
         </Link>
@@ -51,11 +52,11 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
   return (
     <div className="absolute top-14 left-28 z-20">
       {isOpen && (
-        <div className="absolute top-full left-0 mt-2 max-h-[32rem] w-72 overflow-y-auto rounded-md border border-border bg-surface p-3 shadow-sm">
+        <FloatPanel className="absolute top-full left-0 mt-2 max-h-[32rem] overflow-y-auto">
           <FolderTree tree={tree ?? []} />
           {selectedFolderFilter !== 'all' && (
             <>
-              <p className="mt-3 text-xs text-foreground-muted">폴더 필터 중에는 즐겨찾기 건물만 보입니다.</p>
+              <p className="mt-3 text-caption text-foreground-muted">폴더 필터 중에는 즐겨찾기 건물만 보입니다.</p>
               <FolderBuildingList
                 folderFilter={selectedFolderFilter}
                 tree={tree ?? []}
@@ -63,12 +64,12 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
               />
             </>
           )}
-        </div>
+        </FloatPanel>
       )}
       <Button
         variant={isOpen ? 'primary' : 'ghost'}
         size="sm"
-        className={cn('shadow-sm', !isOpen && 'border border-border bg-surface')}
+        className={cn(!isOpen && 'border border-border-strong bg-surface')}
         onClick={() => togglePanel('favorites')}
       >
         내 건물

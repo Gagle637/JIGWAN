@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { faChevronDown, faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
-import { Card } from '@/components/ui/Card';
+import { FloatPanel } from '@/components/ui/FloatPanel';
 import { layerAvailability } from '@/features/map/layerAvailability';
 import { useLayersQuery } from '@/features/map/queries';
 import { useLayerPanelStore } from '@/stores/layerPanelStore';
@@ -19,7 +19,7 @@ export function LayerOverlays() {
 
   const visibleLayers = (layers ?? []).filter((layer) => {
     const visible = overrides[layer.slug] ?? layer.default_visible;
-    return visible && layerAvailability(layer).enabled && layer.legend;
+    return visible && layerAvailability(layer).enabled && (layer.attribution !== null || layer.notice !== null);
   });
 
   if (visibleLayers.length === 0) return null;
@@ -37,14 +37,14 @@ export function LayerOverlays() {
   }
 
   return (
-    <div className="absolute bottom-4 left-4 z-10 flex max-h-[80vh] w-64 flex-col-reverse gap-2 overflow-y-auto">
+    <div className="absolute bottom-4 left-4 z-10 flex max-h-[80vh] w-auto max-w-72 flex-col-reverse gap-2 overflow-y-auto">
       {visibleLayers.map((layer) => {
         const isCollapsed = collapsedIds.has(layer.id);
         return (
-          <Card key={layer.id} className="shrink-0 text-xs">
+          <FloatPanel key={layer.id} className="w-auto shrink-0 p-3">
             <button
               type="button"
-              className="mb-2 flex w-full items-center justify-between text-sm font-semibold text-foreground"
+              className="flex w-full items-center justify-between gap-4 text-label text-foreground"
               aria-expanded={!isCollapsed}
               onClick={() => toggleCollapsed(layer.id)}
             >
@@ -52,19 +52,12 @@ export function LayerOverlays() {
               <FontAwesomeIcon icon={isCollapsed ? faChevronRight : faChevronDown} />
             </button>
             {!isCollapsed && (
-              <ul className="space-y-1">
-                {(layer.legend ?? []).map((item) => (
-                  <li key={item.no} className="flex items-center gap-2">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-sm"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    <span>{item.label}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="mt-2 flex flex-col gap-1.5 border-t border-border pt-2">
+                {layer.attribution && <p className="text-caption text-foreground-muted">{layer.attribution}</p>}
+                {layer.notice && <p className="text-caption text-foreground-muted">{layer.notice}</p>}
+              </div>
             )}
-          </Card>
+          </FloatPanel>
         );
       })}
     </div>

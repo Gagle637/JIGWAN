@@ -55,7 +55,7 @@ export function CreateFolderForm({ tree }: CreateFolderFormProps) {
         autoFocus
       />
       <select
-        className="w-full rounded border border-border bg-surface px-1 py-1 text-sm text-foreground"
+        className="w-full border border-border bg-surface px-1 py-1 text-sm text-foreground"
         value={parentId}
         onChange={(event) => setParentId(event.target.value)}
       >
@@ -67,7 +67,7 @@ export function CreateFolderForm({ tree }: CreateFolderFormProps) {
           </option>
         ))}
       </select>
-      {createMutation.isError && <p className="text-xs text-danger">{apiErrorMessage(createMutation.error)}</p>}
+      {createMutation.isError && <p className="text-caption text-danger">{apiErrorMessage(createMutation.error)}</p>}
       <div className="flex gap-1">
         <Button size="sm" className="flex-1" disabled={createMutation.isPending} onClick={handleSubmit}>
           만들기

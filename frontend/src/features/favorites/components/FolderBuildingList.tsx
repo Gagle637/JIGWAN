@@ -41,7 +41,7 @@ export function FolderBuildingList({ folderFilter, tree, onSelectBuilding }: Fol
     <div className="mt-2 border-t border-border pt-2">
       {features.length === 0
         ? (
-            <p className="text-xs text-foreground-muted">표시된 건물이 없습니다.</p>
+            <p className="text-caption text-foreground-muted">표시된 건물이 없습니다.</p>
           )
         : (
             <ul className="max-h-48 space-y-1 overflow-y-auto">
@@ -55,7 +55,7 @@ export function FolderBuildingList({ folderFilter, tree, onSelectBuilding }: Fol
                   />
                   <button
                     type="button"
-                    className={cn('min-w-0 flex-1 truncate text-left text-sm text-foreground hover:underline')}
+                    className={cn('min-w-0 flex-1 truncate text-left text-label text-foreground hover:underline')}
                     onClick={() => onSelectBuilding(feature.properties.building_id)}
                   >
                     {buildingDisplayText(feature)}
@@ -68,7 +68,7 @@ export function FolderBuildingList({ folderFilter, tree, onSelectBuilding }: Fol
       {selectedIds.length > 0 && (
         <div className="mt-2 flex items-center gap-1">
           <select
-            className="min-w-0 flex-1 rounded border border-border bg-surface px-1 py-1 text-sm text-foreground"
+            className="min-w-0 flex-1 border border-border bg-surface px-1 py-1 text-sm text-foreground"
             value={moveTargetValue}
             onChange={(event) => setMoveTargetValue(event.target.value)}
           >
@@ -85,7 +85,7 @@ export function FolderBuildingList({ folderFilter, tree, onSelectBuilding }: Fol
           </Button>
         </div>
       )}
-      {moveMutation.isError && <p className="mt-1 text-xs text-danger">{apiErrorMessage(moveMutation.error)}</p>}
+      {moveMutation.isError && <p className="mt-1 text-caption text-danger">{apiErrorMessage(moveMutation.error)}</p>}
     </div>
   );
 }

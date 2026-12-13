@@ -21,7 +21,7 @@ export function FolderTree({ tree }: FolderTreeProps) {
       <button
         type="button"
         className={cn(
-          'block w-full rounded-md px-2 py-1 text-left text-sm',
+          'block w-full px-2 py-1 text-left text-label',
           selectedFolderFilter === 'all'
             ? 'bg-primary text-primary-foreground'
             : 'text-foreground hover:bg-surface-muted',
@@ -41,7 +41,7 @@ export function FolderTree({ tree }: FolderTreeProps) {
         <button
           type="button"
           className={cn(
-            'mt-1 block w-full rounded-md px-2 py-1 text-left text-sm',
+            'mt-1 block w-full px-2 py-1 text-left text-label',
             selectedFolderFilter === 'unfiled'
               ? 'bg-primary text-primary-foreground'
               : 'text-foreground hover:bg-surface-muted',

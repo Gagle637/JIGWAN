@@ -1,7 +1,14 @@
+import { Legend } from '@/components/ui/Legend';
+import { layerSlugs } from '@/features/map/layerSlugs';
 import { useLayersQuery } from '@/features/map/queries';
+import { useLayerVisible } from '@/stores/layerPanelStore';
 import type { MapLayer } from '@/types/layer';
 
 import { LayerRow } from './LayerRow';
+
+interface LayerPanelListProps {
+  currentCrimeGrade: number | null;
+}
 
 function selectAnalysisLayers(layers: MapLayer[]) {
   return layers.filter((layer) => layer.kind === 'analysis');
@@ -17,15 +24,22 @@ function groupLayers(layers: MapLayer[]): [string, MapLayer[]][] {
   return [...groups.entries()];
 }
 
-export function LayerPanelList() {
+function buildCrimeLegendAriaLabel(gradeCount: number, currentCrimeGrade: number | null): string {
+  const base = `1등급 낮음부터 ${gradeCount}등급 높음까지 10단계`;
+  return currentCrimeGrade !== null ? `${base}, 선택한 건물 50m 안 ${currentCrimeGrade}등급` : base;
+}
+
+export function LayerPanelList({ currentCrimeGrade }: LayerPanelListProps) {
   const { data: layers } = useLayersQuery(selectAnalysisLayers);
   const groups = groupLayers(layers ?? []);
+  const crimeLayer = (layers ?? []).find((layer) => layer.slug === layerSlugs.crimeHotspot);
+  const isCrimeLayerVisible = useLayerVisible(layerSlugs.crimeHotspot, crimeLayer?.default_visible ?? false);
 
   return (
-    <div className="max-h-96 w-64 overflow-y-auto">
+    <div className="max-h-96 w-full overflow-y-auto">
+      <h2 className="mb-4 text-title-sm font-serif">지도 레이어</h2>
       {groups.map(([group, groupLayers]) => (
         <div key={group} className="mb-3 last:mb-0">
-          <h3 className="mb-1 text-xs font-semibold text-foreground-muted">{group}</h3>
           <ul className="space-y-1">
             {groupLayers.map((layer) => (
               <LayerRow key={layer.id} layer={layer} />
@@ -33,6 +47,16 @@ export function LayerPanelList() {
           </ul>
         </div>
       ))}
+      {crimeLayer && isCrimeLayerVisible && crimeLayer.legend && (
+        <div className="mt-4 border-t border-border pt-4">
+          <Legend
+            title="최근 1년 범죄 발생 밀도 등급"
+            items={crimeLayer.legend}
+            currentNo={currentCrimeGrade}
+            ariaLabel={buildCrimeLegendAriaLabel(crimeLayer.legend.length, currentCrimeGrade)}
+          />
+        </div>
+      )}
     </div>
   );
 }

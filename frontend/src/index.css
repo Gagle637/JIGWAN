@@ -71,6 +71,8 @@
   --radius-full: 9999px;
 
   --shadow-*: initial;
+
+  --width-float-panel: 264px;
 }
 
 @layer base {

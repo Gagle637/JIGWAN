@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent, KeyboardEvent } from 'react';
 
 import { ApiError } from '@/api/fetch';
-import { Input } from '@/components/ui/Input';
+import { FloatPanel } from '@/components/ui/FloatPanel';
 import { minSearchQueryLength, useBuildingSearchQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { cn } from '@/lib/cn';
@@ -112,7 +112,7 @@ export function BuildingSearch() {
   return (
     <div ref={containerRef} className="absolute top-4 left-4 z-30 w-72">
       <div className="relative">
-        <Input
+        <input
           role="combobox"
           aria-expanded={isListVisible}
           aria-controls={listboxId}
@@ -124,7 +124,7 @@ export function BuildingSearch() {
           onChange={handleChange}
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
-          className="w-full pr-8"
+          className="h-12 w-full border border-border-strong bg-surface px-3 pr-8 text-body text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         />
         {inputValue.length > 0 && (
           <button
@@ -139,40 +139,38 @@ export function BuildingSearch() {
         )}
       </div>
       {isListVisible && (
-        <ul
-          id={listboxId}
-          role="listbox"
-          className="mt-1 max-h-72 overflow-y-auto rounded-md border border-border bg-surface shadow-sm"
-        >
-          {isFetching && <li className="px-3 py-2 text-sm text-foreground-muted">검색 중...</li>}
-          {!isFetching && isError && (
-            <li className="px-3 py-2 text-sm text-foreground-muted">{errorMessage(error)}</li>
-          )}
-          {!isFetching && !isError && results.length === 0 && (
-            <li className="px-3 py-2 text-sm text-foreground-muted">검색 결과가 없어요.</li>
-          )}
-          {!isFetching
-            && !isError
-            && results.map((result, index) => (
-              <li
-                key={result.id}
-                id={`${listboxId}-option-${index}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                className={cn('cursor-pointer px-3 py-2 text-sm', index === activeIndex && 'bg-surface-muted')}
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  handleSelect(result);
-                }}
-                onMouseEnter={() => setActiveIndex(index)}
-              >
-                <p className="font-medium text-foreground">{resultLabel(result)}</p>
-                {result.name && result.address && (
-                  <p className="text-xs text-foreground-muted">{result.address}</p>
-                )}
-              </li>
-            ))}
-        </ul>
+        <FloatPanel className="mt-1 w-full max-h-72 overflow-y-auto p-2">
+          <ul id={listboxId} role="listbox">
+            {isFetching && <li className="px-2 py-1.5 text-label text-foreground-muted">검색 중...</li>}
+            {!isFetching && isError && (
+              <li className="px-2 py-1.5 text-label text-foreground-muted">{errorMessage(error)}</li>
+            )}
+            {!isFetching && !isError && results.length === 0 && (
+              <li className="px-2 py-1.5 text-label text-foreground-muted">검색 결과가 없어요.</li>
+            )}
+            {!isFetching
+              && !isError
+              && results.map((result, index) => (
+                <li
+                  key={result.id}
+                  id={`${listboxId}-option-${index}`}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  className={cn('cursor-pointer px-2 py-1.5', index === activeIndex && 'bg-surface-muted')}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    handleSelect(result);
+                  }}
+                  onMouseEnter={() => setActiveIndex(index)}
+                >
+                  <p className="text-body text-foreground">{resultLabel(result)}</p>
+                  {result.name && result.address && (
+                    <p className="text-caption text-foreground-muted">{result.address}</p>
+                  )}
+                </li>
+              ))}
+          </ul>
+        </FloatPanel>
       )}
     </div>
   );

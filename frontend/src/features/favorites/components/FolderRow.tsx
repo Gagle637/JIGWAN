@@ -18,7 +18,7 @@ interface FolderRowProps {
   tree: FolderTreeNode[];
 }
 
-const iconButtonClass = 'rounded p-1 text-foreground-muted hover:bg-surface-muted';
+const iconButtonClass = 'p-1 text-foreground-muted hover:bg-surface-muted';
 
 export function FolderRow({ folder, depth, tree }: FolderRowProps) {
   const selectedFolderFilter = useFavoritesStore((state) => state.selectedFolderFilter);
@@ -52,7 +52,7 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
     <li>
       <div
         className={cn(
-          'group flex items-center gap-1 rounded-md px-2 py-1',
+          'group flex items-center gap-1 px-2 py-1',
           isSelected ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-surface-muted',
         )}
         style={{ paddingLeft: `${depth * 16 + 8}px` }}
@@ -69,7 +69,7 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
               />
             )
           : (
-              <button type="button" className="min-w-0 flex-1 truncate text-left text-sm" onClick={() => setSelectedFolderFilter(folder.id)}>
+              <button type="button" className="min-w-0 flex-1 truncate text-left text-label" onClick={() => setSelectedFolderFilter(folder.id)}>
                 {folder.color && (
                   <span
                     className="mr-1 inline-block h-2 w-2 rounded-full align-middle"
@@ -79,7 +79,7 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
                 {folder.name}
               </button>
             )}
-        <span className="flex-shrink-0 text-xs opacity-80">({folder.building_count})</span>
+        <span className="flex-shrink-0 text-caption opacity-80">({folder.building_count})</span>
 
         <div
           className={cn(
@@ -134,7 +134,7 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
         pending={deleteMutation.isPending}
         error={deleteMutation.isError ? apiErrorMessage(deleteMutation.error) : null}
       />
-      {error && <p className="ml-2 text-xs text-danger">{apiErrorMessage(error)}</p>}
+      {error && <p className="ml-2 text-caption text-danger">{apiErrorMessage(error)}</p>}
 
       {isPickingColor && (
         <div className="ml-2 mt-1">
@@ -151,7 +151,7 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
 
       {isPickingParent && (
         <select
-          className="ml-2 mt-1 rounded border border-border bg-surface px-1 text-sm text-foreground"
+          className="ml-2 mt-1 border border-border bg-surface px-1 text-sm text-foreground"
           defaultValue=""
           onChange={(event) => {
             const value = event.target.value;

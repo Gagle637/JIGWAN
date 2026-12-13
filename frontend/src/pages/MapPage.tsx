@@ -13,6 +13,7 @@ import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLaye
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
 import { buildingPanelWidthCss } from '@/features/building/panelLayout';
+import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { FavoritesPanel } from '@/features/favorites/components/FavoritesPanel';
 import { MyBuildingsLayer } from '@/features/favorites/components/MyBuildingsLayer';
@@ -37,6 +38,7 @@ const zoomRightMarginPx = 16;
 export function MapPage() {
   const { isError, refetch } = useLayersQuery();
   const { buildingId, radius, select } = useBuildingSelection();
+  const { data: insight } = useInsightQuery(buildingId, radius);
   const { reportId, openReport, closeReport } = useReportSelection();
   const [, setSearchParams] = useSearchParams();
 
@@ -103,7 +105,7 @@ export function MapPage() {
       <MapPanOnSelection />
       <BuildingPanel reportListSlot={reportListSlot} reportDetailSlot={reportDetailSlot} />
       <BuildingSearch />
-      <LayerControl />
+      <LayerControl currentCrimeGrade={insight?.crime?.near_grad ?? null} />
       <FavoritesPanel onSelectBuilding={select} />
       <LayerOverlays />
       <ReportGenerationTracker onOpen={handleOpenTrackedReport} />

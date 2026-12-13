@@ -48,11 +48,11 @@ export function SignupForm() {
   return (
     <AuthScreenLayout>
       <div className="w-full max-w-[400px] border border-border bg-surface/92 px-10 pt-10 pb-8">
-        <h2 className="font-serif text-[28px] leading-[38px] text-foreground">회원가입</h2>
+        <h2 className="font-serif text-title-lg text-foreground">회원가입</h2>
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           {formError && <p className="text-sm text-danger">{formError}</p>}
           <div>
-            <label className="mb-1 block text-[13px] font-medium text-foreground-muted" htmlFor="signup-email">
+            <label className="mb-1 block text-label text-foreground-muted" htmlFor="signup-email">
               이메일
             </label>
             <Input
@@ -69,7 +69,7 @@ export function SignupForm() {
             ))}
           </div>
           <div>
-            <label className="mb-1 block text-[13px] font-medium text-foreground-muted" htmlFor="signup-password">
+            <label className="mb-1 block text-label text-foreground-muted" htmlFor="signup-password">
               비밀번호
             </label>
             <Input

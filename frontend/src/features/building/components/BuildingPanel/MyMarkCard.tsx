@@ -4,8 +4,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '@/api/fetch';
 import { useIsAuthenticated } from '@/api/session';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
 import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
+import { InfoSection } from '@/components/ui/InfoSection';
 import { Input } from '@/components/ui/Input';
 import { Confirm } from '@/components/ui/popup/Confirm';
 import { Textarea } from '@/components/ui/Textarea';
@@ -67,7 +67,7 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
   }
 
   return (
-    <Card title="내 표시">
+    <InfoSection title="내 표시">
       {activeError && <p className="text-sm text-danger">{markErrorMessage(activeError)}</p>}
 
       <label className="flex items-center gap-2 text-sm text-foreground">
@@ -145,7 +145,7 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
         pending={deleteMutation.isPending}
         error={deleteMutation.isError ? markErrorMessage(deleteMutation.error) : null}
       />
-    </Card>
+    </InfoSection>
   );
 }
 
@@ -155,12 +155,12 @@ export function MyMarkCard({ insight }: MyMarkCardProps) {
 
   if (!isAuthenticated || !insight.my) {
     return (
-      <Card title="내 표시">
+      <InfoSection title="내 표시">
         <p className="text-sm text-foreground-muted">즐겨찾기·메모를 쓰려면 로그인이 필요해요.</p>
         <Link to={buildLoginPath(location)} className="mt-2 inline-block text-sm text-primary underline">
           로그인
         </Link>
-      </Card>
+      </InfoSection>
     );
   }
 

@@ -1,5 +1,5 @@
-import { Card } from '@/components/ui/Card';
-import { formatCount } from '@/features/building/format';
+import { InfoSection } from '@/components/ui/InfoSection';
+import { formatCount, formatSyncMeta } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import type { Insight } from '@/types/insight';
 
@@ -14,12 +14,12 @@ export function TradesCard({ insight }: TradesCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'trades', insight.missing);
 
   if (sectionMessage || !insight.trades) {
-    return <MissingDataCard title="실거래" sectionMessage={sectionMessage} />;
+    return <MissingDataCard sectionMessage={sectionMessage} />;
   }
 
   const { trades } = insight;
   return (
-    <Card title="실거래">
+    <InfoSection title="실거래" meta={formatSyncMeta(insight.as_of.trade_synced_at)}>
       <p className="text-xs text-foreground-muted">반경 500m, 최근 24개월, 매매 기준</p>
       {trades.count > 0
         ? (
@@ -33,6 +33,6 @@ export function TradesCard({ insight }: TradesCardProps) {
         : (
             <p className="mt-2 text-sm text-foreground-muted">최근 24개월 매매 거래 없음</p>
           )}
-    </Card>
+    </InfoSection>
   );
 }

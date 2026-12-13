@@ -1,5 +1,6 @@
-import { Card } from '@/components/ui/Card';
-import { formatArea, formatPercent, formatYears } from '@/features/building/format';
+import { EmptyValue } from '@/components/ui/EmptyValue';
+import { InfoSection } from '@/components/ui/InfoSection';
+import { formatArea, formatPercent, formatSyncMeta, formatYears } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import type { Insight } from '@/types/insight';
 
@@ -13,30 +14,32 @@ export function SpecCard({ insight }: SpecCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'spec', insight.missing);
 
   if (sectionMessage || !insight.spec) {
-    return <MissingDataCard title="건물 스펙" sectionMessage={sectionMessage} />;
+    return <MissingDataCard sectionMessage={sectionMessage} />;
   }
 
   const { spec } = insight;
   return (
-    <Card title="건물 스펙">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-        <dt className="text-foreground-muted">용도</dt>
-        <dd>{spec.use ?? '데이터 없음(건축물대장 미기재)'}</dd>
-        <dt className="text-foreground-muted">대지면적</dt>
-        <dd>{formatArea(spec.land_area_m2)}</dd>
-        <dt className="text-foreground-muted">연면적</dt>
-        <dd>{formatArea(spec.total_floor_area_m2)}</dd>
-        <dt className="text-foreground-muted">건폐율</dt>
-        <dd>{formatPercent(spec.bcr_pct)}</dd>
-        <dt className="text-foreground-muted">용적률</dt>
-        <dd>{formatPercent(spec.far_pct)}</dd>
-        <dt className="text-foreground-muted">사용승인일</dt>
-        <dd>
+    <InfoSection title="건물 스펙" meta={formatSyncMeta(insight.as_of.register_synced_at)}>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
+        <dt className="text-label text-foreground-muted">용도</dt>
+        <dd className="text-right text-body tabular-nums">
+          {spec.use ?? <EmptyValue reason="건축물대장 미기재" />}
+        </dd>
+        <dt className="text-label text-foreground-muted">대지면적</dt>
+        <dd className="text-right text-body tabular-nums">{formatArea(spec.land_area_m2)}</dd>
+        <dt className="text-label text-foreground-muted">연면적</dt>
+        <dd className="text-right text-body tabular-nums">{formatArea(spec.total_floor_area_m2)}</dd>
+        <dt className="text-label text-foreground-muted">건폐율</dt>
+        <dd className="text-right text-body tabular-nums">{formatPercent(spec.bcr_pct)}</dd>
+        <dt className="text-label text-foreground-muted">용적률</dt>
+        <dd className="text-right text-body tabular-nums">{formatPercent(spec.far_pct)}</dd>
+        <dt className="text-label text-foreground-muted">사용승인일</dt>
+        <dd className="text-right text-body tabular-nums">
           {spec.approval_date
             ? `${spec.approval_date} (${formatYears(spec.age_years)})`
-            : '데이터 없음(건축물대장 미기재)'}
+            : <EmptyValue reason="건축물대장 미기재" />}
         </dd>
       </dl>
-    </Card>
+    </InfoSection>
   );
 }

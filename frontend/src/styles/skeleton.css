@@ -1,0 +1,20 @@
+.jg-skel {
+  display: block;
+  background: linear-gradient(90deg, var(--color-skeleton) 0, var(--color-skeleton-highlight) 40%, var(--color-skeleton) 80%) 0 0 / 300% 100%;
+  animation: jgSkeletonShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes jgSkeletonShimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jg-skel {
+    animation: none;
+  }
+}

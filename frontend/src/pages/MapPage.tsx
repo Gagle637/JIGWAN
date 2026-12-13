@@ -12,7 +12,7 @@ import { BuildingSearch } from '@/features/building/components/BuildingSearch';
 import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLayer';
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
-import { buildingPanelWidthPx } from '@/features/building/panelLayout';
+import { buildingPanelWidthCss } from '@/features/building/panelLayout';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { FavoritesPanel } from '@/features/favorites/components/FavoritesPanel';
 import { MyBuildingsLayer } from '@/features/favorites/components/MyBuildingsLayer';
@@ -82,9 +82,9 @@ export function MapPage() {
       )
     : null;
 
-  const zoomRightOffsetPx
-    = buildingId !== null ? buildingPanelWidthPx + zoomRightMarginPx * 2 : zoomRightMarginPx;
-  const mapStyle: MapZoomOffsetStyle = { '--zoom-right-offset': `${zoomRightOffsetPx}px` };
+  const mapStyle: MapZoomOffsetStyle = {
+    '--zoom-right-offset': `calc(${buildingPanelWidthCss} + ${zoomRightMarginPx}px)`,
+  };
 
   return (
     <MapProvider style={mapStyle}>

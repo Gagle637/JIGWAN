@@ -1,16 +1,22 @@
 import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
+import { faXmark } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { ApiError } from '@/api/fetch';
-import { Button } from '@/components/ui/Button';
-import { buildingPanelWidthPx } from '@/features/building/panelLayout';
+import { Disclaimer } from '@/components/ui/Disclaimer';
+import { buildingPanelWidthCss } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
-import { formatDateTime } from '@/lib/formatDateTime';
 
 import { ChangeCard } from './ChangeCard';
 import { CrimeCard } from './CrimeCard';
 import { GreenCard } from './GreenCard';
+import { KeyFigures } from './KeyFigures';
 import { MyMarkCard } from './MyMarkCard';
+import { PanelHead } from './PanelHead';
+import { PanelSkeleton } from './PanelSkeleton';
+import { PanelStateMessage } from './PanelStateMessage';
 import { SpecCard } from './SpecCard';
 import { TradesCard } from './TradesCard';
 
@@ -29,84 +35,68 @@ function errorMessage(error: unknown): string {
 
 export function BuildingPanel({ reportListSlot, reportDetailSlot }: BuildingPanelProps) {
   const { buildingId, radius, setRadius, clear } = useBuildingSelection();
-  const { data: insight, isPending, isFetching, isError, error } = useInsightQuery(
+  const { data: insight, isPending, isFetching, isError, error, refetch } = useInsightQuery(
     buildingId,
     radius,
   );
+  const emptyTitleRef = useRef<HTMLHeadingElement>(null);
+  const previousBuildingIdRef = useRef(buildingId);
 
-  if (buildingId === null) return null;
-
-  if (reportDetailSlot) {
-    return (
-      <aside
-        className="absolute top-4 right-4 bottom-4 overflow-y-auto rounded-md border border-border bg-surface p-4"
-        style={{ width: buildingPanelWidthPx }}
-      >
-        {reportDetailSlot}
-      </aside>
-    );
-  }
+  useEffect(() => {
+    const previousBuildingId = previousBuildingIdRef.current;
+    previousBuildingIdRef.current = buildingId;
+    if (previousBuildingId !== null && buildingId === null) {
+      emptyTitleRef.current?.focus();
+    }
+  }, [buildingId]);
 
   return (
     <aside
-      className="absolute top-4 right-4 bottom-4 overflow-y-auto rounded-md border border-border bg-surface p-4"
-      style={{ width: buildingPanelWidthPx }}
+      className="absolute inset-y-0 right-0 flex flex-col border-l border-border bg-surface"
+      style={{ width: buildingPanelWidthCss }}
     >
-      <div className="flex items-center justify-between">
-        <div className="flex gap-1">
-          <Button variant={radius === 500 ? 'primary' : 'ghost'} size="sm" onClick={() => setRadius(500)}>
-            500m
-          </Button>
-          <Button variant={radius === 1000 ? 'primary' : 'ghost'} size="sm" onClick={() => setRadius(1000)}>
-            1km
-          </Button>
-        </div>
-        <Button variant="ghost" size="sm" onClick={clear}>
-          닫기
-        </Button>
+      {buildingId !== null && (
+        <button
+          type="button"
+          aria-label="건물 선택 해제"
+          onClick={clear}
+          className="absolute right-4 top-3 z-10 flex h-10 w-10 items-center justify-center bg-surface text-foreground-muted hover:text-foreground"
+        >
+          <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
+        </button>
+      )}
+
+      <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
+        {buildingId === null && <PanelStateMessage variant="empty" titleRef={emptyTitleRef} />}
+
+        {buildingId !== null && reportDetailSlot}
+
+        {buildingId !== null && !reportDetailSlot && (
+          <>
+            {isPending && !insight && <PanelSkeleton />}
+            {isError && !insight && (
+              <PanelStateMessage variant="error" description={errorMessage(error)} onRetry={() => refetch()} />
+            )}
+            {insight && (
+              <>
+                <PanelHead insight={insight} radius={radius} onRadiusChange={setRadius} />
+                {isFetching && !isPending && (
+                  <p className="mt-2 text-label text-foreground-muted">갱신 중...</p>
+                )}
+                <KeyFigures insight={insight} />
+                <MyMarkCard key={insight.building.id} insight={insight} />
+                <SpecCard insight={insight} />
+                <GreenCard insight={insight} />
+                <ChangeCard insight={insight} />
+                <TradesCard insight={insight} />
+                <CrimeCard insight={insight} />
+                {reportListSlot}
+                <Disclaimer>기준일은 항목마다 달라요</Disclaimer>
+              </>
+            )}
+          </>
+        )}
       </div>
-
-      {isFetching && !isPending && (
-        <p className="mt-2 text-xs text-foreground-muted">갱신 중...</p>
-      )}
-
-      {isPending && <p className="mt-4 text-sm text-foreground-muted">불러오는 중...</p>}
-
-      {isError && !insight && (
-        <p className="mt-4 text-sm text-foreground-muted">{errorMessage(error)}</p>
-      )}
-
-      {insight && (
-        <>
-          <h2 className="mt-3 text-base font-semibold text-foreground">
-            {insight.building.name ?? insight.building.address ?? '선택한 건물'}
-          </h2>
-          <div className="mt-3 space-y-3">
-            <MyMarkCard key={insight.building.id} insight={insight} />
-            <SpecCard insight={insight} />
-            <GreenCard insight={insight} />
-            <ChangeCard insight={insight} />
-            <TradesCard insight={insight} />
-            <CrimeCard insight={insight} />
-            {reportListSlot}
-          </div>
-          <dl className="mt-4 space-y-1 border-t border-border pt-3 text-xs text-foreground-muted">
-            <div className="flex justify-between">
-              <dt>위성 촬영 기간</dt>
-              <dd>{insight.as_of.satellite_period ?? '데이터 없음(위성 분석 없음)'}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>실거래 동기화</dt>
-              <dd>{formatDateTime(insight.as_of.trade_synced_at)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>범죄 데이터 기간</dt>
-              <dd>{insight.as_of.crime_data_period ?? '데이터 없음(동기화 전)'}</dd>
-            </div>
-          </dl>
-          <p className="mt-2 text-xs text-foreground-muted">투자 자문이 아닌 참고 정보입니다.</p>
-        </>
-      )}
     </aside>
   );
 }

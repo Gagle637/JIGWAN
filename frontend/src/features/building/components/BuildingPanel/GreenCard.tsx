@@ -1,5 +1,5 @@
-import { Card } from '@/components/ui/Card';
-import { formatPercent, formatSignedPercentPoint } from '@/features/building/format';
+import { InfoSection } from '@/components/ui/InfoSection';
+import { formatPercent, formatPeriodMeta, formatSignedPercentPoint } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import type { Insight } from '@/types/insight';
 
@@ -14,30 +14,30 @@ export function GreenCard({ insight }: GreenCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'green', insight.missing);
 
   if (sectionMessage || !insight.green) {
-    return <MissingDataCard title="녹지" sectionMessage={sectionMessage} />;
+    return <MissingDataCard sectionMessage={sectionMessage} />;
   }
 
   const { green } = insight;
   return (
-    <Card title="녹지">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-        <dt className="text-foreground-muted">녹지율</dt>
-        <dd>{formatPercent(green.ratio_pct)}</dd>
-        <dt className="text-foreground-muted">시·구 평균</dt>
-        <dd>{formatPercent(green.region_avg_pct)}</dd>
-        <dt className="text-foreground-muted">평균 대비</dt>
-        <dd>{formatSignedPercentPoint(green.diff_pp)}</dd>
-        <dt className="text-foreground-muted">유효 비율</dt>
-        <dd>{formatPercent(green.coverage_pct)}</dd>
+    <InfoSection title="녹지" meta={formatPeriodMeta(insight.as_of.satellite_period, '위성영상')}>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
+        <dt className="text-label text-foreground-muted">녹지율</dt>
+        <dd className="text-right text-body tabular-nums">{formatPercent(green.ratio_pct)}</dd>
+        <dt className="text-label text-foreground-muted">시·구 평균</dt>
+        <dd className="text-right text-body tabular-nums">{formatPercent(green.region_avg_pct)}</dd>
+        <dt className="text-label text-foreground-muted">평균 대비</dt>
+        <dd className="text-right text-body tabular-nums">{formatSignedPercentPoint(green.diff_pp)}</dd>
+        <dt className="text-label text-foreground-muted">유효 비율</dt>
+        <dd className="text-right text-body tabular-nums">{formatPercent(green.coverage_pct)}</dd>
       </dl>
       {green.series.length >= 2 && (
-        <div className="mt-2">
+        <div className="mt-3">
           <GreenSeriesChart series={green.series} />
           {green.series.some((item) => item.ratio_pct === null) && (
-            <p className="mt-1 text-xs text-foreground-muted">유효 화소가 부족한 계절은 비워 둠</p>
+            <p className="mt-1 text-caption text-foreground-muted">유효 화소가 부족한 계절은 비워 둠</p>
           )}
         </div>
       )}
-    </Card>
+    </InfoSection>
   );
 }

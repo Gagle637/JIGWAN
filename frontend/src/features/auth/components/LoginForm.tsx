@@ -60,12 +60,12 @@ export function LoginForm() {
   return (
     <AuthScreenLayout>
       <div className="w-full max-w-[400px] border border-border bg-surface/92 px-10 pt-10 pb-8">
-        <h2 className="font-serif text-[28px] leading-[38px] text-foreground">로그인</h2>
+        <h2 className="font-serif text-title-lg text-foreground">로그인</h2>
         <p className="mt-1.5 text-sm text-foreground-muted">대전의 건물을 한 채씩 읽어 드려요.</p>
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           {formError && <p className="text-sm text-danger">{formError}</p>}
           <div>
-            <label className="mb-1 block text-[13px] font-medium text-foreground-muted" htmlFor="login-email">
+            <label className="mb-1 block text-label text-foreground-muted" htmlFor="login-email">
               이메일
             </label>
             <Input
@@ -77,7 +77,7 @@ export function LoginForm() {
             />
           </div>
           <div>
-            <label className="mb-1 block text-[13px] font-medium text-foreground-muted" htmlFor="login-password">
+            <label className="mb-1 block text-label text-foreground-muted" htmlFor="login-password">
               비밀번호
             </label>
             <Input

@@ -58,7 +58,7 @@ export function ResetPasswordForm() {
   return (
     <AuthScreenLayout>
       <div className="w-full max-w-[400px] border border-border bg-surface/92 px-10 pt-10 pb-8">
-        <h2 className="font-serif text-[28px] leading-[38px] text-foreground">비밀번호 재설정</h2>
+        <h2 className="font-serif text-title-lg text-foreground">비밀번호 재설정</h2>
         {isTokenInvalid
           ? (
               <div className="mt-6 space-y-3">
@@ -73,7 +73,7 @@ export function ResetPasswordForm() {
           : (
               <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
                 <div>
-                  <label className="mb-1 block text-[13px] font-medium text-foreground-muted" htmlFor="reset-new-password">
+                  <label className="mb-1 block text-label text-foreground-muted" htmlFor="reset-new-password">
                     새 비밀번호
                   </label>
                   <Input
@@ -90,7 +90,7 @@ export function ResetPasswordForm() {
                   ))}
                 </div>
                 <div>
-                  <label className="mb-1 block text-[13px] font-medium text-foreground-muted" htmlFor="reset-confirm-password">
+                  <label className="mb-1 block text-label text-foreground-muted" htmlFor="reset-confirm-password">
                     새 비밀번호 확인
                   </label>
                   <Input

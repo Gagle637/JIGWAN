@@ -1,11 +1,11 @@
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
-import { formatArea, formatDistance } from '@/features/building/format';
+import { InfoSection } from '@/components/ui/InfoSection';
+import { formatArea, formatDistance, formatPeriodMeta } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import {
-  buildingPanelWidthPx,
+  getBuildingPanelWidthPx,
+  getPanPaddingWithPanel,
   panMaxZoomDefault,
-  panPaddingWithPanel,
 } from '@/features/building/panelLayout';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
 import { layerSlugs } from '@/features/map/layerSlugs';
@@ -49,7 +49,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'change', insight.missing);
 
   if (sectionMessage || !insight.change) {
-    return <MissingDataCard title="개발 징후" sectionMessage={sectionMessage} />;
+    return <MissingDataCard sectionMessage={sectionMessage} />;
   }
 
   const { change } = insight;
@@ -64,7 +64,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
     });
     if (!geometry) return;
     map.getView().fit(geometry.getExtent(), {
-      padding: panPaddingWithPanel,
+      padding: getPanPaddingWithPanel(),
       maxZoom: panMaxZoomDefault,
       duration: 300,
     });
@@ -79,7 +79,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
 
     const mapSize = map.getSize();
     const containerWidthPx = mapSize?.[0] ?? 0;
-    const visibleWidthPx = Math.max(containerWidthPx - buildingPanelWidthPx, 0);
+    const visibleWidthPx = Math.max(containerWidthPx - getBuildingPanelWidthPx(), 0);
     const startPositionPct
       = containerWidthPx > 0 ? (visibleWidthPx / 2 / containerWidthPx) * 100 : 50;
 
@@ -96,7 +96,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
       });
       if (geometry) {
         map.getView().fit(geometry.getExtent(), {
-          padding: panPaddingWithPanel,
+          padding: getPanPaddingWithPanel(),
           maxZoom,
           duration: 300,
         });
@@ -105,7 +105,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
   }
 
   return (
-    <Card title="개발 징후">
+    <InfoSection title="개발 징후" meta={formatPeriodMeta(insight.as_of.satellite_period, '위성영상')}>
       <p className="text-sm">
         반경 내 총 변화 면적 <strong>{formatArea(change.total_area_m2)}</strong>
       </p>
@@ -145,6 +145,6 @@ export function ChangeCard({ insight }: ChangeCardProps) {
           )}
         </div>
       )}
-    </Card>
+    </InfoSection>
   );
 }

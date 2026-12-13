@@ -9,7 +9,7 @@ import { Toast } from '@/components/ui/Toast';
 import { buildLoginPath } from '@/lib/loginRedirect';
 
 const headerLinkClassName
-  = 'text-[15px] font-semibold text-foreground-muted hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:underline-offset-8 aria-[current=page]:[text-decoration-thickness:2px]';
+  = 'text-button text-foreground-muted hover:text-foreground aria-[current=page]:text-foreground aria-[current=page]:underline aria-[current=page]:underline-offset-8 aria-[current=page]:[text-decoration-thickness:2px]';
 
 export function RootLayout() {
   const location = useLocation();

@@ -48,7 +48,7 @@ export function ForgotPasswordForm() {
   return (
     <AuthScreenLayout>
       <div className="w-full max-w-[400px] border border-border bg-surface/92 px-10 pt-10 pb-8">
-        <h2 className="font-serif text-[28px] leading-[38px] text-foreground">비밀번호 찾기</h2>
+        <h2 className="font-serif text-title-lg text-foreground">비밀번호 찾기</h2>
         {isSent
           ? (
               <p className="mt-6 text-sm text-foreground-muted">{requestSentMessage}</p>
@@ -57,7 +57,7 @@ export function ForgotPasswordForm() {
               <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
                 {formError && <p className="text-sm text-danger">{formError}</p>}
                 <div>
-                  <label className="mb-1 block text-[13px] font-medium text-foreground-muted" htmlFor="forgot-email">
+                  <label className="mb-1 block text-label text-foreground-muted" htmlFor="forgot-email">
                     이메일
                   </label>
                   <Input

@@ -3,6 +3,7 @@
 @import "./styles/openlayers.css";
 @import "./styles/fonts.css";
 @import "./styles/progressBar.css";
+@import "./styles/skeleton.css";
 
 @theme {
   --color-background: #f4efe6;
@@ -27,6 +28,43 @@
   --font-sans: "Pretendard Variable", -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   --font-serif: "Gowun Batang", "Noto Serif KR", serif;
   --font-brush: "Song Myung", "Gowun Batang", serif;
+
+  --text-wordmark-lg: 120px;
+  --text-wordmark-lg--line-height: 1;
+  --text-wordmark-lg--letter-spacing: 0.04em;
+  --text-wordmark-sm: 24px;
+  --text-wordmark-sm--line-height: 1;
+  --text-wordmark-sm--letter-spacing: 0.02em;
+  --text-display: 40px;
+  --text-display--line-height: 52px;
+  --text-display--letter-spacing: -0.01em;
+  --text-title-lg: 28px;
+  --text-title-lg--line-height: 38px;
+  --text-title-md: 19px;
+  --text-title-md--line-height: 28px;
+  --text-title-md--font-weight: 700;
+  --text-title-sm: 16px;
+  --text-title-sm--line-height: 24px;
+  --text-title-sm--font-weight: 700;
+  --text-number-xl: 44px;
+  --text-number-xl--line-height: 48px;
+  --text-number-xl--font-weight: 500;
+  --text-number-xl--letter-spacing: -0.02em;
+  --text-number-lg: 24px;
+  --text-number-lg--line-height: 30px;
+  --text-number-lg--font-weight: 500;
+  --text-body: 15px;
+  --text-body--line-height: 24px;
+  --text-body-sm: 14px;
+  --text-body-sm--line-height: 22px;
+  --text-label: 13px;
+  --text-label--line-height: 18px;
+  --text-label--font-weight: 500;
+  --text-button: 15px;
+  --text-button--line-height: 20px;
+  --text-button--font-weight: 600;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
 
   --radius-*: initial;
   --radius-sm: 2px;

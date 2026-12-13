@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 
-import { panMaxZoomDefault, panPaddingWithPanel } from '@/features/building/panelLayout';
+import { getPanPaddingWithPanel, panMaxZoomDefault } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
@@ -30,7 +30,7 @@ export function MapPanOnSelection() {
     });
     if (!geometry) return;
     map.getView().fit(geometry.getExtent(), {
-      padding: panPaddingWithPanel,
+      padding: getPanPaddingWithPanel(),
       maxZoom: panMaxZoomDefault,
       duration: 300,
     });

@@ -1,5 +1,5 @@
-import { Card } from '@/components/ui/Card';
-import { formatArea, formatPercent } from '@/features/building/format';
+import { InfoSection } from '@/components/ui/InfoSection';
+import { formatArea, formatPercent, formatPeriodMeta } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useLayersQuery } from '@/features/map/queries';
@@ -22,25 +22,25 @@ export function CrimeCard({ insight }: CrimeCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'crime', insight.missing);
 
   if (sectionMessage || !insight.crime) {
-    return <MissingDataCard title="범죄 발생 밀도" sectionMessage={sectionMessage} />;
+    return <MissingDataCard sectionMessage={sectionMessage} />;
   }
 
   const { crime } = insight;
   return (
-    <Card title="범죄 발생 밀도">
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
-        <dt className="break-keep text-foreground-muted">반경 안 최고 등급</dt>
-        <dd>{`${crime.max_grad}등급`}</dd>
-        <dt className="break-keep text-foreground-muted">건물 50m 이내 최고 등급</dt>
-        <dd>{crime.near_grad !== null ? `${crime.near_grad}등급` : '주의구간 미지정'}</dd>
-        <dt className="text-foreground-muted">주의구역 면적</dt>
-        <dd>{formatArea(crime.flagged_area_m2)}</dd>
-        <dt className="text-foreground-muted">고등급 비중</dt>
-        <dd>{formatPercent(crime.high_share_pct)}</dd>
-        <dt className="text-foreground-muted">데이터 기간</dt>
-        <dd>{insight.as_of.crime_data_period ?? '데이터 없음(동기화 전)'}</dd>
+    <InfoSection title="범죄 발생 밀도" meta={formatPeriodMeta(insight.as_of.crime_data_period, '범죄 데이터')}>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
+        <dt className="break-keep text-label text-foreground-muted">반경 안 최고 등급</dt>
+        <dd className="text-right text-body tabular-nums">{`${crime.max_grad}등급`}</dd>
+        <dt className="break-keep text-label text-foreground-muted">건물 50m 이내 최고 등급</dt>
+        <dd className="text-right text-body tabular-nums">
+          {crime.near_grad !== null ? `${crime.near_grad}등급` : '주의구간 미지정'}
+        </dd>
+        <dt className="text-label text-foreground-muted">주의구역 면적</dt>
+        <dd className="text-right text-body tabular-nums">{formatArea(crime.flagged_area_m2)}</dd>
+        <dt className="text-label text-foreground-muted">고등급 비중</dt>
+        <dd className="text-right text-body tabular-nums">{formatPercent(crime.high_share_pct)}</dd>
       </dl>
-      {notice && <p className="mt-2 text-xs text-foreground-muted">{notice}</p>}
-    </Card>
+      {notice && <p className="mt-3 text-caption text-foreground-muted">{notice}</p>}
+    </InfoSection>
   );
 }

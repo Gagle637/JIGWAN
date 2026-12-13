@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { InfoSection } from '@/components/ui/InfoSection';
 import { Textarea } from '@/components/ui/Textarea';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { useCreateReportMutation, useReportListQuery } from '@/features/report/queries';
@@ -29,12 +29,12 @@ export function ReportList({ buildingId, radius, onOpenReport }: ReportListProps
 
   if (!isAuthenticated) {
     return (
-      <Card title="리포트">
+      <InfoSection title="리포트">
         <p className="text-sm text-foreground-muted">리포트를 만들려면 로그인이 필요해요.</p>
         <Link to={buildLoginPath(location)} className="mt-2 inline-block text-sm text-primary underline">
           로그인
         </Link>
-      </Card>
+      </InfoSection>
     );
   }
 
@@ -65,7 +65,7 @@ export function ReportList({ buildingId, radius, onOpenReport }: ReportListProps
   }
 
   return (
-    <Card title={cardTitle}>
+    <InfoSection title={cardTitle}>
       {hasGenerating && (
         <p className="mb-2 text-xs text-foreground-muted">생성 중인 리포트가 끝나면 새로 만들 수 있어요.</p>
       )}
@@ -106,6 +106,6 @@ export function ReportList({ buildingId, radius, onOpenReport }: ReportListProps
           ))}
         </ul>
       )}
-    </Card>
+    </InfoSection>
   );
 }

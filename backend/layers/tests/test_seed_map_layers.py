@@ -1,4 +1,7 @@
+from io import StringIO
+
 import pytest
+from django.conf import settings
 from django.contrib.gis.geos import Polygon
 from django.core.management import call_command
 from rest_framework.test import APIClient
@@ -90,6 +93,20 @@ def test_seed_map_layers_fills_attribution_for_externally_sourced_layers_only():
     assert MapLayer.objects.get(slug="analysis_radius").attribution is None
 
 
+def test_seed_map_layers_notice_has_no_dev_memo():
+    """notice는 LayerOverlays·layerAvailability가 그대로 사용자에게 보여준다 — 내부
+    API·배치 작업 이름이 섞인 개발 메모를 남기면 안 된다."""
+    call_command("seed_map_layers")
+
+    for slug in ["analysis_radius", "green_mask", "change_area", "before_after"]:
+        assert MapLayer.objects.get(slug=slug).notice is None
+
+    trade_notice = MapLayer.objects.get(slug="trade_location").notice
+    assert "건물을 고르면" in trade_notice
+    assert "API" not in trade_notice
+    assert "insight." not in trade_notice
+
+
 def test_two_regions_each_get_their_own_cog_in_layers_response():
     ServiceArea.objects.update_or_create(
         sido_code="30",
@@ -120,3 +137,56 @@ def test_two_regions_each_get_their_own_cog_in_layers_response():
     assert "daejeon_green" in regions["30"]["tile_url"]
     assert "sejong_green" in regions["36"]["tile_url"]
     assert regions["30"]["season"] == "2026-summer"
+    # 예전에 전체 주소가 아니라 기본 주소만 저장되던 버그(커밋 40a496a)의 회귀 테스트.
+    assert regions["30"]["tile_url"].startswith(settings.TITILER_PUBLIC_URL)
+    assert regions["36"]["tile_url"].startswith(settings.TITILER_PUBLIC_URL)
+
+
+def test_seed_map_layers_rerun_preserves_regions_synced_by_catalog_publish():
+    """버그: 재시드가 source_params를 통째로 덮어써 sync_cog_layer가 채운 regions가
+    지워졌다(실제 개발 DB에서 재현됨). slug 기준으로 기존 regions를 섞어 넣어야 한다."""
+    call_command("seed_map_layers")
+
+    ServiceArea.objects.update_or_create(
+        sido_code="30",
+        defaults={"name": "대전", "bbox_minx": 127.24, "bbox_miny": 36.18,
+                  "bbox_maxx": 127.56, "bbox_maxy": 36.50},
+    )
+    bbox = Polygon.from_bbox((127.24, 36.18, 127.56, 36.50))
+    product = RasterProduct.objects.create(
+        region_code="30", product_type="green_mask", year=2026, season="summer",
+        period_start="2026-06-01", period_end="2026-08-31", bbox=bbox,
+        cog_path="/daejeon_green.tif", algo_version=ALGO_VERSION, scene_ids=[], is_published=True,
+    )
+    assert sync_cog_layer(product) is True
+
+    call_command("seed_map_layers")
+
+    layer = MapLayer.objects.get(slug="green_mask")
+    assert "30" in layer.source_params["regions"]
+    assert "daejeon_green" in layer.source_params["regions"]["30"]["tile_url"]
+
+
+def test_seed_map_layers_dry_run_does_not_write_to_db():
+    call_command("seed_map_layers")
+    before = list(MapLayer.objects.values_list("slug", "notice", "source_params").order_by("slug"))
+
+    out = StringIO()
+    call_command("seed_map_layers", "--dry-run", stdout=out)
+
+    after = list(MapLayer.objects.values_list("slug", "notice", "source_params").order_by("slug"))
+    assert before == after
+    assert "변경 없음" in out.getvalue()
+
+
+def test_seed_map_layers_dry_run_reports_notice_changes_without_writing():
+    call_command("seed_map_layers")
+    MapLayer.objects.filter(slug="my_buildings").update(notice="개발자만 보는 메모")
+
+    out = StringIO()
+    call_command("seed_map_layers", "--dry-run", stdout=out)
+
+    output = out.getvalue()
+    assert "갱신 예정: 내 표시 건물 (my_buildings)" in output
+    assert "notice:" in output
+    assert MapLayer.objects.get(slug="my_buildings").notice == "개발자만 보는 메모"  # 안 바뀜

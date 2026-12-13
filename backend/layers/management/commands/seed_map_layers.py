@@ -21,8 +21,7 @@ def _load_crime_legend_and_notice() -> tuple[list[dict], str]:
 
 _CRIME_LEGEND, _CRIME_NOTICE = _load_crime_legend_and_notice()
 
-# spec 10-1 MVP 레이어 9개. 아직 조회 API가 없는 레이어(실거래 위치·개발 변화 구역·
-# 내 표시 건물)는 source_params를 비워 두고 notice에 현재 상태를 적어 둔다.
+# notice는 레이어 상자·고지 상자에 그대로 보이는 사용자 문구다(개발 메모 금지).
 #
 # slug는 name이 바뀌어도 변하지 않는 upsert 키다(name은 "(10m 해상도)" 같은 접미사가
 # 붙어 바뀔 수 있다 — layers/migrations/0003이 기존 행에 이 slug를 한 번 채워 넣는다).
@@ -65,7 +64,7 @@ LAYERS = [
         "source_params": {"url": "/api/me/buildings"},
         "opacity": 1.0,
         "default_visible": True,
-        "notice": "로그인한 사용자가 표시한 건물만 보입니다.",
+        "notice": "로그인하면 내가 표시한 건물이 지도에 보여요.",
         # 사용자 결정: 외부 출처가 없는 자체 데이터라 비워 둔다(테스트는 "외부 데이터
         # 레이어만" attribution 비어있지 않음을 확인한다).
         "attribution": None,
@@ -82,7 +81,7 @@ LAYERS = [
         # 레이어 패널 토글의 초깃값이지만, 건물을 선택했을 때만 그려지므로 처음 화면에는
         # 영향이 없다(F3-a 사용자 결정).
         "default_visible": True,
-        "notice": "건물 선택 시 클라이언트가 직접 그린다(500m·1km). 별도 조회 API는 없다.",
+        "notice": None,
         "attribution": None,
     },
     {
@@ -98,7 +97,7 @@ LAYERS = [
         "opacity": 0.6,
         "default_visible": False,
         "legend": [{"no": 1, "label": "녹지", "color": "#228B22"}],
-        "notice": "catalog_publish가 게시할 때마다 활성 지역별로 최신 계절로 자동 갱신된다.",
+        "notice": None,
         # sync_cog_layer가 지역·계절별로 연도를 넣어 다시 계산한다(regions가 비어있을 때의
         # 대체값). source_type=titiler, min_zoom은 TiTiler COG 범위를 그대로 따른다.
         "attribution": COPERNICUS_NOTICE,
@@ -115,7 +114,7 @@ LAYERS = [
         # 레이어 패널 토글의 초깃값이지만, 건물을 선택했을 때만 그려지므로 처음 화면에는
         # 영향이 없다(F3-a 사용자 결정).
         "default_visible": True,
-        "notice": "건물별 insight.change.areas로만 제공, 지도 범위 조회 API는 아직 없다.",
+        "notice": None,
         # Sentinel 파생 결과라 같은 고지가 필요하다(사용자 결정). 다만 이 레이어는 지역별
         # 목록 동기화 대상이 아니라서(2번 작업은 녹지 마스크·Before/After 두 개만) 연도를
         # 동적으로 못 넣는다 — 연도 없는 정적 문구로 둔다.
@@ -133,7 +132,7 @@ LAYERS = [
         "max_zoom": 15,
         "opacity": 1.0,
         "default_visible": False,
-        "notice": "catalog_publish가 게시할 때마다 활성 지역별로 최신 계절로 자동 갱신된다.",
+        "notice": None,
         "attribution": COPERNICUS_NOTICE,
     },
     {
@@ -146,7 +145,7 @@ LAYERS = [
         "source_params": {},
         "opacity": 0.8,
         "default_visible": False,
-        "notice": "지도 범위 조회 API는 아직 없다. insight.trades로만 제공.",
+        "notice": "지도에서는 아직 볼 수 없어요. 건물을 고르면 오른쪽 패널의 실거래 단에서 볼 수 있어요.",
         "attribution": "국토교통부 실거래가 공개시스템(공공데이터포털)",
     },
     {
@@ -174,13 +173,50 @@ LAYERS = [
 ]
 
 
+_VOLATILE_FIELDS = {"synced_at"}  # 실행할 때마다 바뀌는 필드(diff에서 제외)
+
+
+def _print_diff(command, existing, slug, defaults):
+    if existing is None:
+        command.stdout.write(f"생성 예정 ({slug})")
+        return
+    changed = {
+        field: (getattr(existing, field), value)
+        for field, value in defaults.items()
+        if field not in _VOLATILE_FIELDS and getattr(existing, field) != value
+    }
+    if not changed:
+        command.stdout.write(f"변경 없음: {existing.name} ({slug})")
+        return
+    command.stdout.write(f"갱신 예정: {existing.name} ({slug})")
+    for field, (old, new) in changed.items():
+        command.stdout.write(f"  {field}: {old!r} → {new!r}")
+
+
 class Command(BaseCommand):
     help = "spec 10-1의 지도 레이어 9개를 map_layer에 slug 기준으로 upsert한다."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--dry-run", action="store_true",
+            help="DB에 쓰지 않고 레이어별로 바뀌는 필드만 보여준다.",
+        )
+
     def handle(self, *args, **options):
+        dry_run = options["dry_run"]
         for entry in LAYERS:
             slug = entry["slug"]
             defaults = {key: value for key, value in entry.items() if key != "slug"}
+            existing = MapLayer.objects.filter(slug=slug).first()
+            if existing and "regions" in (existing.source_params or {}):
+                # 재시드가 sync_cog_layer가 채워 넣은 regions를 덮어쓰지 않게 기존 값을 섞는다.
+                defaults["source_params"] = {
+                    **defaults.get("source_params", {}),
+                    "regions": existing.source_params["regions"],
+                }
+            if dry_run:
+                _print_diff(self, existing, slug, defaults)
+                continue
             layer, created = MapLayer.objects.update_or_create(slug=slug, defaults=defaults)
             verb = "생성" if created else "갱신"
             self.stdout.write(self.style.SUCCESS(f"{verb}: {layer.name} ({slug})"))

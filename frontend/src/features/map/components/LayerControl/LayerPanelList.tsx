@@ -36,19 +36,21 @@ export function LayerPanelList({ currentCrimeGrade }: LayerPanelListProps) {
   const isCrimeLayerVisible = useLayerVisible(layerSlugs.crimeHotspot, crimeLayer?.default_visible ?? false);
 
   return (
-    <div className="max-h-96 w-full overflow-y-auto">
-      <h2 className="mb-4 text-title-sm font-serif">지도 레이어</h2>
-      {groups.map(([group, groupLayers]) => (
-        <div key={group} className="mb-3 last:mb-0">
-          <ul className="space-y-1">
-            {groupLayers.map((layer) => (
-              <LayerRow key={layer.id} layer={layer} />
-            ))}
-          </ul>
-        </div>
-      ))}
+    <div className="w-full">
+      <div className="max-h-[32vh] overflow-y-auto">
+        <h2 className="mb-2 text-title-sm font-serif">지도 레이어</h2>
+        {groups.map(([group, groupLayers]) => (
+          <div key={group} className="mb-2 last:mb-0">
+            <ul className="space-y-1">
+              {groupLayers.map((layer) => (
+                <LayerRow key={layer.id} layer={layer} />
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
       {crimeLayer && isCrimeLayerVisible && crimeLayer.legend && (
-        <div className="mt-4 border-t border-border pt-4">
+        <div className="mt-1 border-t border-border pt-1">
           <Legend
             title="최근 1년 범죄 발생 밀도 등급"
             items={crimeLayer.legend}

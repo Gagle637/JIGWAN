@@ -61,3 +61,17 @@ def test_layers_endpoint_serializes_all_fields():
     assert row["notice"] == "격자 업데이트 중"
     assert row["attribution"] == "JIGWAN"
     assert row["synced_at"] is None
+
+
+def test_layers_endpoint_excludes_trade_location():
+    """지도 범위 조회 API가 아직 없어 항상 꺼지는 행이라 API가 생기기 전까지 뺀다."""
+    MapLayer.objects.create(
+        slug="trade_location", name="실거래 위치", group="시세", order=8,
+        source_type=MapLayer.SourceType.GEOJSON,
+    )
+
+    client = APIClient()
+    response = client.get("/api/layers")
+
+    slugs = [row["slug"] for row in response.json()]
+    assert "trade_location" not in slugs

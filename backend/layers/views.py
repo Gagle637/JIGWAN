@@ -18,7 +18,8 @@ class MapLayerListView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        layers = MapLayer.objects.order_by("order")
+        # 지도 범위 조회 API가 없어 항상 꺼지는 trade_location은 생기기 전까지 목록에서 뺀다.
+        layers = MapLayer.objects.exclude(slug="trade_location").order_by("order")
         return Response([serialize_layer(layer) for layer in layers])
 
 

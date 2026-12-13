@@ -38,3 +38,6 @@ venv/
 .DS_Store
 .vscode/
 .idea/
+
+# 디자인 시스템 로컬 사본(Claude Design에서 받은 참고 파일, 커밋하지 않음)
+design/

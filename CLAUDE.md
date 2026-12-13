@@ -51,6 +51,10 @@ docs/spec.md(기술 명세)가 기준이다. 설계와 다르게 구현해야 �
   3) TanStack Query: 서버 데이터 전부. `queries.ts`에서 스토어를 읽거나 바꾸지 않는다.
   선택한 건물·반경은 URL 쿼리(`useBuildingSelection`).
   예외: 인증 세션(`api/session.ts`)은 토큰·영속화를 다루는 API 계층이라 `api/`에 둔다.
+- 팝업(alert·confirm 등)은 `src/components/ui/popup/`의 PopupBase 위에 만든다. 열림 상태는
+  쓰는 쪽이 갖고 props(open, onClose 등)로 넘긴다. 브라우저 기본 alert/confirm은 쓰지 않는다.
+  팝업 안에서 실행하는 작업은 LoadingOverlay(meta.blocking)를 쓰지 않고 팝업의 pending으로
+  보여준다.
 - export는 named만 쓴다(`vite.config.ts`, `eslint.config.js` 같은 설정 파일은 예외).
   `as` 타입 단언은 `src/api/fetch.ts` 밖에서 쓰지 않는다. `eslint-disable` 주석을 쓰지 않는다.
 - API 응답 형태는 추측하지 않는다. backend의 해당 뷰 코드와 docs/spec.md 6장으로 확인해서

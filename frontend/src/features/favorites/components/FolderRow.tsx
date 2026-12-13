@@ -3,6 +3,7 @@ import { faEye, faEyeSlash, faPalette, faPen, faRightLeft, faTrash } from '@fort
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { apiErrorMessage } from '@/features/favorites/apiErrorMessage';
 import { flattenFolderTree } from '@/features/favorites/folderTree';
 import { useDeleteFolderMutation, useUpdateFolderMutation } from '@/features/favorites/queries';
@@ -33,7 +34,7 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
   const [isEditingName, setIsEditingName] = useState(false);
   const [isPickingColor, setIsPickingColor] = useState(false);
   const [isPickingParent, setIsPickingParent] = useState(false);
-  const [deleteConfirming, setDeleteConfirming] = useState(false);
+  const [deleteArmed, setDeleteArmed] = useState(false);
 
   const isSelected = selectedFolderFilter === folder.id;
   const error = updateMutation.error ?? deleteMutation.error;
@@ -45,15 +46,6 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
       updateMutation.mutate({ name: trimmed });
     }
     setIsEditingName(false);
-  }
-
-  function handleDelete() {
-    if (!deleteConfirming) {
-      setDeleteConfirming(true);
-      return;
-    }
-    setDeleteConfirming(false);
-    deleteMutation.mutate(folder.id);
   }
 
   return (
@@ -117,18 +109,21 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
           >
             <FontAwesomeIcon icon={faRightLeft} className="h-3 w-3" />
           </button>
-          <button
-            type="button"
-            aria-label={deleteConfirming ? '정말 삭제' : '폴더 삭제'}
-            className={cn(iconButtonClass, deleteConfirming && 'text-danger')}
-            onClick={handleDelete}
+          <ConfirmButton
+            variant="ghost"
+            size="sm"
+            className="h-auto w-auto p-1"
+            ariaLabel="폴더 삭제"
+            confirmLabel="정말 삭제"
+            onArmedChange={setDeleteArmed}
+            onConfirm={() => deleteMutation.mutate(folder.id)}
           >
             <FontAwesomeIcon icon={faTrash} className="h-3 w-3" />
-          </button>
+          </ConfirmButton>
         </div>
       </div>
 
-      {deleteConfirming && (
+      {deleteArmed && (
         <p className="ml-2 text-xs text-danger">하위 폴더와 건물은 상위 폴더로 옮겨집니다. 다시 누르면 삭제됩니다.</p>
       )}
       {error && <p className="ml-2 text-xs text-danger">{apiErrorMessage(error)}</p>}

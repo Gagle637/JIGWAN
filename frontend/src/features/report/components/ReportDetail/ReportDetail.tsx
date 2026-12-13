@@ -4,6 +4,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '@/api/fetch';
 import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
 import { Button } from '@/components/ui/Button';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { InkLoader } from '@/components/ui/InkLoader';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { useCreateReportMutation, useDeleteReportMutation, useReportDetailQuery } from '@/features/report/queries';
@@ -58,22 +59,12 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
   );
   const deleteMutation = useDeleteReportMutation(buildingId);
   const retryMutation = useCreateReportMutation(buildingId);
-  const [deleteConfirming, setDeleteConfirming] = useState(false);
 
   const now = useNowTick(detail?.status === 'generating');
 
   useEffect(() => {
     if (detail && detail.building_id !== buildingId) onBack();
   }, [detail, buildingId, onBack]);
-
-  function handleDelete() {
-    if (!deleteConfirming) {
-      setDeleteConfirming(true);
-      return;
-    }
-    setDeleteConfirming(false);
-    deleteMutation.mutate(reportId, { onSuccess: onBack });
-  }
 
   function handleRetry() {
     if (!detail) return;
@@ -120,14 +111,14 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
     <div>
       <div className="flex items-center justify-between">
         <BackButton onBack={onBack} />
-        <Button
+        <ConfirmButton
           variant="ghost"
           size="sm"
-          className={deleteConfirming ? 'text-danger' : undefined}
-          onClick={handleDelete}
+          confirmLabel="정말 삭제"
+          onConfirm={() => deleteMutation.mutate(reportId, { onSuccess: onBack })}
         >
-          {deleteConfirming ? '정말 삭제' : '삭제'}
-        </Button>
+          삭제
+        </ConfirmButton>
       </div>
       {deleteMutation.isError && (
         <p className="mt-2 text-xs text-danger">{apiErrorMessage(deleteMutation.error)}</p>

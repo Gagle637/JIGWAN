@@ -6,11 +6,11 @@ import { useIsAuthenticated } from '@/api/session';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { Input } from '@/components/ui/Input';
 import { Textarea } from '@/components/ui/Textarea';
 import { mergeMark } from '@/features/building/mergeMark';
 import { useDeleteMarkMutation, useSaveMarkMutation } from '@/features/building/queries';
-import { cn } from '@/lib/cn';
 import { favoritePaletteColors } from '@/lib/favoriteColors';
 import { buildLoginPath } from '@/lib/loginRedirect';
 import type { Mark } from '@/types/favorite';
@@ -43,13 +43,11 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
   const deleteMutation = useDeleteMarkMutation(buildingId);
   const [labelDraft, setLabelDraft] = useState(my.label ?? '');
   const [memoDraft, setMemoDraft] = useState(my.memo ?? '');
-  const [clearConfirming, setClearConfirming] = useState(false);
 
   const isSaving = saveMutation.isPending || deleteMutation.isPending;
   const activeError = saveMutation.error ?? deleteMutation.error;
 
   function saveMark(patch: Partial<Mark>) {
-    setClearConfirming(false);
     saveMutation.mutate(mergeMark(my, patch));
   }
 
@@ -58,11 +56,6 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
   }
 
   function handleClearAll() {
-    if (!clearConfirming) {
-      setClearConfirming(true);
-      return;
-    }
-    setClearConfirming(false);
     deleteMutation.mutate(undefined, {
       onSuccess: () => {
         setLabelDraft('');
@@ -127,15 +120,17 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
         저장
       </Button>
 
-      <Button
+      <ConfirmButton
         variant="ghost"
         size="sm"
-        className={cn('mt-2 w-full', clearConfirming && 'text-danger')}
+        className="mt-2 w-full"
         disabled={isSaving}
-        onClick={handleClearAll}
+        confirmLabel="정말 지울까요?"
+        confirmAnnouncement="한 번 더 누르면 지워져요"
+        onConfirm={handleClearAll}
       >
-        {clearConfirming ? '정말 지울까요?' : '표시 모두 지우기'}
-      </Button>
+        표시 모두 지우기
+      </ConfirmButton>
     </Card>
   );
 }

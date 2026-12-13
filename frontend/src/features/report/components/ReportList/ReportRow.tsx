@@ -1,10 +1,9 @@
-import { useState } from 'react';
 import { faTrash } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
+import { ConfirmButton } from '@/components/ui/ConfirmButton';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { useDeleteReportMutation } from '@/features/report/queries';
-import { cn } from '@/lib/cn';
 import { formatDateTime } from '@/lib/formatDateTime';
 import type { ReportListItem, ReportStatus, ReportType } from '@/types/report';
 
@@ -25,16 +24,6 @@ function promptPreview(prompt: string | null): string | null {
 
 export function ReportRow({ item, buildingId, onOpen }: ReportRowProps) {
   const deleteMutation = useDeleteReportMutation(buildingId);
-  const [deleteConfirming, setDeleteConfirming] = useState(false);
-
-  function handleDelete() {
-    if (!deleteConfirming) {
-      setDeleteConfirming(true);
-      return;
-    }
-    setDeleteConfirming(false);
-    deleteMutation.mutate(item.id);
-  }
 
   const preview = promptPreview(item.user_prompt);
 
@@ -53,14 +42,16 @@ export function ReportRow({ item, buildingId, onOpen }: ReportRowProps) {
           <span className="shrink-0 text-xs text-foreground-muted">{statusLabels[item.status]}</span>
           <span className="shrink-0 text-xs text-foreground-muted">{formatDateTime(item.created_at)}</span>
         </button>
-        <button
-          type="button"
-          aria-label={deleteConfirming ? '정말 삭제' : '리포트 삭제'}
-          className={cn('shrink-0 rounded p-1 text-foreground-muted hover:bg-surface-muted', deleteConfirming && 'text-danger')}
-          onClick={handleDelete}
+        <ConfirmButton
+          variant="ghost"
+          size="sm"
+          className="h-auto w-auto shrink-0 rounded p-1"
+          ariaLabel="리포트 삭제"
+          confirmLabel="정말 삭제"
+          onConfirm={() => deleteMutation.mutate(item.id)}
         >
           <FontAwesomeIcon icon={faTrash} className="h-3 w-3" />
-        </button>
+        </ConfirmButton>
       </div>
       {deleteMutation.isError && <p className="px-2 text-xs text-danger">{apiErrorMessage(deleteMutation.error)}</p>}
     </li>

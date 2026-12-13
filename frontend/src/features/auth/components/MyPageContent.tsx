@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { ApiError } from '@/api/fetch';
 import { clearSession } from '@/api/session';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Confirm } from '@/components/ui/popup/Confirm';
 
 import { useDeleteAccountMutation, useLogout } from '../queries';
 import { useAuthEmail } from '../useAuthSession';
+
+function deleteAccountErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) return error.message;
+  return '탈퇴하지 못했어요. 잠시 후 다시 시도해주세요.';
+}
 
 export function MyPageContent() {
   const navigate = useNavigate();
@@ -42,32 +49,20 @@ export function MyPageContent() {
       </Button>
 
       <div className="mt-6 border-t border-border pt-4">
-        {confirmingDelete
-          ? (
-              <div className="space-y-2">
-                <p className="text-sm text-danger">
-                  탈퇴하면 리포트·표시·폴더가 함께 삭제되며 되돌릴 수 없어요.
-                </p>
-                <div className="flex gap-2">
-                  <Button
-                    variant="primary"
-                    className="bg-danger hover:bg-danger/90"
-                    onClick={handleDelete}
-                    disabled={deleteAccountMutation.isPending}
-                  >
-                    정말 탈퇴할게요
-                  </Button>
-                  <Button variant="ghost" onClick={() => setConfirmingDelete(false)}>
-                    취소
-                  </Button>
-                </div>
-              </div>
-            )
-          : (
-              <Button variant="ghost" className="text-danger" onClick={() => setConfirmingDelete(true)}>
-                회원 탈퇴
-              </Button>
-            )}
+        <Button variant="ghost" className="text-danger" onClick={() => setConfirmingDelete(true)}>
+          회원 탈퇴
+        </Button>
+        <Confirm
+          open={confirmingDelete}
+          onConfirm={handleDelete}
+          onCancel={() => setConfirmingDelete(false)}
+          title="회원 탈퇴"
+          description="탈퇴하면 리포트·표시·폴더가 함께 삭제되며 되돌릴 수 없어요."
+          confirmLabel="정말 탈퇴할게요"
+          variant="danger"
+          pending={deleteAccountMutation.isPending}
+          error={deleteAccountMutation.isError ? deleteAccountErrorMessage(deleteAccountMutation.error) : null}
+        />
       </div>
     </Card>
   );

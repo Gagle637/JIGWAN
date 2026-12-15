@@ -50,7 +50,10 @@ def test_render_text_substitutes_formatted_values():
     assert placeholders.render_text(text, input_snapshot) == "녹지율은 23.4%이고 거래는 87건입니다."
 
 
-def test_render_text_drops_duplicated_unit_symbol_immediately_after_placeholder():
+def test_render_text_drops_duplicated_unit_symbol():
+    """기호 단위 중복은 검증 실패로 돌려보내지 않고 render_text가 조용히 지운다(계획 승인
+    메시지 2026-12-17 1번 — "만 원/㎡"처럼 공백이 섞인 중복까지 포함해 여기서 처리하는
+    쪽으로 되살렸다)."""
     text = "면적은 {{change.total_area_m2}}㎡이며 거리는 {{change.largest_distance_m}}m입니다."
     input_snapshot = {"change": {"total_area_m2": 31732.3, "largest_distance_m": 138.8}}
 
@@ -59,11 +62,15 @@ def test_render_text_drops_duplicated_unit_symbol_immediately_after_placeholder(
     assert result == "면적은 31,732.3㎡이며 거리는 138.8m입니다."
 
 
-def test_render_text_drops_duplicated_unit_symbol_separated_by_one_space():
-    text = "최대 등급 {{crime.max_grad}} 등급입니다."
-    input_snapshot = {"crime": {"max_grad": 7}}
+def test_render_text_drops_duplicated_unit_symbol_with_whitespace_mixed_in():
+    """"307.1만원/㎡만 원/㎡"처럼 단위 글자 사이에 공백이 끼어도 지운다(실제 v4 리포트에서
+    발견된 사례, 계획 승인 메시지 2026-12-17 1번)."""
+    text = "실거래가 중앙값은 {{trades.latest_median_price_per_m2}}만 원/㎡입니다."
+    input_snapshot = {"trades": {"latest_median_price_per_m2": 307.1}}
 
-    assert placeholders.render_text(text, input_snapshot) == "최대 등급 7등급입니다."
+    result = placeholders.render_text(text, input_snapshot)
+
+    assert result == "실거래가 중앙값은 307.1만원/㎡입니다."
 
 
 def test_render_text_does_not_drop_unrelated_trailing_text():
@@ -127,12 +134,76 @@ def test_render_text_fixes_particle_i_ga_and_wa_gwa():
     assert result == "면적41,200㎡가 있고, 등급7등급과 함께입니다."
 
 
+def test_render_text_adds_i_for_hae_yo_copula_with_batchim():
+    """"등급"은 받침이 있어 "예요"만으로는 안 맞는다("7등급예요") — "이에요"로 고친다
+    (계획 승인 메시지 2026-12-15 3번)."""
+    text = "최대 등급은 {{crime.max_grad}}예요."
+    input_snapshot = {"crime": {"max_grad": 7}}
+
+    assert placeholders.render_text(text, input_snapshot) == "최대 등급은 7등급이에요."
+
+
+def test_render_text_keeps_full_hae_yo_copula_without_batchim():
+    text = "반경은 {{radius_m}}이에요."
+    input_snapshot = {"radius_m": 500}
+
+    assert placeholders.render_text(text, input_snapshot) == "반경은 500m이에요."
+
+
+def test_render_text_adds_i_for_past_hae_yo_copula_with_batchim():
+    """"보합"도 받침이 있어 "였어요"만으로는 안 맞는다 — "이었어요"로 고친다."""
+    text = "가격 변동은 {{trades.trend_direction}}였어요."
+    input_snapshot = {"trades": {"trend_direction": "보합"}}
+
+    assert placeholders.render_text(text, input_snapshot) == "가격 변동은 보합이었어요."
+
+
+def test_render_text_keeps_full_past_hae_yo_copula_without_batchim():
+    text = "가격 변동은 {{trades.trend_direction}}이었어요."
+    input_snapshot = {"trades": {"trend_direction": "하락"}}
+
+    assert placeholders.render_text(text, input_snapshot) == "가격 변동은 하락이었어요."
+
+
 def test_render_text_does_not_mistake_connective_eogo_for_particle_i():
     """"이고"(연결 어미)가 "이"(이/가 조사)로 시작한다고 "가고"로 잘못 고치면 안 된다."""
     text = "녹지율은 {{green.ratio_pct}}이고 거래는 {{trades.count}}입니다."
     input_snapshot = {"green": {"ratio_pct": 23.4}, "trades": {"count": 87}}
 
     assert placeholders.render_text(text, input_snapshot) == "녹지율은 23.4%이고 거래는 87건입니다."
+
+
+def test_render_text_fixes_eyo_misuse_to_yeyo_without_batchim():
+    """"에요"는 받침 유무와 상관없이 항상 틀린 표기다 — 받침 없는 값(㎡로 끝나 받침 없는
+    소리로 판정됨) 뒤라면 "예요"로 고친다(계획 승인 메시지 2026-12-16 3번)."""
+    text = "실거래가는 {{trades.latest_median_price_per_m2}}에요."
+    input_snapshot = {"trades": {"latest_median_price_per_m2": 262.4}}
+
+    assert placeholders.render_text(text, input_snapshot) == "실거래가는 262.4만원/㎡예요."
+
+
+def test_render_text_fixes_eyo_misuse_to_ieyo_with_batchim():
+    text = "최대 등급은 {{crime.max_grad}}에요."
+    input_snapshot = {"crime": {"max_grad": 9}}
+
+    assert placeholders.render_text(text, input_snapshot) == "최대 등급은 9등급이에요."
+
+
+def test_render_text_fixes_particle_after_parenthetical_using_placeholder_batchim():
+    """81527의 실제 문장("9등급(반경 전체)와 8등급(건물 50m 이내)로") — 괄호 설명이
+    자리 표시와 조사 사이에 끼어도, 괄호 앞 값의 받침으로 조사를 고친다(계획 승인 메시지
+    2026-12-16 3번). 괄호 안 글자는 그대로 둔다."""
+    text = (
+        "최근 1년 범죄 발생 밀도는 {{crime.max_grad}}(반경 전체)와 "
+        "{{crime.near_grad}}(건물 50m 이내)로 고등급이에요."
+    )
+    input_snapshot = {"crime": {"max_grad": 9, "near_grad": 8}}
+
+    result = placeholders.render_text(text, input_snapshot)
+
+    assert result == (
+        "최근 1년 범죄 발생 밀도는 9등급(반경 전체)과 8등급(건물 50m 이내)으로 고등급이에요."
+    )
 
 
 def test_glossary_text_includes_keys_prone_to_misreading():
@@ -201,3 +272,87 @@ def test_finalize_report_payload_renders_custom():
     assert result["answer"] == "녹지율은 23.4%입니다."
     assert result["evidence"] == [{"section": "answer", "index": 0, "keys": ["green.ratio_pct"]}]
     assert result["raw_template"]["answer"] == "녹지율은 {{green.ratio_pct}}입니다."
+
+
+def test_split_sentences_does_not_split_inside_placeholder_key():
+    text = "{{green.diff_pp_abs}}만큼 낮아요. 두 번째 문장이에요."
+
+    result = placeholders.split_sentences(text)
+
+    assert result == ["{{green.diff_pp_abs}}만큼 낮아요.", " 두 번째 문장이에요.", ""]
+
+
+def test_drop_repeated_sentences_removes_duplicate_from_investment_view():
+    """같은 문장이 summary_3lines에 이미 나왔으면 뒤쪽 필드에서 지운다(계획 승인 메시지
+    2026-12-17 1번) — v4 전용, summary_3lines는 보호 필드라 그대로 남고, living_view도
+    summary와 겹치는 문장만 지워지고 새로 쓴 문장은 남는다."""
+    payload = {
+        "summary_3lines": ["녹지율은 23.4%예요.", "두 번째 줄이에요.", "세 번째 줄이에요."],
+        "living_view": "녹지율은 23.4%예요. 지역 평균보다 낮은 편이에요.",
+        "investment_view": "녹지율은 23.4%예요.",
+        "risks": [],
+    }
+
+    result = placeholders.drop_repeated_sentences(payload, "template")
+
+    assert result["summary_3lines"] == payload["summary_3lines"]
+    assert result["living_view"] == "지역 평균보다 낮은 편이에요."
+    assert result["investment_view"] == "정보 없음"
+
+
+def test_drop_repeated_sentences_keeps_empty_risks_list_entry_dropped():
+    payload = {
+        "summary_3lines": ["주의할 점이 있어요.", "두 번째.", "세 번째."],
+        "living_view": "설명이에요.",
+        "investment_view": "설명이에요.",
+        "risks": ["주의할 점이 있어요.", "새로운 내용이에요."],
+    }
+
+    result = placeholders.drop_repeated_sentences(payload, "template")
+
+    assert result["risks"] == ["새로운 내용이에요."]
+
+
+def test_drop_repeated_sentences_is_noop_without_duplicates():
+    payload = {
+        "summary_3lines": ["첫 줄이에요.", "둘째 줄이에요.", "셋째 줄이에요."],
+        "living_view": "녹지율 설명이에요.",
+        "investment_view": "실거래 설명이에요.",
+        "risks": ["유의할 점이에요."],
+    }
+
+    result = placeholders.drop_repeated_sentences(payload, "template")
+
+    assert result == payload
+
+
+def test_finalize_report_payload_v4_drops_repeated_sentence_before_rendering():
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}예요.", "둘째 줄이에요.", "셋째 줄이에요."],
+        "living_view": "녹지율은 {{green.ratio_pct}}예요. 지역 평균보다 낮은 편이에요.",
+        "investment_view": "녹지율은 {{green.ratio_pct}}예요.",
+        "risks": [],
+    }
+    input_snapshot = {"green": {"ratio_pct": 23.4}}
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template", version="v4")
+
+    assert result["living_view"] == "지역 평균보다 낮은 편이에요."
+    assert result["investment_view"] == "정보 없음"
+
+
+def test_finalize_report_payload_v3_does_not_drop_repeated_sentence():
+    """v3는 living_view·investment_view가 summary를 그대로 옮겨 적어도 되는 설계라
+    반복 문장 자동 교정을 적용하지 않는다."""
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}입니다.", "둘째 줄.", "셋째 줄."],
+        "living_view": "녹지율은 {{green.ratio_pct}}입니다.",
+        "investment_view": "녹지율은 {{green.ratio_pct}}입니다.",
+        "risks": [],
+    }
+    input_snapshot = {"green": {"ratio_pct": 23.4}}
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template", version="v3")
+
+    assert result["living_view"] == "녹지율은 23.4%입니다."
+    assert result["investment_view"] == "녹지율은 23.4%입니다."

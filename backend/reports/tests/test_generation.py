@@ -291,3 +291,58 @@ def test_run_generation_v3_fails_length_after_render_and_feeds_back_line_and_len
     assert "summary_3lines의 1번째 줄" in feedback
     assert "90자" in feedback
     assert "80자 제한" in feedback
+
+
+def _v4_payload_json(**overrides):
+    """living_view·investment_view는 summary_3lines와 다른 문장을 써야 한다(2026-12-15
+    5차 2번 — 같은 문장이 여러 필드에 반복되면 실패한다)."""
+    payload = {
+        "summary_3lines": [
+            "녹지율은 {{green.ratio_pct}}예요.",
+            "거래는 {{trades.count}}예요.",
+            "세 번째 문장이에요.",
+        ],
+        "living_view": "건물 특성상 녹지율이 {{green.ratio_pct}}로 나타나요.",
+        "investment_view": "최근 거래 건수는 {{trades.count}}로 집계돼요.",
+        "risks": [],
+    }
+    payload.update(overrides)
+    return json.dumps(payload)
+
+
+def test_run_generation_v4_renders_placeholders_like_v3(monkeypatch):
+    """v4(계획 승인 메시지 2026-12-15)는 스키마·치환 로직이 v3와 같아 같은 finalize
+    경로를 타야 한다."""
+    captured_messages = []
+
+    def fake_chat(messages, **kwargs):
+        captured_messages.append(messages)
+        return _ok(_v4_payload_json())
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V3_INPUT, template_version="v4", prompt_version=None)
+    )
+
+    assert "해요체" in captured_messages[0][0]["content"]  # v4 프롬프트가 쓰였다
+    assert payload["living_view"] == "건물 특성상 녹지율이 23.4%로 나타나요."
+    assert payload["raw_template"]["living_view"] == "건물 특성상 녹지율이 {{green.ratio_pct}}로 나타나요."
+
+
+def test_run_generation_v4_rejects_interpretive_sentence_without_placeholder_and_feeds_back(monkeypatch):
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        if len(calls) == 1:
+            return _ok(_v4_payload_json(living_view="녹지율은 {{green.ratio_pct}}예요. 살기에 무난해요."))
+        return _ok(_v4_payload_json())
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    run_generation(FakeReport(input_snapshot=_V3_INPUT, template_version="v4"))
+
+    feedback = calls[1][-1]["content"]
+    assert "living_view" in feedback
+    assert "자리 표시가 없습니다" in feedback

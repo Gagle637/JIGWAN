@@ -51,12 +51,24 @@ KEY_GLOSSARY: dict[str, str] = {
     "change.total_area_m2": "반경 안에서 개발 변화로 표시된 면적 합",
     "change.largest_area_m2": "반경 안 가장 큰 개발 변화 구역의 면적",
     "change.largest_distance_m": "그 가장 큰 변화 구역과 건물 사이 거리",
+    "change.area_share_pct": "개발 징후 구역 총면적(change.total_area_m2)이 반경 전체 "
+    "면적에서 차지하는 비중",
     "trades.count": "집계 기간(trades.months개월) 전체의 거래 건수 합",
     "trades.months": "실거래를 집계한 기간(개월 수)",
     "trades.radius_m": "실거래를 집계한 반경(항상 500m 고정, radius_m과 다른 값일 수 있다)",
     "trades.latest_ym": "집계 기간 중 거래가 있던 가장 최근 달",
     "trades.latest_median_price_per_m2": "그 가장 최근 달의 실거래가 중앙값(㎡당 만원)",
     "trades.latest_count": "그 가장 최근 달의 거래 건수",
+    "trades.recent_window_avg_price_per_m2": "집계 기간(trades.months개월)의 뒤쪽 절반(최근 "
+    "구간)에서 거래 건수로 가중 평균한 가격(㎡당 만원). 개월 수를 숫자로 적지 말고 '최근 "
+    "구간'이라고만 쓴다. trend_diff_per_m2·trend_diff_pct와 같은 문장에 써야 본래 값이 드러난다",
+    "trades.prior_window_avg_price_per_m2": "같은 집계 기간의 앞쪽 절반(그 전 구간)에서 거래 "
+    "건수로 가중 평균한 가격(㎡당 만원, 비교 대상). 개월 수를 숫자로 적지 말고 '그 전 구간'"
+    "이라고만 쓴다",
+    "trades.trend_diff_per_m2": "recent_window_avg_price_per_m2와 prior_window_avg_price_per_m2의 "
+    "차이 절댓값(㎡당 만원). 단독으로 쓰지 않고 두 값과 함께 쓴다",
+    "trades.trend_diff_pct": "같은 차이를 prior_window_avg_price_per_m2 대비 비율(%)로 "
+    "나타낸 값의 절댓값. 단독으로 쓰지 않고 두 값과 함께 쓴다",
     "crime.max_grad": "반경 전체에서 가장 높은 '범죄 발생 밀도' 등급(등급 번호 자체이며, "
     "발생률·건수가 아니다)",
     "crime.near_grad": "건물에서 50m 이내로 좁혀 본 가장 높은 '범죄 발생 밀도' 등급"
@@ -216,13 +228,16 @@ _STRICT_PARTICLE_PAIRS: list[tuple[str, str]] = [
     ("로", "으로"),
 ]
 
-# (받침 없음 형태, 받침 있음 형태) — 서술격 조사(이다·이며)는 받침이 있으면 "이-"형이
-# 반드시 필요하지만, 받침이 없을 때는 "이-"형도 틀리지 않다("262.4만원/㎡이며"는 맞는
-# 표현이다 — 계획 승인 메시지 2026-12-08 3번 재확인). 그래서 받침 있을 때 짧은 형태만
-# 길게 고치고, 반대 방향(길게 쓴 걸 짧게)으로는 고치지 않는다.
+# (받침 없음 형태, 받침 있음 형태) — 서술격 조사(이다·이며·예요·였어요, 계획 승인 메시지
+# 2026-12-15 3번에서 예요·였어요 추가)는 받침이 있으면 "이-"형이 반드시 필요하지만, 받침이
+# 없을 때는 "이-"형도 틀리지 않다("262.4만원/㎡이며"는 맞는 표현이다 — 계획 승인 메시지
+# 2026-12-08 3번 재확인). 그래서 받침 있을 때 짧은 형태만 길게 고치고, 반대 방향(길게 쓴
+# 걸 짧게)으로는 고치지 않는다.
 _COPULA_PARTICLE_PAIRS: list[tuple[str, str]] = [
     ("며", "이며"),
     ("다", "이다"),
+    ("예요", "이에요"),
+    ("였어요", "이었어요"),
 ]
 
 
@@ -241,7 +256,15 @@ def _fix_particle(rest: str, has_batchim: bool, is_rieul: bool) -> tuple[str, in
     그 조사가 차지하던 길이를 돌려준다. 조사로 시작하지 않거나(또는 이미 맞으면) None.
 
     서술격 조사(이며·이다)를 먼저 본다 — "이며"는 "이"(이/가 조사의 받침 있음 형태)로
-    시작해서, "이/가"를 먼저 보면 "이며"를 "이"+나머지로 잘못 쪼갠다."""
+    시작해서, "이/가"를 먼저 보면 "이며"를 "이"+나머지로 잘못 쪼갠다.
+
+    "에요"는 받침 유무와 상관없이 항상 틀린 표기다(올바른 건 받침 없으면 "예요", 있으면
+    "이에요") — 모델이 이 오용을 쓰면 받침에 맞게 고친다(계획 승인 메시지 2026-12-16
+    3번). "예요"(ㅖ)와 "에요"(ㅔ)는 다른 글자라 아래 _COPULA_PARTICLE_PAIRS의 "예요" 판정과
+    안 겹친다."""
+    if rest.startswith("에요") and _followed_by_word_boundary(rest, 2):
+        return ("이에요" if has_batchim else "예요"), 2
+
     for no_batchim_form, batchim_form in _COPULA_PARTICLE_PAIRS:
         if rest.startswith(batchim_form) and _followed_by_word_boundary(rest, len(batchim_form)):
             return None  # "이며"·"이다"는 받침 여부와 상관없이 항상 맞다
@@ -281,16 +304,66 @@ def has_list_index(key: str) -> bool:
     return any(part.isdigit() for part in key.split("."))
 
 
+def split_sentences(text: str) -> list[str]:
+    """"." 기준으로 나누되, 자리 표시 키 안의 점(green.diff_pp_abs)에서는 쪼개지 않는다
+    — 그냥 text.split(".")을 쓰면 자리 표시 자체가 두 조각으로 잘려 그 안의 키를
+    못 찾는다. validator의 여러 문장 단위 검사와 여기(finalize_report_payload의 반복 문장
+    자동 교정)가 같이 쓴다."""
+    placeholder_spans = [m.span() for m in PLACEHOLDER_PATTERN.finditer(text)]
+
+    def _inside_placeholder(pos: int) -> bool:
+        return any(start <= pos < end for start, end in placeholder_spans)
+
+    sentences = []
+    start = 0
+    for i, ch in enumerate(text):
+        if ch == "." and not _inside_placeholder(i):
+            sentences.append(text[start : i + 1])
+            start = i + 1
+    sentences.append(text[start:])
+    return sentences
+
+
+def _duplicate_unit_consumed_length(rest: str, unit: str) -> int | None:
+    """rest 맨 앞부터 공백을 건너뛰며 unit과 같은 글자 수만큼 모아 비교한다. 같으면 그
+    단위가 원문에서 실제로 차지한 길이(섞여 있던 공백 포함)를 돌려주고, 다르면 None —
+    "307.1만원/㎡" 뒤에 모델이 "만 원/㎡"처럼 단위 글자 사이에 공백을 끼워 써도 그 길이만큼
+    통째로 지울 수 있게 한다(계획 승인 메시지 2026-12-17 1번 — 공백 변형까지 조용히
+    고치는 쪽으로 되살림)."""
+    collected = []
+    consumed = 0
+    for ch in rest:
+        consumed += 1
+        if ch.isspace():
+            continue
+        collected.append(ch)
+        if len(collected) == len(unit):
+            break
+    else:
+        return None
+    if "".join(collected) != unit:
+        return None
+    return consumed
+
+
 def render_text(text: str, input_snapshot: dict) -> str:
     """자리 표시 키가 전부 존재·non-null임을 검증기가 이미 확인했다는 전제로 치환한다.
 
-    형식 값에 이미 단위가 들어 있는데, 모델이 자리 표시 바로 뒤(공백 하나까지)에 같은
-    단위 기호를 또 쓰는 경우가 있다("{{x_m2}}㎡" → 그대로 치환하면 "...㎡㎡"). 재시도로
-    고치게 하지 않고, 여기서 뒤에 붙은 중복 기호를 조용히 지운다.
+    자리 표시 바로 뒤에 그 값과 같은 단위(만원/㎡·%p·%·㎡·등급·년·개월·m·건)를 띄어쓰기를
+    섞어서라도 또 쓰면 그 중복을 지운다(계획 승인 메시지 2026-12-17 1번 — 예전엔 공백이
+    안 섞인 경우만 조용히 지우다가 한 차례 검증 실패로 바꿨었는데, 공백 변형까지 넓혀 다시
+    조용히 고치는 쪽으로 되살렸다. 말 단위(제곱미터·퍼센트 등, WORD_UNIT_ALIASES)는 문장에
+    자연스럽게 섞여 있어 여기서 안전하게 지울 수 없으므로 그대로 validator의 검증 실패
+    대상으로 남는다).
 
     자리 표시가 단위까지 붙은 값으로 바뀌면서 받침이 달라져 모델이 쓴 조사가 안 맞을 수
-    있다("{{crime.max_grad}}로" → "7등급로"). 단위 중복을 지운 다음 남는 조사도 받침에
-    맞게 고친다(계획 승인 메시지 2026-12-08 3번)."""
+    있다("{{crime.max_grad}}로" → "7등급로"). 그 조사를 받침에 맞게 고친다(계획 승인
+    메시지 2026-12-08 3번).
+
+    자리 표시 바로 뒤에 괄호 설명이 오고 그 뒤에 조사가 붙는 경우("{{crime.max_grad}}(반경
+    전체)와" → "9등급(반경 전체)와")도, 괄호 안 글자가 아니라 괄호 앞 값("9등급")의 받침
+    으로 판단한다(계획 승인 메시지 2026-12-16 3번) — 괄호 설명 자체는 그대로 두고 그 뒤
+    조사만 고친다."""
     pieces: list[str] = []
     pos = 0
     for match in PLACEHOLDER_PATTERN.finditer(text):
@@ -302,20 +375,119 @@ def render_text(text: str, input_snapshot: dict) -> str:
 
         unit = unit_suffix_for(key)
         if unit:
-            rest = text[pos:]
-            if rest.startswith(unit):
-                pos += len(unit)
-            elif rest.startswith(f" {unit}"):
-                pos += len(unit) + 1
+            unit_consumed = _duplicate_unit_consumed_length(text[pos:], unit)
+            if unit_consumed is not None:
+                pos += unit_consumed
 
         has_batchim, is_rieul = _final_sound_batchim(formatted)
-        particle_fix = _fix_particle(text[pos:], has_batchim, is_rieul)
+        rest = text[pos:]
+        paren_len = 0
+        if rest.startswith("("):
+            close_idx = rest.find(")")
+            if close_idx != -1:
+                paren_len = close_idx + 1
+        particle_fix = _fix_particle(rest[paren_len:], has_batchim, is_rieul)
         if particle_fix is not None:
             corrected, consumed = particle_fix
+            if paren_len:
+                pieces.append(rest[:paren_len])
             pieces.append(corrected)
-            pos += consumed
+            pos += paren_len + consumed
     pieces.append(text[pos:])
     return "".join(pieces)
+
+
+# "데이터 없음" 상용구 — v4 프롬프트는 해요체("없어요")만 쓰게 하지만, v3 문구("없습니다")가
+# 섞여 나와도 근거 없는 해석이 아니라 데이터 없음으로 바로 인식되게 둘 다 인정한다(계획
+# 승인 메시지 2026-12-15). validator의 해석 필드 검사들과 아래 반복 문장 자동 교정이
+# 같이 쓴다.
+NO_DATA_BOILERPLATE = (
+    "정보 없음",
+    "제공된 데이터에는 이 정보가 없습니다",
+    "제공된 데이터에는 이 정보가 없어요",
+)
+
+# v4(계획 승인 메시지 2026-12-17 1번)에서 "같은 문장 반복" 자동 교정의 필드 순서 — 먼저
+# 처리하는 필드의 문장이 "원본"으로 남고, 뒤에 처리하는 필드에서 같은 문장이 또 나오면
+# 지운다. summary_3lines·title은 보호 필드(정확히 3개를 유지해야 하거나 그 자체가
+# "원본" 역할)라 지우지 않고 "이미 나온 문장"으로만 등록한다.
+_PROTECTED_DEDUP_FIELDS: dict[str, tuple[str, ...]] = {
+    "template": ("summary_3lines",),
+    "custom": ("title",),
+}
+_PRUNABLE_DEDUP_FIELDS: dict[str, tuple[str, ...]] = {
+    "template": ("living_view", "investment_view", "risks"),
+    "custom": ("answer", "limitations"),
+}
+
+
+def _normalize_sentence_for_dedup(sentence: str) -> str:
+    return re.sub(r"[\s.,!?·]+", "", sentence)
+
+
+def _register_seen_sentences(text: str, seen: set[str]) -> None:
+    for sentence in split_sentences(text):
+        stripped = sentence.strip()
+        if stripped and not any(phrase in stripped for phrase in NO_DATA_BOILERPLATE):
+            norm = _normalize_sentence_for_dedup(stripped)
+            if norm:
+                seen.add(norm)
+
+
+def _text_without_repeated_sentences(text: str, seen: set[str]) -> str | None:
+    """text의 문장 중 seen에 이미 있는(공백·문장부호 무시) 문장을 지우고 남은 문장만
+    이어 붙인다. 새로 남긴 문장은 seen에 추가해 이후 필드가 또 겹치지 않게 한다. 다
+    지워지면 None(필드가 통째로 빔)."""
+    kept = []
+    for sentence in split_sentences(text):
+        stripped = sentence.strip()
+        if not stripped:
+            continue
+        if any(phrase in stripped for phrase in NO_DATA_BOILERPLATE):
+            kept.append(stripped)
+            continue
+        norm = _normalize_sentence_for_dedup(stripped)
+        if norm and norm in seen:
+            continue
+        if norm:
+            seen.add(norm)
+        kept.append(stripped)
+    if not kept:
+        return None
+    return " ".join(kept)
+
+
+def drop_repeated_sentences(payload: dict, report_type: str) -> dict:
+    """같은 문장(공백·문장부호 무시)이 뒤쪽 필드에 그대로 반복되면 지운다(계획 승인
+    메시지 2026-12-17 1번) — 전에는 검증 실패로 재시도시켰지만, 기계적으로 고칠 수 있는
+    문제라 렌더 단계에서 직접 지우는 쪽으로 바꿨다. summary_3lines(정확히 3개 유지)·
+    title은 건드리지 않고(보호 필드), living_view·investment_view·risks(또는 answer·
+    limitations) 쪽에서만 지운다. 지워서 필드가 통째로 비면 "정보 없음"으로 채우고(문자열
+    필드), risks·limitations처럼 목록이면 그 줄 자체를 없앤다(빈 배열은 이미 유효한 값).
+    v4 전용 — v3는 living_view·investment_view가 summary를 그대로 옮겨 적어도 되는 설계라
+    호출하는 쪽(finalize_report_payload)에서 v4일 때만 부른다."""
+    cleaned = dict(payload)
+    seen: set[str] = set()
+
+    for field in _PROTECTED_DEDUP_FIELDS.get(report_type, ()):
+        value = cleaned.get(field)
+        lines = value if isinstance(value, list) else [value]
+        for line in lines:
+            _register_seen_sentences(line or "", seen)
+
+    for field in _PRUNABLE_DEDUP_FIELDS.get(report_type, ()):
+        value = cleaned.get(field)
+        if isinstance(value, list):
+            new_list = []
+            for line in value:
+                deduped = _text_without_repeated_sentences(line or "", seen)
+                if deduped is not None:
+                    new_list.append(deduped)
+            cleaned[field] = new_list
+        else:
+            deduped = _text_without_repeated_sentences(value or "", seen)
+            cleaned[field] = deduped if deduped is not None else "정보 없음"
+    return cleaned
 
 
 def build_evidence(raw_fields: list[tuple[str, int, str]]) -> list[dict]:
@@ -329,10 +501,18 @@ def build_evidence(raw_fields: list[tuple[str, int, str]]) -> list[dict]:
     return evidence
 
 
-def finalize_report_payload(payload: dict, input_snapshot: dict, report_type: str) -> dict:
+def finalize_report_payload(
+    payload: dict, input_snapshot: dict, report_type: str, version: str | None = None
+) -> dict:
     """검증을 통과한 v3 모델 출력(자리 표시 문장)을 실제 값으로 치환하고, evidence를
     자리 표시 키로 새로 만들어 저장용 payload를 완성한다. 모델이 낸 evidence(있다면)는
-    버린다 — 스키마가 통과시켰어도 쓰지 않는다."""
+    버린다 — 스키마가 통과시켰어도 쓰지 않는다.
+
+    version="v4"일 때만 drop_repeated_sentences로 반복 문장을 먼저 지운다 — v3는 living_
+    view·investment_view가 summary를 그대로 옮겨 적어도 되는 설계라 적용하면 안 된다."""
+    if version == "v4":
+        payload = drop_repeated_sentences(payload, report_type)
+
     if report_type == "template":
         summary_lines = list(payload["summary_3lines"])
         risk_lines = list(payload["risks"])

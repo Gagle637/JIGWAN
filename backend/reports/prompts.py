@@ -10,8 +10,8 @@ PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 _KEY_GLOSSARY_MARKER = "<<KEY_GLOSSARY>>"
 _GRADE_SCALE_MARKER = "<<CRIME_GRADE_SCALE>>"
 
-TEMPLATE_VERSION = "v3"
-PROMPT_VERSION = "v3"
+TEMPLATE_VERSION = "v4"
+PROMPT_VERSION = "v4"
 
 
 def _prompt_file(report_type: str, version: str) -> Path:

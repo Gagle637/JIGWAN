@@ -325,11 +325,34 @@ def test_v3_valid_custom_payload_passes():
     assert errors == []
 
 
-def test_v3_symbol_unit_duplicated_after_placeholder_is_not_a_validation_error():
-    """"㎡" 같은 기호 단위는 재시도로 풀지 않고 렌더러가 조용히 지운다(계획 승인 메시지
-    2026-12-08 1번) — 검증기는 실패시키지 않아야 한다."""
+def test_v3_symbol_unit_duplicated_after_placeholder_no_longer_fails():
+    """"㎡" 같은 기호 단위 중복은 검증 실패가 아니라 render_text가 렌더 단계에서 조용히
+    지운다(계획 승인 메시지 2026-12-17 1번 — 띄어쓰기가 섞인 중복까지 포함해 렌더러가
+    처리하는 쪽으로 되살렸다. placeholders.py의 render_text 테스트 참고)."""
     payload = _v3_valid_template_payload()
     payload["risks"] = ["개발 징후 면적은 {{change.total_area_m2}}㎡입니다."]
+    input_with_change = {**_INPUT, "change": {"total_area_m2": 41200.0}}
+
+    errors = validate_report(payload, input_with_change, "template", version="v3")
+
+    assert errors == []
+
+
+def test_v3_symbol_unit_duplicated_with_whitespace_mixed_in_no_longer_fails():
+    """"만 원/㎡"처럼 단위 글자 사이에 공백이 끼어도(실제 v4 리포트에서 발견된
+    "307.1만원/㎡만 원/㎡" 사례) 검증 실패가 아니라 렌더 단계에서 지운다."""
+    payload = _v3_valid_template_payload()
+    payload["investment_view"] = "실거래가 중앙값은 {{trades.latest_median_price_per_m2}}만 원/㎡입니다."
+    input_with_trade = {**_INPUT, "trades": {**_INPUT["trades"], "latest_median_price_per_m2": 307.1}}
+
+    errors = validate_report(payload, input_with_trade, "template", version="v3")
+
+    assert errors == []
+
+
+def test_v3_unit_not_duplicated_passes():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["개발 징후 면적은 {{change.total_area_m2}}입니다."]
     input_with_change = {**_INPUT, "change": {"total_area_m2": 41200.0}}
 
     errors = validate_report(payload, input_with_change, "template", version="v3")
@@ -530,6 +553,42 @@ def test_v3_field_grade_evaluation_ignores_phrase_in_field_without_crime_keys():
     assert errors == []
 
 
+def test_v3_crime_level_assertion_fails_when_high_grade_called_not_high():
+    """실제 112947 리포트에서 나온 사실 오류를 재현한다 — max_grad=9는
+    HIGH_GRAD_THRESHOLD(8등급) 이상이라 고등급인데 "고등급이 아니에요"라고 써도
+    _field_grade_evaluation_errors의 "밀도가 높/낮"류 어구 목록만으론 안 잡혔다
+    (계획 승인 메시지 2026-12-15 1번)."""
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["반경 안 최고 등급이 {{crime.max_grad}}로 고등급이 아니에요."]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "고등급" in errors[0]
+
+
+def test_v3_crime_level_assertion_fails_when_low_grade_called_high():
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["반경 안 최고 등급이 {{crime.near_grad}}로 고등급이에요."]  # 실제는 "고등급 아님"
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+
+    assert len(errors) == 1
+    assert "고등급" in errors[0]
+
+
+def test_v3_crime_level_assertion_uses_only_the_grade_referenced_in_this_sentence():
+    """같은 문장에 max_grad·near_grad 등급이 섞여 있지 않으면, 이 문장이 쓰지 않은 쪽
+    등급(여기서는 max_grad=9=고등급)을 기준으로 엉뚱하게 오탐하지 않는다 — near_grad=3은
+    실제로 "고등급 아님"이 맞으므로 "고등급이 아니에요"라고 써도 통과해야 한다."""
+    payload = _v3_valid_template_payload()
+    payload["risks"] = ["건물 50m 이내 최고 등급이 {{crime.near_grad}}로 고등급이 아니에요."]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v3")
+
+    assert errors == []
+
+
 def test_forbidden_phrase_error_names_field_and_suggests_replacement():
     payload = _valid_template_payload()
     payload["living_view"] = "이 지역은 위험합니다."
@@ -540,3 +599,408 @@ def test_forbidden_phrase_error_names_field_and_suggests_replacement():
     assert "living_view" in errors[0]
     assert "위험" in errors[0]
     assert "주의가 필요" in errors[0]
+
+
+# ---- v4(계획 승인 메시지 2026-12-15): 해석 추가 + 근거 없는 판단 문구 검증기 ----
+
+
+def _v4_valid_template_payload():
+    """living_view·investment_view는 summary_3lines와 같은 문장을 쓰지 않는다(2026-12-15
+    5차 2번 — 같은 문장이 여러 필드에 반복되면 실패한다)."""
+    return {
+        "summary_3lines": [
+            "녹지율은 {{green.ratio_pct}}예요.",
+            "거래는 {{trades.count}}예요.",
+            "세 번째 문장이에요.",
+        ],
+        "living_view": "건물 특성상 녹지율이 {{green.ratio_pct}}로 나타나요.",
+        "investment_view": "최근 거래 건수는 {{trades.count}}로 집계돼요.",
+        "risks": [],
+    }
+
+
+def test_v4_valid_payload_passes():
+    errors = validate_report(_v4_valid_template_payload(), _INPUT, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_judgment_phrase_fails():
+    """예전 점검에서 실제로 나온 근거 없는 종합 판정("실거주에 적합")을 재현한다."""
+    payload = _v4_valid_template_payload()
+    payload["living_view"] = "녹지율은 {{green.ratio_pct}}로 실거주에 적합해요."
+
+    errors = validate_report(payload, _INPUT, "template", version="v4")
+
+    assert any("실거주에 적합" in e for e in errors)
+
+
+def test_v4_prediction_phrase_fails():
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = "거래는 {{trades.count}}예요. 앞으로 가격이 오를 것으로 보여요."
+
+    errors = validate_report(payload, _INPUT, "template", version="v4")
+
+    assert any("오를 것" in e for e in errors)
+
+
+_INPUT_WITH_TREND = {
+    **_INPUT,
+    "trades": {
+        "count": 87,
+        "recent_window_avg_price_per_m2": 500.0,
+        "prior_window_avg_price_per_m2": 450.0,
+        "trend_diff_per_m2": 50.0,
+        "trend_diff_pct": 11.1,
+        "trend_direction": "상승",
+    },
+}
+
+
+def test_v4_observed_trend_wording_does_not_false_positive():
+    """"올랐어요"·"오르는 흐름이에요"처럼 이미 관측된 추세를 서술하는 문장은 예측 금지어로
+    걸리지 않아야 한다(계획 승인 메시지 2026-12-15 1번)."""
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = (
+        "최근 거래가는 {{trades.recent_window_avg_price_per_m2}}로 그 전 "
+        "{{trades.prior_window_avg_price_per_m2}}보다 {{trades.trend_diff_per_m2}} 올랐어요."
+    )
+
+    errors = validate_report(payload, _INPUT_WITH_TREND, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_observed_trend_wording_with_oreuneun_does_not_false_positive():
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = (
+        "최근 거래가는 {{trades.recent_window_avg_price_per_m2}}로 그 전 "
+        "{{trades.prior_window_avg_price_per_m2}}보다 {{trades.trend_diff_pct}} 오르는 흐름이에요."
+    )
+
+    errors = validate_report(payload, _INPUT_WITH_TREND, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_trend_direction_contradiction_fails():
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = (
+        "최근 거래가는 {{trades.recent_window_avg_price_per_m2}}로 그 전 "
+        "{{trades.prior_window_avg_price_per_m2}}보다 {{trades.trend_diff_per_m2}} 떨어졌어요."
+    )  # 실제는 "상승"
+
+    errors = validate_report(payload, _INPUT_WITH_TREND, "template", version="v4")
+
+    assert any("trades.trend_diff_per_m2" in e and "상승" in e for e in errors)
+
+
+def test_v4_trend_comparison_sentence_fails_when_abs_value_alone_in_sentence():
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = "최근 거래가는 그 전보다 {{trades.trend_diff_per_m2}} 올랐어요."
+
+    errors = validate_report(payload, _INPUT_WITH_TREND, "template", version="v4")
+
+    assert any(
+        "trades.recent_window_avg_price_per_m2" in e and "trades.prior_window_avg_price_per_m2" in e
+        for e in errors
+    )
+
+
+def test_v4_interpretive_sentence_without_placeholder_fails_in_living_view():
+    payload = _v4_valid_template_payload()
+    payload["living_view"] = "녹지율은 {{green.ratio_pct}}예요. 그래서 살기에 무난해요."
+
+    errors = validate_report(payload, _INPUT, "template", version="v4")
+
+    assert any("living_view" in e and "자리 표시가 없습니다" in e for e in errors)
+
+
+def test_v4_interpretive_sentence_without_placeholder_fails_in_investment_view():
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = "거래는 {{trades.count}}예요. 시세가 괜찮은 편이에요."
+
+    errors = validate_report(payload, _INPUT, "template", version="v4")
+
+    assert any("investment_view" in e and "자리 표시가 없습니다" in e for e in errors)
+
+
+def test_v4_interpretive_check_does_not_apply_to_summary_or_risks():
+    payload = _v4_valid_template_payload()
+    payload["summary_3lines"][2] = "전반적으로 무난한 편이에요."
+    payload["risks"] = ["주의할 점이 있는 편이에요."]
+
+    errors = validate_report(payload, _INPUT, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_no_data_boilerplate_in_hae_yo_style_is_exempt_from_placeholder_check():
+    payload = _v4_valid_template_payload()
+    payload["living_view"] = "제공된 데이터에는 이 정보가 없어요."
+
+    errors = validate_report(payload, _INPUT, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_no_data_boilerplate_in_formal_style_is_also_exempt_from_placeholder_check():
+    """v3 문구("없습니다")가 섞여 나와도 상용구로 인정한다(v3 호환, 계획 승인 메시지
+    2026-12-15)."""
+    payload = _v4_valid_template_payload()
+    payload["living_view"] = "제공된 데이터에는 이 정보가 없습니다."
+
+    errors = validate_report(payload, _INPUT, "template", version="v4")
+
+    assert errors == []
+
+
+def _v4_valid_custom_payload():
+    """두 문장으로 나눠, 서로 다른 주제(green·trades)가 한 문장에 섞이지 않게 한다
+    (계획 승인 메시지 2026-12-16 1번 — 주제 혼합 금지)."""
+    return {
+        "title": "요약 제목",
+        "answer": "녹지율은 {{green.ratio_pct}}예요. 거래는 {{trades.count}}예요.",
+        "limitations": [],
+    }
+
+
+def test_v4_valid_custom_payload_passes():
+    errors = validate_report(_v4_valid_custom_payload(), _INPUT, "custom", version="v4")
+
+    assert errors == []
+
+
+def test_v4_custom_answer_judgment_phrase_fails():
+    payload = _v4_valid_custom_payload()
+    payload["answer"] = "녹지율은 {{green.ratio_pct}}예요. 그래서 실거주에 적합해요."
+
+    errors = validate_report(payload, _INPUT, "custom", version="v4")
+
+    assert any("실거주에 적합" in e for e in errors)
+
+
+def test_v4_custom_answer_without_placeholder_fails_with_grounding_hint():
+    payload = _v4_valid_custom_payload()
+    payload["answer"] = "녹지율은 {{green.ratio_pct}}예요. 전반적으로 무난한 편이에요."
+
+    errors = validate_report(payload, _INPUT, "custom", version="v4")
+
+    assert any("answer" in e and "자리 표시가 없습니다" in e for e in errors)
+
+
+def test_v4_custom_title_and_limitations_not_checked_for_placeholder():
+    payload = _v4_valid_custom_payload()
+    payload["title"] = "전반적으로 무난한 동네"
+    payload["limitations"] = ["교통 정보는 제공되지 않아요."]
+
+    errors = validate_report(payload, _INPUT, "custom", version="v4")
+
+    assert errors == []
+
+
+# ---- v4 품질 수정 4건(계획 승인 메시지 2026-12-15 5차) ----
+
+_INPUT_WITH_CHANGE = {**_INPUT, "change": {"area_share_pct": 1.6}}
+
+
+def test_v4_repeated_sentence_across_fields_no_longer_fails_validation():
+    """investment_view 문장을 그대로 summary_3lines에도 복사해 붙인 실제 112947 리포트의
+    사례(예전엔 5차 2번에서 검증 실패) — 기계적으로 고칠 수 있는 문제라 검증 실패 대신
+    렌더 단계의 자동 교정(placeholders.drop_repeated_sentences)으로 옮겼다(계획 승인
+    메시지 2026-12-17 1번). 공백·문장부호만 다른 경우도 마찬가지로 통과한다."""
+    payload = _v4_valid_template_payload()
+    payload["summary_3lines"][2] = "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지해요."
+    payload["investment_view"] = "개발  징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를  차지해요!"
+
+    errors = validate_report(payload, _INPUT_WITH_CHANGE, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_repeated_no_data_boilerplate_does_not_false_positive():
+    """"정보 없음"은 여러 필드에 똑같이 나와도 당연하므로 반복 금지에서 예외다."""
+    payload = _v4_valid_template_payload()
+    payload["living_view"] = "정보 없음"
+    payload["investment_view"] = "정보 없음"
+
+    errors = validate_report(payload, _INPUT, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_risks_no_concern_statement_fails():
+    """"고등급이 아니에요"처럼 문제없다는 사실만 말하는 risks 문장은 실패한다(5차 3번)."""
+    payload = _v4_valid_template_payload()
+    payload["risks"] = ["건물 50m 이내 최고 등급이 {{crime.near_grad}}로 고등급이 아니에요."]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v4")
+
+    assert any("risks[0]" in e and "문제없다" in e for e in errors)
+
+
+def test_v4_risks_with_genuine_concern_passes():
+    payload = _v4_valid_template_payload()
+    payload["risks"] = ["반경 안 최고 등급이 {{crime.max_grad}}로 고등급이에요."]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_risks_without_crime_keys_is_not_affected_by_no_concern_check():
+    payload = _v4_valid_template_payload()
+    payload["risks"] = ["개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지해요."]
+
+    errors = validate_report(payload, _INPUT_WITH_CHANGE, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_hae_yo_ending_required_fails_for_formal_ending():
+    """자리 표시 뒤 말끝이 해요체가 아니면(격식체가 섞이면) 재시도시킨다(5차 5번)."""
+    payload = _v4_valid_template_payload()
+    payload["summary_3lines"][2] = "세 번째 문장입니다."
+
+    errors = validate_report(payload, _INPUT, "template", version="v4")
+
+    assert any("summary_3lines[2]" in e and "해요체" in e for e in errors)
+
+
+def test_v4_hae_yo_ending_required_fails_for_risks():
+    payload = _v4_valid_template_payload()
+    payload["risks"] = ["개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지합니다."]
+
+    errors = validate_report(payload, _INPUT_WITH_CHANGE, "template", version="v4")
+
+    assert any("risks[0]" in e and "해요체" in e for e in errors)
+
+
+def test_v4_custom_answer_hae_yo_ending_required_fails():
+    payload = _v4_valid_custom_payload()
+    payload["answer"] = "녹지율은 {{green.ratio_pct}}입니다."
+
+    errors = validate_report(payload, _INPUT, "custom", version="v4")
+
+    assert any("answer" in e and "해요체" in e for e in errors)
+
+
+def test_v4_custom_title_hae_yo_ending_not_checked():
+    """title·limitations은 해석 허용 필드가 아니라 해요체 검사 대상도 아니다."""
+    payload = _v4_valid_custom_payload()
+    payload["title"] = "전반적으로 무난한 동네입니다"
+    payload["limitations"] = ["교통 정보는 제공되지 않습니다."]
+
+    errors = validate_report(payload, _INPUT, "custom", version="v4")
+
+    assert errors == []
+
+
+# ---- v4 품질 수정 3건(계획 승인 메시지 2026-12-16 4차) ----
+
+
+def test_v4_cross_topic_causal_link_fails_for_reported_sentence():
+    """112947 living_view의 실제 사례 — 녹지율이 낮다는 설명 뒤 "~아,"로 바로 범죄 등급
+    얘기를 이어, 녹지율 때문에 범죄 등급이 높은 것처럼 읽혔다(계획 승인 메시지 2026-12-16
+    1번)."""
+    payload = _v4_valid_template_payload()
+    payload["living_view"] = (
+        "녹지율이 {{green.ratio_pct}}로 낮아, 반경 안 최고 범죄 발생 밀도는 "
+        "{{crime.max_grad}}로 고등급이에요."
+    )
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v4")
+
+    assert any("living_view" in e and "green" in e and "crime" in e for e in errors)
+
+
+def test_v4_cross_topic_causal_link_passes_when_split_into_separate_sentences():
+    payload = _v4_valid_template_payload()
+    payload["living_view"] = (
+        "녹지율이 {{green.ratio_pct}}로 낮아요. 반경 안 최고 범죄 발생 밀도는 "
+        "{{crime.max_grad}}로 고등급이에요."
+    )
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_cross_topic_causal_link_does_not_flag_spec_as_a_topic():
+    payload = _v4_valid_template_payload()
+    payload["living_view"] = "{{spec.use}}이며 녹지율이 {{green.ratio_pct}}로 지역 평균보다 낮은 편이에요."
+    input_with_spec = {**_INPUT_WITH_GRAD_LEVEL, "spec": {"use": "업무시설"}}
+
+    errors = validate_report(payload, input_with_spec, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_cross_topic_causal_link_check_does_not_apply_to_summary_or_risks():
+    """해석 허용 필드(living_view·investment_view·answer)만 대상이다 — summary_3lines·
+    risks는 사실 요약이라 이 검사가 적용되지 않는다."""
+    payload = _v4_valid_template_payload()
+    payload["risks"] = [
+        "녹지율이 {{green.ratio_pct}}로 낮고, 반경 안 최고 범죄 발생 밀도는 "
+        "{{crime.max_grad}}로 고등급이에요."
+    ]
+
+    errors = validate_report(payload, _INPUT_WITH_GRAD_LEVEL, "template", version="v4")
+
+    assert errors == []
+
+
+_INPUT_WITH_FLAT_TREND = {
+    **_INPUT,
+    "trades": {
+        "count": 87,
+        "recent_window_avg_price_per_m2": 212.8,
+        "prior_window_avg_price_per_m2": 212.5,
+        "trend_diff_per_m2": 0.3,
+        "trend_diff_pct": 0.1,
+        "trend_direction": "보합",
+    },
+}
+
+
+def test_v4_trend_flat_direction_word_fails_for_reported_sentence():
+    """112947 investment_view의 실제 사실 오류를 재현 — trend_direction은 "보합"인데
+    "높아"를 써서 모순이지만, 기존 방향 일치 검사의 trades 낱말 목록(상승/하락 계열)에는
+    "높/낮"이 없어 못 잡았다(계획 승인 메시지 2026-12-16 2번)."""
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = (
+        "실거래 평균 가격이 최근 구간 {{trades.recent_window_avg_price_per_m2}}와 그 전 구간 "
+        "{{trades.prior_window_avg_price_per_m2}}에 비해 {{trades.trend_diff_per_m2}} 높아, "
+        "가격이 보합이에요."
+    )
+
+    errors = validate_report(payload, _INPUT_WITH_FLAT_TREND, "template", version="v4")
+
+    assert any("보합" in e and "높" in e for e in errors)
+
+
+def test_v4_trend_flat_direction_word_passes_when_wording_matches_prompt_example():
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = (
+        "최근 구간 {{trades.recent_window_avg_price_per_m2}}과 그 전 구간 "
+        "{{trades.prior_window_avg_price_per_m2}}이 거의 같아, 가격 변동이 거의 없는 흐름이에요."
+    )
+
+    errors = validate_report(payload, _INPUT_WITH_FLAT_TREND, "template", version="v4")
+
+    assert errors == []
+
+
+def test_v4_trend_up_direction_still_allows_high_word():
+    """이번 수정은 보합 사례로 한정된다 — 상승 방향에서는 "높아"를 써도 그대로 통과한다
+    (회귀 확인, 기존 _direction_consistency_errors의 "오르" 낱말로 이미 일관됨)."""
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = (
+        "실거래 평균 가격이 최근 구간 {{trades.recent_window_avg_price_per_m2}}로 그 전 구간 "
+        "{{trades.prior_window_avg_price_per_m2}}보다 {{trades.trend_diff_per_m2}} 높아, "
+        "가격이 오르는 편이에요."
+    )
+
+    errors = validate_report(payload, _INPUT_WITH_TREND, "template", version="v4")
+
+    assert errors == []

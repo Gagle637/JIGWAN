@@ -102,6 +102,8 @@ CUSTOM_RESULT_SCHEMA_V3 = {
 
 
 def schema_for(report_type: str, version: str | None = None) -> dict:
-    if version == "v3":
+    # v4(계획 승인 메시지 2026-12-15)는 해석을 living_view·investment_view·answer "안"에
+    # 사실→뜻 순서로 쓰게 할 뿐 출력 키·모양은 v3와 완전히 같아 같은 스키마를 쓴다.
+    if version in ("v3", "v4"):
         return TEMPLATE_RESULT_SCHEMA_V3 if report_type == "template" else CUSTOM_RESULT_SCHEMA_V3
     return TEMPLATE_RESULT_SCHEMA if report_type == "template" else CUSTOM_RESULT_SCHEMA

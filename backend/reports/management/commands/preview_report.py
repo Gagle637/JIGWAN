@@ -12,7 +12,7 @@ from reports.llm_client import ChatCompletionResult
 from reports.snapshot import build_report_input
 
 REASONING_CHOICES = ("low", "medium", "high")
-PROMPT_VERSION_CHOICES = ("v1", "v2", "v3")
+PROMPT_VERSION_CHOICES = ("v1", "v2", "v3", "v4")
 
 
 class Command(BaseCommand):

@@ -39,7 +39,7 @@ def _make_building(**overrides):
 def _valid_payload_json():
     return json.dumps(
         {
-            "summary_3lines": ["a", "b", "c"],
+            "summary_3lines": ["a예요.", "b예요.", "c예요."],
             "living_view": "정보 없음",
             "investment_view": "정보 없음",
             "risks": [],

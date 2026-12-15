@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { ApiError } from '@/api/fetch';
 import { clearSession } from '@/api/session';
 import { Button } from '@/components/ui/Button';
-import { Card } from '@/components/ui/Card';
+import { InfoSection } from '@/components/ui/InfoSection';
 import { Confirm } from '@/components/ui/popup/Confirm';
 
 import { useDeleteAccountMutation, useLogout } from '../queries';
@@ -41,14 +41,18 @@ export function MyPageContent() {
   }
 
   return (
-    <Card title="마이페이지" className="mx-auto mt-10 w-full max-w-sm">
-      <p className="text-sm text-foreground-muted">이메일</p>
-      <p className="mb-4 text-sm text-foreground">{email ?? '-'}</p>
-      <Button variant="ghost" onClick={handleLogout}>
-        로그아웃
-      </Button>
+    <div className="mx-auto mt-10 w-full max-w-sm border border-border bg-surface px-10 pt-10 pb-8">
+      <h2 className="font-serif text-title-lg text-foreground">마이페이지</h2>
 
-      <div className="mt-6 border-t border-border pt-4">
+      <InfoSection>
+        <p className="text-label text-foreground-muted">이메일</p>
+        <p className="mb-4 text-body-sm text-foreground">{email ?? '-'}</p>
+        <Button variant="ghost" onClick={handleLogout}>
+          로그아웃
+        </Button>
+      </InfoSection>
+
+      <InfoSection>
         <Button variant="ghost" className="text-danger" onClick={() => setConfirmingDelete(true)}>
           회원 탈퇴
         </Button>
@@ -63,7 +67,7 @@ export function MyPageContent() {
           pending={deleteAccountMutation.isPending}
           error={deleteAccountMutation.isError ? deleteAccountErrorMessage(deleteAccountMutation.error) : null}
         />
-      </div>
-    </Card>
+      </InfoSection>
+    </div>
   );
 }

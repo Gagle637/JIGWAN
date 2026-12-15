@@ -1,6 +1,7 @@
 import { InfoSection } from '@/components/ui/InfoSection';
-import { formatCount, formatSyncMeta } from '@/features/building/format';
+import { formatCount } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
+import { formatSyncMeta } from '@/lib/formatDate';
 import type { Insight } from '@/types/insight';
 
 import { MissingDataCard } from './MissingDataCard';

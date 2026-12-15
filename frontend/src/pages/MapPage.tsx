@@ -12,7 +12,7 @@ import { BuildingSearch } from '@/features/building/components/BuildingSearch';
 import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLayer';
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
-import { buildingPanelWidthCss } from '@/features/building/panelLayout';
+import { buildingPanelExpandedWidthCss, buildingPanelWidthCss } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { FavoritesPanel } from '@/features/favorites/components/FavoritesPanel';
@@ -77,6 +77,8 @@ export function MapPage() {
         <ReportDetail
           buildingId={buildingId}
           reportId={reportId}
+          title={insight?.building.name ?? insight?.building.address ?? '선택한 건물'}
+          address={insight?.building.address ?? null}
           onBack={closeReport}
           onRetry={(newReportId) => openReport(newReportId, { replace: true })}
         />
@@ -85,7 +87,7 @@ export function MapPage() {
 
   const mapStyle: MapZoomOffsetStyle = {
     ...(buildingId !== null && {
-      '--zoom-right-offset': `calc(${buildingPanelWidthCss} + ${zoomRightMarginPx}px)`,
+      '--zoom-right-offset': `calc(${reportId !== null ? buildingPanelExpandedWidthCss : buildingPanelWidthCss} + ${zoomRightMarginPx}px)`,
     }),
   };
 

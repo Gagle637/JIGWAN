@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { ApiError } from '@/api/fetch';
 import { Disclaimer } from '@/components/ui/Disclaimer';
-import { buildingPanelWidthCss } from '@/features/building/panelLayout';
+import { buildingPanelExpandedWidthCss, buildingPanelWidthCss } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 
@@ -50,7 +50,7 @@ export function BuildingPanel({ reportListSlot, reportDetailSlot, searchInputRef
   return (
     <aside
       className="absolute top-4 right-4 bottom-4 flex flex-col border border-border-strong bg-surface"
-      style={{ width: buildingPanelWidthCss }}
+      style={{ width: reportDetailSlot ? buildingPanelExpandedWidthCss : buildingPanelWidthCss }}
     >
       <button
         type="button"

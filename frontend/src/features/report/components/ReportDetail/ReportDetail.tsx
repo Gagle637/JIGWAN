@@ -3,12 +3,17 @@ import { Link, useLocation } from 'react-router-dom';
 
 import { ApiError } from '@/api/fetch';
 import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
+import dancheongBand from '@/assets/brand/dancheong-band.webp';
 import { Button } from '@/components/ui/Button';
+import { Disclaimer } from '@/components/ui/Disclaimer';
 import { Confirm } from '@/components/ui/popup/Confirm';
+import { StateMessage } from '@/components/ui/StateMessage';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { useCreateReportMutation, useDeleteReportMutation, useReportDetailQuery } from '@/features/report/queries';
+import { formatDate, formatPeriodMeta, formatSyncMeta } from '@/lib/formatDate';
 import { formatDateTime } from '@/lib/formatDateTime';
 import { buildLoginPath } from '@/lib/loginRedirect';
+import type { ReportDetail as ReportDetailData } from '@/types/report';
 
 import { CustomReportView } from './CustomReportView';
 import { TemplateReportView } from './TemplateReportView';
@@ -16,6 +21,8 @@ import { TemplateReportView } from './TemplateReportView';
 interface ReportDetailProps {
   buildingId: number;
   reportId: number;
+  title: string;
+  address: string | null;
   onBack: () => void;
   onRetry: (newReportId: number) => void;
 }
@@ -47,7 +54,33 @@ function BackButton({ onBack }: { onBack: () => void }) {
   );
 }
 
-export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDetailProps) {
+function ReportHeader({ title, address, detail }: { title: string; address: string | null; detail: ReportDetailData }) {
+  const metaLine = [address, `반경 ${detail.radius_m}m`, `${formatDate(detail.created_at)} 생성`]
+    .filter((part): part is string => Boolean(part))
+    .join(' · ');
+
+  return (
+    <header>
+      <p className="text-label text-foreground-muted">지관 입지 리포트</p>
+      <h1 className="mt-1 font-serif text-display text-foreground">{title}</h1>
+      <p className="mt-2 text-body-sm text-foreground-muted">{metaLine}</p>
+      {detail.status === 'ready' && (
+        <div
+          aria-hidden="true"
+          className="relative z-10 -mx-10 overflow-hidden"
+          style={{
+            height: 'var(--dancheong-report)',
+            marginTop: 'calc(var(--dancheong-report-lift) * -1)',
+            marginBottom: 'calc(var(--dancheong-report-tuck) * -1)',
+            background: `url(${dancheongBand}) center / auto 100% no-repeat`,
+          }}
+        />
+      )}
+    </header>
+  );
+}
+
+export function ReportDetail({ buildingId, reportId, title, address, onBack, onRetry }: ReportDetailProps) {
   const isAuthenticated = useIsAuthenticated();
   const isRestoring = useIsRestoringSession();
   const location = useLocation();
@@ -78,8 +111,8 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
     return (
       <div>
         <BackButton onBack={onBack} />
-        <p className="mt-4 text-sm text-foreground-muted">리포트를 보려면 로그인이 필요해요.</p>
-        <Link to={buildLoginPath(location)} className="mt-2 inline-block text-sm text-primary underline">
+        <p className="mt-4 text-body-sm text-foreground-muted">리포트를 보려면 로그인이 필요해요.</p>
+        <Link to={buildLoginPath(location)} className="mt-2 inline-block text-body-sm text-primary underline">
           로그인
         </Link>
       </div>
@@ -90,7 +123,7 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
     return (
       <div>
         <BackButton onBack={onBack} />
-        <p className="mt-4 text-sm text-foreground-muted">불러오는 중...</p>
+        <p className="mt-4 text-body-sm text-foreground-muted">불러오는 중...</p>
       </div>
     );
   }
@@ -100,7 +133,7 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
     return (
       <div>
         <BackButton onBack={onBack} />
-        <p className="mt-4 text-sm text-foreground-muted">
+        <p className="mt-4 text-body-sm text-foreground-muted">
           {notFound ? '리포트를 찾을 수 없어요.' : '리포트를 불러올 수 없어요.'}
         </p>
       </div>
@@ -136,38 +169,39 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
         />
       </div>
 
+      <div className="mt-6">
+        <ReportHeader title={title} address={address} detail={detail} />
+      </div>
+
       {detail.status === 'generating' && (
         <div className="mt-4">
           <div className="jg-progress-bar-track h-0.5 w-full bg-surface-muted" aria-hidden="true">
             <div className="jg-progress-bar-fill bg-primary" />
           </div>
-          <p className="mt-2 text-sm text-foreground-muted">
+          <p className="mt-2 text-body-sm text-foreground-muted">
             생성 중... ({formatElapsed(now - new Date(detail.created_at).getTime())})
           </p>
-          <p className="mt-1 text-xs text-foreground-muted">로컬 모델이라 몇 분 걸릴 수 있어요.</p>
-          <p className="mt-1 text-xs text-foreground-muted">목록으로 돌아가도 생성은 계속돼요.</p>
+          <p className="mt-1 text-caption text-foreground-muted">로컬 모델이라 몇 분 걸릴 수 있어요.</p>
+          <p className="mt-1 text-caption text-foreground-muted">목록으로 돌아가도 생성은 계속돼요.</p>
         </div>
       )}
 
       {detail.status === 'failed' && (
-        <div className="mt-4">
-          <p className="text-sm text-danger">{detail.error}</p>
+        <div className="mt-6">
+          <StateMessage title="리포트를 만들지 못했어요" description={detail.error} onRetry={handleRetry} />
           {retryMutation.isError && (
-            <p className="mt-2 text-xs text-danger">{apiErrorMessage(retryMutation.error)}</p>
+            <p className="mt-2 text-label text-danger">{apiErrorMessage(retryMutation.error)}</p>
           )}
-          <Button className="mt-2" size="sm" disabled={retryMutation.isPending} onClick={handleRetry}>
-            다시 만들기
-          </Button>
         </div>
       )}
 
       {detail.status === 'ready' && (
-        <div className="mt-4">
+        <div>
           {detail.report_type === 'template'
             ? <TemplateReportView result={detail.result} />
             : <CustomReportView result={detail.result} />}
 
-          <dl className="mt-4 space-y-1 border-t border-border pt-3 text-xs text-foreground-muted">
+          <dl className="mt-4 space-y-1 border-t border-border pt-3 text-caption text-foreground-muted">
             <div className="flex justify-between">
               <dt>반경</dt>
               <dd>{detail.radius_m}m</dd>
@@ -189,7 +223,15 @@ export function ReportDetail({ buildingId, reportId, onBack, onRetry }: ReportDe
               <dd>{formatDateTime(detail.created_at)}</dd>
             </div>
           </dl>
-          <p className="mt-2 text-xs text-foreground-muted">AI가 생성한 참고 정보이며 투자 자문이 아닙니다.</p>
+          <Disclaimer>
+            데이터 기준일{' '}
+            {detail.data_as_of.satellite_period === null
+              ? '위성 기준일 없음'
+              : formatPeriodMeta(detail.data_as_of.satellite_period, '위성')} ·{' '}
+            {detail.data_as_of.trade_synced_at === null
+              ? '실거래 기준일 없음'
+              : formatSyncMeta(detail.data_as_of.trade_synced_at, '실거래 동기화')}
+          </Disclaimer>
         </div>
       )}
     </div>

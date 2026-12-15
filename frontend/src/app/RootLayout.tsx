@@ -54,7 +54,12 @@ export function RootLayout() {
         </div>
         <div
           aria-hidden="true"
-          className="relative z-10 -mt-[7px] -mb-[6px] flex h-[26px] overflow-hidden pointer-events-none"
+          className="relative z-10 flex overflow-hidden pointer-events-none"
+          style={{
+            height: 'var(--dancheong-header)',
+            marginTop: 'calc(var(--dancheong-header-lift) * -1)',
+            marginBottom: 'calc(var(--dancheong-header-tuck) * -1)',
+          }}
         >
           <span
             className="min-w-0 flex-1"

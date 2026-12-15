@@ -14,6 +14,7 @@ const fontSizeTokens = [
   'title-sm',
   'number-xl',
   'number-lg',
+  'body-lg',
   'body',
   'body-sm',
   'label',

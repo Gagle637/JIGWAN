@@ -1,10 +1,11 @@
 import { Button } from '@/components/ui/Button';
 import { InfoSection } from '@/components/ui/InfoSection';
-import { formatArea, formatDistance, formatPeriodMeta } from '@/features/building/format';
+import { formatArea, formatDistance } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import { getBuildingPanelWidthPx, getPanPaddingWithPanel, panMaxZoomDefault } from '@/features/building/panelLayout';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
 import { useMapInstance } from '@/features/map/mapContext';
+import { formatPeriodMeta } from '@/lib/formatDate';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
 import type { ChangeComparePeriod, Insight, InsightChangeArea } from '@/types/insight';
 

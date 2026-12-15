@@ -1,6 +1,7 @@
 import { InfoSection } from '@/components/ui/InfoSection';
-import { formatPercent, formatPeriodMeta, formatSignedPercentPoint } from '@/features/building/format';
+import { formatPercent, formatSignedPercentPoint } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
+import { formatPeriodMeta } from '@/lib/formatDate';
 import type { Insight } from '@/types/insight';
 
 import { GreenSeriesChart } from './GreenSeriesChart';

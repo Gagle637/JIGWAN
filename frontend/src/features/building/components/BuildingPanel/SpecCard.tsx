@@ -1,7 +1,8 @@
 import { EmptyValue } from '@/components/ui/EmptyValue';
 import { InfoSection } from '@/components/ui/InfoSection';
-import { formatArea, formatPercent, formatSyncMeta, formatYears } from '@/features/building/format';
+import { formatArea, formatPercent, formatYears } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
+import { formatSyncMeta } from '@/lib/formatDate';
 import type { Insight } from '@/types/insight';
 
 import { MissingDataCard } from './MissingDataCard';

@@ -1,6 +1,8 @@
+import { buildFootnotes } from '@/features/report/buildFootnotes';
 import type { TemplateReportResult } from '@/types/report';
 
-import { EvidenceChips } from './EvidenceChips';
+import { FootnoteList } from './FootnoteList';
+import { FootnoteRef } from './FootnoteRef';
 
 interface TemplateReportViewProps {
   result: TemplateReportResult;
@@ -11,49 +13,74 @@ function evidenceFor(result: TemplateReportResult, section: string, index: numbe
 }
 
 export function TemplateReportView({ result }: TemplateReportViewProps) {
+  const groups = [
+    ...result.summary_3lines.map((_, index) => evidenceFor(result, 'summary', index)),
+    ...(result.living_view ? [evidenceFor(result, 'living', 0)] : []),
+    ...(result.investment_view ? [evidenceFor(result, 'investment', 0)] : []),
+    ...result.risks.map((_, index) => evidenceFor(result, 'risks', index)),
+  ];
+  const { numberFor, footnotes } = buildFootnotes(groups);
+  let groupIndex = 0;
+
   return (
-    <div className="space-y-4">
+    <div>
       <section>
-        <h4 className="text-sm font-semibold text-foreground">세 줄 요약</h4>
-        <ul className="mt-1 space-y-2">
-          {result.summary_3lines.map((line, index) => (
-            <li key={index}>
-              <p className="whitespace-pre-line text-sm text-foreground">{line}</p>
-              <EvidenceChips items={evidenceFor(result, 'summary', index)} />
-            </li>
-          ))}
+        <h4 className="mt-10 mb-3 font-serif text-title-md text-foreground">세 줄 요약</h4>
+        <ul className="space-y-2">
+          {result.summary_3lines.map((line, index) => {
+            const number = numberFor(groupIndex++);
+            return (
+              <li key={index}>
+                <p className="whitespace-pre-line text-body-lg text-foreground">
+                  {line}
+                  <FootnoteRef number={number} />
+                </p>
+              </li>
+            );
+          })}
         </ul>
       </section>
 
       {result.living_view && (
         <section>
-          <h4 className="text-sm font-semibold text-foreground">생활 관점</h4>
-          <p className="mt-1 whitespace-pre-line text-sm text-foreground">{result.living_view}</p>
-          <EvidenceChips items={evidenceFor(result, 'living', 0)} />
+          <h4 className="mt-10 mb-3 font-serif text-title-md text-foreground">생활 관점</h4>
+          <p className="whitespace-pre-line text-body-lg text-foreground">
+            {result.living_view}
+            <FootnoteRef number={numberFor(groupIndex++)} />
+          </p>
         </section>
       )}
 
       {result.investment_view && (
         <section>
-          <h4 className="text-sm font-semibold text-foreground">투자 관점</h4>
-          <p className="mt-1 whitespace-pre-line text-sm text-foreground">{result.investment_view}</p>
-          <EvidenceChips items={evidenceFor(result, 'investment', 0)} />
+          <h4 className="mt-10 mb-3 font-serif text-title-md text-foreground">투자 관점</h4>
+          <p className="whitespace-pre-line text-body-lg text-foreground">
+            {result.investment_view}
+            <FootnoteRef number={numberFor(groupIndex++)} />
+          </p>
         </section>
       )}
 
       {result.risks.length > 0 && (
         <section>
-          <h4 className="text-sm font-semibold text-foreground">유의할 점</h4>
-          <ul className="mt-1 space-y-2">
-            {result.risks.map((risk, index) => (
-              <li key={index}>
-                <p className="whitespace-pre-line text-sm text-foreground">{risk}</p>
-                <EvidenceChips items={evidenceFor(result, 'risks', index)} />
-              </li>
-            ))}
+          <h4 className="mt-10 mb-3 font-serif text-title-md text-foreground">유의할 점</h4>
+          <ul className="space-y-2">
+            {result.risks.map((risk, index) => {
+              const number = numberFor(groupIndex++);
+              return (
+                <li key={index}>
+                  <p className="whitespace-pre-line text-body-lg text-foreground">
+                    {risk}
+                    <FootnoteRef number={number} />
+                  </p>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
+
+      <FootnoteList footnotes={footnotes} />
     </div>
   );
 }

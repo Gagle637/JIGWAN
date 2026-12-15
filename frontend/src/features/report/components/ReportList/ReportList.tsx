@@ -30,8 +30,8 @@ export function ReportList({ buildingId, radius, onOpenReport }: ReportListProps
   if (!isAuthenticated) {
     return (
       <InfoSection title="리포트">
-        <p className="text-sm text-foreground-muted">리포트를 만들려면 로그인이 필요해요.</p>
-        <Link to={buildLoginPath(location)} className="mt-2 inline-block text-sm text-primary underline">
+        <p className="text-body-sm text-foreground-muted">리포트를 만들려면 로그인이 필요해요.</p>
+        <Link to={buildLoginPath(location)} className="mt-2 inline-block text-body-sm text-primary underline">
           로그인
         </Link>
       </InfoSection>
@@ -67,9 +67,9 @@ export function ReportList({ buildingId, radius, onOpenReport }: ReportListProps
   return (
     <InfoSection title={cardTitle}>
       {hasGenerating && (
-        <p className="mb-2 text-xs text-foreground-muted">생성 중인 리포트가 끝나면 새로 만들 수 있어요.</p>
+        <p className="mb-2 text-caption text-foreground-muted">생성 중인 리포트가 끝나면 새로 만들 수 있어요.</p>
       )}
-      {createMutation.isError && <p className="mb-2 text-xs text-danger">{apiErrorMessage(createMutation.error)}</p>}
+      {createMutation.isError && <p className="mb-2 text-caption text-danger">{apiErrorMessage(createMutation.error)}</p>}
 
       <Button className="w-full" size="sm" disabled={isLocked} onClick={handleCreateTemplate}>
         기본 리포트 만들기
@@ -85,7 +85,7 @@ export function ReportList({ buildingId, radius, onOpenReport }: ReportListProps
           disabled={isLocked}
           onChange={(event) => setPrompt(event.target.value)}
         />
-        <p className="mt-0.5 text-right text-xs text-foreground-muted">
+        <p className="mt-0.5 text-right text-caption text-foreground-muted">
           {prompt.length}/{promptMaxLength}
         </p>
         <Button

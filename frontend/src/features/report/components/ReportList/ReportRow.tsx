@@ -31,23 +31,23 @@ export function ReportRow({ item, buildingId, onOpen }: ReportRowProps) {
 
   return (
     <li>
-      <div className="flex items-center gap-1 rounded-md hover:bg-surface-muted">
+      <div className="flex items-center gap-1 rounded-sm hover:bg-surface-muted">
         <button
           type="button"
-          className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left text-sm text-foreground"
+          className="flex min-w-0 flex-1 items-center justify-between gap-2 px-2 py-1.5 text-left text-body-sm text-foreground"
           onClick={() => onOpen(item.id)}
         >
           <span className="min-w-0 flex-1 truncate">
             <span className="text-foreground-muted">{typeLabels[item.report_type]}</span>
             {preview && <span className="ml-1">· {preview}</span>}
           </span>
-          <span className="shrink-0 text-xs text-foreground-muted">{statusLabels[item.status]}</span>
-          <span className="shrink-0 text-xs text-foreground-muted">{formatDateTime(item.created_at)}</span>
+          <span className="shrink-0 text-caption text-foreground-muted">{statusLabels[item.status]}</span>
+          <span className="shrink-0 text-caption text-foreground-muted">{formatDateTime(item.created_at)}</span>
         </button>
         <button
           type="button"
           aria-label="리포트 삭제"
-          className="shrink-0 rounded p-1 text-foreground-muted hover:bg-surface-muted"
+          className="shrink-0 rounded-sm p-1 text-foreground-muted hover:bg-surface-muted"
           onClick={() => setDeleteConfirming(true)}
         >
           <FontAwesomeIcon icon={faTrash} className="h-3 w-3" />

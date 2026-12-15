@@ -4,8 +4,16 @@ export const buildingPanelMarginPx = 16;
 export const buildingPanelWidthCss
   = `clamp(min(${buildingPanelMinWidthPx}px, calc(100vw - ${buildingPanelMarginPx * 2}px)), 30vw, ${buildingPanelMaxWidthPx}px)`;
 
-export function getBuildingPanelWidthPx(): number {
-  const minPx = Math.min(buildingPanelMinWidthPx, window.innerWidth - buildingPanelMarginPx * 2);
+export const buildingPanelExpandedMaxWidthPx = 800;
+export const buildingPanelExpandedWidthCss
+  = `min(${buildingPanelExpandedMaxWidthPx}px, calc(100vw - ${buildingPanelMarginPx * 2}px))`;
+
+export function getBuildingPanelWidthPx(expanded = false): number {
+  const marginPx = buildingPanelMarginPx * 2;
+  if (expanded) {
+    return Math.min(buildingPanelExpandedMaxWidthPx, window.innerWidth - marginPx);
+  }
+  const minPx = Math.min(buildingPanelMinWidthPx, window.innerWidth - marginPx);
   const preferredPx = Math.min(window.innerWidth * 0.3, buildingPanelMaxWidthPx);
   return Math.max(minPx, preferredPx);
 }

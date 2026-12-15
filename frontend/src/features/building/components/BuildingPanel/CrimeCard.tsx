@@ -1,8 +1,9 @@
 import { InfoSection } from '@/components/ui/InfoSection';
-import { formatArea, formatPercent, formatPeriodMeta } from '@/features/building/format';
+import { formatArea, formatPercent } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useLayersQuery } from '@/features/map/queries';
+import { formatPeriodMeta } from '@/lib/formatDate';
 import type { Insight } from '@/types/insight';
 import type { MapLayer } from '@/types/layer';
 

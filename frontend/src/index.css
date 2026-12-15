@@ -53,6 +53,8 @@
   --text-number-lg: 24px;
   --text-number-lg--line-height: 30px;
   --text-number-lg--font-weight: 500;
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 28px;
   --text-body: 15px;
   --text-body--line-height: 24px;
   --text-body-sm: 14px;
@@ -85,6 +87,13 @@
   --opacity-map-dev-fill: 0.12;
 
   --map-tile-filter: saturate(0.2) contrast(0.88) brightness(1.08);
+
+  --dancheong-header: 26px;
+  --dancheong-header-lift: 7px;
+  --dancheong-header-tuck: 6px;
+  --dancheong-report: 24px;
+  --dancheong-report-lift: 7px;
+  --dancheong-report-tuck: 5px;
 }
 
 @layer base {

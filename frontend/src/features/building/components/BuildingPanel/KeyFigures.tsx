@@ -1,5 +1,6 @@
-import { formatPeriodEndMeta, formatSignedPercentPoint } from '@/features/building/format';
+import { formatSignedPercentPoint } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
+import { formatPeriodEndMeta } from '@/lib/formatDate';
 import type { Insight } from '@/types/insight';
 
 interface KeyFiguresProps {

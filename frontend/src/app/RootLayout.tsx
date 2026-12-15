@@ -54,7 +54,7 @@ export function RootLayout() {
         </div>
         <div
           aria-hidden="true"
-          className="relative z-10 -mt-[7px] -mb-[6px] flex h-[26px] pointer-events-none"
+          className="relative z-10 -mt-[7px] -mb-[6px] flex h-[26px] overflow-hidden pointer-events-none"
         >
           <span
             className="min-w-0 flex-1"

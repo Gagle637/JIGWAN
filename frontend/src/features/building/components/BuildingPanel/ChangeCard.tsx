@@ -2,18 +2,11 @@ import { Button } from '@/components/ui/Button';
 import { InfoSection } from '@/components/ui/InfoSection';
 import { formatArea, formatDistance, formatPeriodMeta } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
-import {
-  getBuildingPanelWidthPx,
-  getPanPaddingWithPanel,
-  panMaxZoomDefault,
-} from '@/features/building/panelLayout';
+import { getBuildingPanelWidthPx, getPanPaddingWithPanel, panMaxZoomDefault } from '@/features/building/panelLayout';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
-import { layerSlugs } from '@/features/map/layerSlugs';
 import { useMapInstance } from '@/features/map/mapContext';
-import { useLayersQuery } from '@/features/map/queries';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
 import type { ChangeComparePeriod, Insight, InsightChangeArea } from '@/types/insight';
-import type { MapLayer } from '@/types/layer';
 
 import { MissingDataCard } from './MissingDataCard';
 
@@ -27,10 +20,6 @@ const periodLabels: Record<ChangeComparePeriod, string> = {
   '3y': '최근 3년',
 };
 
-function selectBeforeAfterLayerDef(layers: MapLayer[]) {
-  return layers.find((layer) => layer.slug === layerSlugs.beforeAfter);
-}
-
 function availablePeriods(
   before: Partial<Record<ChangeComparePeriod, string>>,
 ): ChangeComparePeriod[] {
@@ -39,7 +28,6 @@ function availablePeriods(
 
 export function ChangeCard({ insight }: ChangeCardProps) {
   const map = useMapInstance();
-  const { data: beforeAfterLayerDef } = useLayersQuery(selectBeforeAfterLayerDef);
   const isSwipeOpen = useBeforeAfterSwipeStore((state) => state.isOpen);
   const comparePeriod = useBeforeAfterSwipeStore((state) => state.comparePeriod);
   const openSwipe = useBeforeAfterSwipeStore((state) => state.open);
@@ -86,22 +74,6 @@ export function ChangeCard({ insight }: ChangeCardProps) {
     const defaultPeriod = change.tiles.default_compare;
     const nextPeriod = defaultPeriod && periods.includes(defaultPeriod) ? defaultPeriod : periods[0];
     openSwipe(nextPeriod, startPositionPct);
-
-    const maxZoom = beforeAfterLayerDef?.max_zoom;
-    const currentZoom = map.getView().getZoom();
-    if (maxZoom != null && currentZoom !== undefined && currentZoom > maxZoom) {
-      const geometry = geoJsonFormat.readGeometry(insight.radius_geometry, {
-        dataProjection: 'EPSG:4326',
-        featureProjection: 'EPSG:3857',
-      });
-      if (geometry) {
-        map.getView().fit(geometry.getExtent(), {
-          padding: getPanPaddingWithPanel(),
-          maxZoom,
-          duration: 300,
-        });
-      }
-    }
   }
 
   return (

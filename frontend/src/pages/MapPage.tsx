@@ -20,18 +20,16 @@ import { MyBuildingsLayer } from '@/features/favorites/components/MyBuildingsLay
 import { AnalysisTileLayers } from '@/features/map/components/AnalysisTileLayers';
 import { BackgroundLayer } from '@/features/map/components/BackgroundLayer';
 import { BuildingLayer } from '@/features/map/components/BuildingLayer';
-import { BuildingZoomHint } from '@/features/map/components/BuildingZoomHint';
+import { CrimeLegendOverlay } from '@/features/map/components/CrimeLegendOverlay';
 import { LayerControl } from '@/features/map/components/LayerControl/LayerControl';
-import { LayerOverlays } from '@/features/map/components/LayerOverlays';
 import { MapProvider } from '@/features/map/components/MapProvider';
-import { TitilerZoomHint } from '@/features/map/components/TitilerZoomHint';
 import { useLayersQuery } from '@/features/map/queries';
 import { ReportDetail } from '@/features/report/components/ReportDetail/ReportDetail';
 import { ReportGenerationTracker } from '@/features/report/components/ReportGenerationTracker/ReportGenerationTracker';
 import { ReportList } from '@/features/report/components/ReportList/ReportList';
 import { useReportSelection } from '@/features/report/useReportSelection';
 
-type MapZoomOffsetStyle = CSSProperties & { '--zoom-right-offset': string };
+type MapZoomOffsetStyle = CSSProperties & { '--zoom-right-offset'?: string };
 
 const zoomRightMarginPx = 16;
 
@@ -41,6 +39,7 @@ export function MapPage() {
   const { data: insight } = useInsightQuery(buildingId, radius);
   const { reportId, openReport, closeReport } = useReportSelection();
   const [, setSearchParams] = useSearchParams();
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   function handleOpenTrackedReport(targetBuildingId: number, targetReportId: number) {
     // select()와 openReport()를 따로 호출하면 둘 다 setSearchParams를 쓰면서도 서로의
@@ -85,7 +84,9 @@ export function MapPage() {
     : null;
 
   const mapStyle: MapZoomOffsetStyle = {
-    '--zoom-right-offset': `calc(${buildingPanelWidthCss} + ${zoomRightMarginPx}px)`,
+    ...(buildingId !== null && {
+      '--zoom-right-offset': `calc(${buildingPanelWidthCss} + ${zoomRightMarginPx}px)`,
+    }),
   };
 
   return (
@@ -93,8 +94,6 @@ export function MapPage() {
       <BackgroundLayer />
       <BuildingLayer />
       <AnalysisTileLayers />
-      <BuildingZoomHint />
-      <TitilerZoomHint />
       <BuildingClickHandler />
       <BuildingHighlightLayer />
       <RadiusLayer />
@@ -103,11 +102,15 @@ export function MapPage() {
       <BeforeAfterSwipeLayer />
       <BeforeAfterSwipeControl />
       <MapPanOnSelection />
-      <BuildingPanel reportListSlot={reportListSlot} reportDetailSlot={reportDetailSlot} />
-      <BuildingSearch />
-      <LayerControl currentCrimeGrade={insight?.crime?.near_grad ?? null} />
+      <BuildingPanel
+        reportListSlot={reportListSlot}
+        reportDetailSlot={reportDetailSlot}
+        searchInputRef={searchInputRef}
+      />
+      <BuildingSearch inputRef={searchInputRef} />
+      <LayerControl />
+      <CrimeLegendOverlay currentCrimeGrade={insight?.crime?.near_grad ?? null} />
       <FavoritesPanel onSelectBuilding={select} />
-      <LayerOverlays />
       <ReportGenerationTracker onOpen={handleOpenTrackedReport} />
       {isError && (
         <ErrorState

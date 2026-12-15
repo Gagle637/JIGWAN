@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ChangeEvent, KeyboardEvent } from 'react';
+import type { ChangeEvent, KeyboardEvent, RefObject } from 'react';
 
 import { ApiError } from '@/api/fetch';
 import { FloatPanel } from '@/components/ui/FloatPanel';
@@ -22,7 +22,11 @@ function errorMessage(error: unknown): string {
   return '검색 중 오류가 발생했어요.';
 }
 
-export function BuildingSearch() {
+interface BuildingSearchProps {
+  inputRef: RefObject<HTMLInputElement | null>;
+}
+
+export function BuildingSearch({ inputRef }: BuildingSearchProps) {
   const { select } = useBuildingSelection();
   const containerRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
@@ -113,6 +117,7 @@ export function BuildingSearch() {
     <div ref={containerRef} className="absolute top-4 left-4 z-30 w-72">
       <div className="relative">
         <input
+          ref={inputRef}
           role="combobox"
           aria-expanded={isListVisible}
           aria-controls={listboxId}

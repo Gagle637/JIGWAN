@@ -1,5 +1,4 @@
-import type { ReactNode } from 'react';
-import { useEffect, useRef } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
@@ -23,6 +22,7 @@ import { TradesCard } from './TradesCard';
 interface BuildingPanelProps {
   reportListSlot: ReactNode;
   reportDetailSlot: ReactNode;
+  searchInputRef: RefObject<HTMLInputElement | null>;
 }
 
 function errorMessage(error: unknown): string {
@@ -33,49 +33,42 @@ function errorMessage(error: unknown): string {
   return '건물 정보를 불러올 수 없어요.';
 }
 
-export function BuildingPanel({ reportListSlot, reportDetailSlot }: BuildingPanelProps) {
+export function BuildingPanel({ reportListSlot, reportDetailSlot, searchInputRef }: BuildingPanelProps) {
   const { buildingId, radius, setRadius, clear } = useBuildingSelection();
   const { data: insight, isPending, isFetching, isError, error, refetch } = useInsightQuery(
     buildingId,
     radius,
   );
-  const emptyTitleRef = useRef<HTMLHeadingElement>(null);
-  const previousBuildingIdRef = useRef(buildingId);
 
-  useEffect(() => {
-    const previousBuildingId = previousBuildingIdRef.current;
-    previousBuildingIdRef.current = buildingId;
-    if (previousBuildingId !== null && buildingId === null) {
-      emptyTitleRef.current?.focus();
-    }
-  }, [buildingId]);
+  if (buildingId === null) return null;
+
+  function handleClose() {
+    clear();
+    searchInputRef.current?.focus();
+  }
 
   return (
     <aside
-      className="absolute inset-y-0 right-0 flex flex-col border-l border-border bg-surface"
+      className="absolute top-4 right-4 bottom-4 flex flex-col border border-border-strong bg-surface"
       style={{ width: buildingPanelWidthCss }}
     >
-      {buildingId !== null && (
-        <button
-          type="button"
-          aria-label="건물 선택 해제"
-          onClick={clear}
-          className="absolute right-4 top-3 z-10 flex h-10 w-10 items-center justify-center bg-surface text-foreground-muted hover:text-foreground"
-        >
-          <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
-        </button>
-      )}
+      <button
+        type="button"
+        aria-label="건물 선택 해제"
+        onClick={handleClose}
+        className="absolute right-4 top-3 z-10 flex h-10 w-10 items-center justify-center bg-surface text-foreground-muted hover:text-foreground"
+      >
+        <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
+      </button>
 
       <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
-        {buildingId === null && <PanelStateMessage variant="empty" titleRef={emptyTitleRef} />}
+        {reportDetailSlot}
 
-        {buildingId !== null && reportDetailSlot}
-
-        {buildingId !== null && !reportDetailSlot && (
+        {!reportDetailSlot && (
           <>
             {isPending && !insight && <PanelSkeleton />}
             {isError && !insight && (
-              <PanelStateMessage variant="error" description={errorMessage(error)} onRetry={() => refetch()} />
+              <PanelStateMessage description={errorMessage(error)} onRetry={() => refetch()} />
             )}
             {insight && (
               <>

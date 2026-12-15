@@ -50,13 +50,15 @@ export function createOlLayer(def: DrawableMapLayer, options: CreateOlLayerOptio
             new XyzLayer({
               url: region.tile_url,
               attributions: region.attribution ?? attributions,
+              // max_zoom은 레이어를 숨기는 데 안 쓴다(확대하면 사라지던 문제) — 타일 요청
+              // 상한으로만 써서, 그 줌을 넘으면 OL이 마지막 유효 줌 타일을 늘려 보여준다.
+              sourceMaxZoom: def.max_zoom ?? undefined,
               slug: def.slug,
             }),
         ),
         zIndex: options.zIndex,
         opacity: def.opacity,
         minZoom: toOlMinZoom(def.min_zoom),
-        maxZoom: def.max_zoom ?? undefined,
         properties: { slug: def.slug },
       });
     case 'wms':

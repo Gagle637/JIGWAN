@@ -5,11 +5,7 @@ import { useFloatingPanelStore } from '@/stores/floatingPanelStore';
 
 import { LayerPanelList } from './LayerPanelList';
 
-interface LayerControlProps {
-  currentCrimeGrade: number | null;
-}
-
-export function LayerControl({ currentCrimeGrade }: LayerControlProps) {
+export function LayerControl() {
   const isOpen = useFloatingPanelStore((state) => state.openPanel === 'layers');
   const togglePanel = useFloatingPanelStore((state) => state.togglePanel);
 
@@ -17,7 +13,7 @@ export function LayerControl({ currentCrimeGrade }: LayerControlProps) {
     <div className="absolute top-14 left-4 z-20">
       {isOpen && (
         <FloatPanel className="absolute top-full left-0 mt-2">
-          <LayerPanelList currentCrimeGrade={currentCrimeGrade} />
+          <LayerPanelList />
         </FloatPanel>
       )}
       <Button

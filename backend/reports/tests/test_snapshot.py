@@ -208,3 +208,254 @@ def test_demo_report_input_also_gets_area_share_pct_without_db_access():
     result = snapshot.build_demo_report_input(fake_insight)
 
     assert 0.0 <= result["change"]["area_share_pct"] <= 100.0
+
+
+# ---- v5(계획 승인 메시지 2026-12-18): interp 섹션 + 신규 real 필드는 version == "v5"일 때만 ----
+
+
+def _v5_fake_response(**overrides):
+    defaults = {
+        "radius_geometry": _FAKE_RADIUS_GEOMETRY,
+        "green": {"ratio_pct": 10.0, "region_avg_pct": 20.0, "diff_pp": -10.0},
+        "change": {"total_area_m2": 0.0, "areas": []},
+        "crime": {"max_grad": 3, "near_grad": 3},
+        "trades": None,
+    }
+    defaults.update(overrides)
+    return defaults
+
+
+def test_v3_v4_report_input_key_lists_match_current_v4_shape(monkeypatch):
+    """v3·v4 입력엔 interp·신규 real 필드가 전혀 없어야 한다 — 바이트 단위 동일성이
+    아니라 각 섹션의 키 목록이 v4 기준과 같은지로 본다(계획 승인 메시지 2026-12-18 1번)."""
+    fake_response = _v5_fake_response(
+        green={"ratio_pct": 10.0, "region_avg_pct": 20.0, "diff_pp": -10.0},
+        trades={"count": 24, "monthly": _trend_monthly([400.0] * 12, [500.0] * 12)},
+    )
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    for version in (None, "v3", "v4", "demo"):
+        result = snapshot.build_report_input(object(), 500, version=version)
+
+        assert "interp" not in result
+        assert set(result["green"].keys()) == {
+            "ratio_pct",
+            "region_avg_pct",
+            "diff_pp",
+            "diff_pp_abs",
+            "diff_direction",
+        }
+        assert set(result["change"].keys()) == {"total_area_m2", "areas", "area_share_pct"}
+        trades_keys = set(result["trades"].keys())
+        assert trades_keys == {
+            "count",
+            "monthly",
+            "radius_m",
+            "latest_ym",
+            "latest_median_price_per_m2",
+            "latest_count",
+            "prior_window_avg_price_per_m2",
+            "recent_window_avg_price_per_m2",
+            "trend_diff_per_m2",
+            "trend_diff_pct",
+            "trend_direction",
+        }
+
+
+def test_v5_report_input_adds_interp_section(monkeypatch):
+    fake_response = _v5_fake_response()
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    result = snapshot.build_report_input(object(), 500, version="v5")
+
+    assert "interp" in result
+    assert "green_vs_region" in result["interp"]
+
+
+def test_v5_change_keeps_nearest_fields_non_v5_strips_them(monkeypatch):
+    fake_response = _v5_fake_response(
+        change={
+            "total_area_m2": 0.0,
+            "areas": [],
+            "nearest_distance_m": 42.0,
+            "nearest_area_m2": 5.0,
+        }
+    )
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    v5_result = snapshot.build_report_input(object(), 500, version="v5")
+    v4_result = snapshot.build_report_input(object(), 500, version="v4")
+
+    assert v5_result["change"]["nearest_distance_m"] == 42.0
+    assert v5_result["change"]["nearest_area_m2"] == 5.0
+    assert "nearest_distance_m" not in v4_result["change"]
+    assert "nearest_area_m2" not in v4_result["change"]
+
+
+def test_green_yoy_fields_use_same_season_year_minus_1_entry():
+    """작년 "같은 계절"을 정확히 찾아 그 ratio_pct로 diff를 낸다(계획 승인 메시지
+    2026-12-18 4번) — 연도만 다르고 계절이 다른 항목은 무시해야 한다."""
+    green = {
+        "series": [
+            {"year": 2023, "season": "summer", "ratio_pct": 30.0},
+            {"year": 2024, "season": "winter", "ratio_pct": 5.0},  # 계절 다름(함정)
+            {"year": 2024, "season": "summer", "ratio_pct": 20.0},
+            {"year": 2025, "season": "summer", "ratio_pct": 10.0},
+        ]
+    }
+
+    snapshot._add_green_yoy_fields(green)
+
+    assert green["yoy_diff_pp"] == -10.0
+    assert green["yoy_diff_pp_abs"] == 10.0
+    assert green["yoy_diff_direction"] == "감소"
+
+
+def test_green_yoy_fields_omitted_when_no_matching_prior_season():
+    green = {
+        "series": [
+            {"year": 2024, "season": "winter", "ratio_pct": 5.0},
+            {"year": 2025, "season": "summer", "ratio_pct": 10.0},
+        ]
+    }
+
+    snapshot._add_green_yoy_fields(green)
+
+    assert "yoy_diff_pp" not in green
+
+
+def test_trades_volume_fields_added_only_for_v5():
+    monthly = _trend_monthly([400.0] * 12, [500.0] * 12)
+    trades_v5 = {"count": 24, "monthly": copy.deepcopy(monthly)}
+    trades_v4 = {"count": 24, "monthly": copy.deepcopy(monthly)}
+
+    snapshot._add_trades_derived_fields(trades_v5, "v5")
+    snapshot._add_trades_derived_fields(trades_v4, "v4")
+
+    assert "volume_trend_direction" not in trades_v4
+    assert trades_v5["volume_trend_direction"] in ("증가", "감소", "보합")
+    assert trades_v5["volume_prior_count"] == 12
+    assert trades_v5["volume_recent_count"] == 12
+
+
+def test_trades_volume_direction_flat_under_threshold():
+    prior = _trend_half([(100.0, 10), (100.0, 10), (100.0, 10)])  # 합계 30
+    recent = _trend_half([(100.0, 11), (100.0, 11), (100.0, 11)])  # 합계 33
+    trades = {"count": 63, "monthly": prior + recent}
+
+    snapshot._add_trades_volume_fields(trades)
+
+    # (33-30)/30 = 10% < VOLUME_FLAT_THRESHOLD_PCT(15%)
+    assert trades["volume_trend_direction"] == "보합"
+
+
+def test_interp_green_vs_region_fragment_text_and_keys():
+    fragments = snapshot._build_interp_section(
+        {"green": {"diff_direction": "낮음", "diff_pp_abs": 10.0}}
+    )
+
+    assert fragments["green_vs_region"]["keys"] == [
+        "green.ratio_pct",
+        "green.region_avg_pct",
+        "green.diff_pp_abs",
+    ]
+    assert "{{green.ratio_pct}}" in fragments["green_vs_region"]["text"]
+
+
+def test_interp_green_vs_region_text_names_region_avg_as_forest_included():
+    """region_avg_pct는 산림 포함 시·구 전체 평균이라 "같은 지역의 다른 곳보다"라고
+    하면 비교 대상을 틀리게 말한다 — 비교 기준을 그대로 밝힌다(사용자 지시
+    2026-12-18, 빈도와 무관하게 고침)."""
+    low = snapshot._build_interp_section({"green": {"diff_direction": "낮음", "diff_pp_abs": 10.0}})
+    high = snapshot._build_interp_section({"green": {"diff_direction": "높음", "diff_pp_abs": 10.0}})
+
+    assert low["green_vs_region"]["text"] == (
+        "녹지율이 {{green.ratio_pct}}로 산림을 포함한 시·구 전체 평균 "
+        "{{green.region_avg_pct}}보다 {{green.diff_pp_abs}} 낮아요."
+    )
+    assert high["green_vs_region"]["text"] == (
+        "녹지율이 {{green.ratio_pct}}로 산림을 포함한 시·구 전체 평균 "
+        "{{green.region_avg_pct}}보다도 {{green.diff_pp_abs}} 높아, 녹지가 많은 편이에요."
+    )
+    assert "같은 지역의 다른 곳보다" not in low["green_vs_region"]["text"]
+
+
+def test_interp_green_yoy_fragment_requires_min_diff():
+    below_threshold = snapshot._build_interp_section(
+        {"green": {"yoy_diff_direction": "감소", "yoy_diff_pp": -2.0}}
+    )
+    above_threshold = snapshot._build_interp_section(
+        {"green": {"yoy_diff_direction": "감소", "yoy_diff_pp": -10.0}}
+    )
+
+    assert "green_yoy" not in below_threshold
+    assert "green_yoy" in above_threshold
+
+
+def test_interp_change_nearest_fragment_requires_within_max_distance():
+    near = snapshot._build_interp_section({"change": {"nearest_distance_m": 50.0}})
+    far = snapshot._build_interp_section({"change": {"nearest_distance_m": 450.0}})
+
+    assert "change_nearest" in near
+    assert "change_nearest" not in far
+
+
+def test_interp_risk_high_crime_grade_uses_near_grad_level():
+    fragments = snapshot._build_interp_section(
+        {"crime": {"near_grad_level": "고등급"}}
+    )
+
+    assert "risk_high_crime_grade" in fragments
+
+
+def test_interp_risk_change_present_requires_share_threshold():
+    below = snapshot._build_interp_section({"change": {"area_share_pct": 5.0}})
+    above = snapshot._build_interp_section({"change": {"area_share_pct": 15.0}})
+
+    assert "risk_change_present" not in below
+    assert "risk_change_present" in above
+
+
+def test_interp_green_change_timing_requires_yoy_decrease_and_recent_change_area():
+    fragments = snapshot._build_interp_section(
+        {
+            "green": {"yoy_diff_direction": "감소", "yoy_diff_pp": -10.0},
+            "change": {"areas": [{"period": "1y"}]},
+        }
+    )
+
+    assert "green_change_timing" in fragments
+    assert "green_yoy" in fragments
+
+
+def test_interp_green_change_timing_absent_when_no_recent_change_area():
+    fragments = snapshot._build_interp_section(
+        {
+            "green": {"yoy_diff_direction": "감소", "yoy_diff_pp": -10.0},
+            "change": {"areas": [{"period": "3y"}]},
+        }
+    )
+
+    assert "green_change_timing" not in fragments
+
+
+def test_interp_change_share_off_when_rounds_to_zero():
+    """area_share_pct가 0.0%로 반올림되면(개발 징후 구역 자체가 없어도 change 섹션은
+    항상 있다) "0.0%를 차지해요"라는 무의미한 문장을 안 만든다(사용자 지시
+    2026-12-18 3번)."""
+    zero = snapshot._build_interp_section({"change": {"area_share_pct": 0.0}})
+    nonzero = snapshot._build_interp_section({"change": {"area_share_pct": 1.6}})
+
+    assert "change_share" not in zero
+    assert "change_share" in nonzero
+
+
+def test_interp_trades_volume_trend_flat_text():
+    fragments = snapshot._build_interp_section(
+        {"trades": {"volume_trend_direction": "보합"}}
+    )
+
+    assert fragments["trades_volume_trend"]["text"] == (
+        "거래 건수는 그 전 12개월 {{trades.volume_prior_count}}, 최근 12개월 "
+        "{{trades.volume_recent_count}}로 비슷한 수준이에요."
+    )

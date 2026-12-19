@@ -18,7 +18,7 @@ import re
 
 from crime.radius_stats import HIGH_GRAD_THRESHOLD
 
-from .jsonpath import lookup_path
+from .jsonpath import MISSING, lookup_path
 
 PLACEHOLDER_PATTERN = re.compile(r"\{\{\s*([A-Za-z0-9_.]+)\s*\}\}")
 
@@ -346,7 +346,10 @@ def _duplicate_unit_consumed_length(rest: str, unit: str) -> int | None:
     return consumed
 
 
-def render_text(text: str, input_snapshot: dict) -> str:
+_INTERP_DOUBLE_STOP_PATTERN = re.compile(r"^\s*\.")
+
+
+def _substitute_single_level(text: str, input_snapshot: dict, *, resolve_interp: bool) -> str:
     """자리 표시 키가 전부 존재·non-null임을 검증기가 이미 확인했다는 전제로 치환한다.
 
     자리 표시 바로 뒤에 그 값과 같은 단위(만원/㎡·%p·%·㎡·등급·년·개월·m·건)를 띄어쓰기를
@@ -363,12 +366,43 @@ def render_text(text: str, input_snapshot: dict) -> str:
     자리 표시 바로 뒤에 괄호 설명이 오고 그 뒤에 조사가 붙는 경우("{{crime.max_grad}}(반경
     전체)와" → "9등급(반경 전체)와")도, 괄호 안 글자가 아니라 괄호 앞 값("9등급")의 받침
     으로 판단한다(계획 승인 메시지 2026-12-16 3번) — 괄호 설명 자체는 그대로 두고 그 뒤
-    조사만 고친다."""
+    조사만 고친다.
+
+    resolve_interp=True일 때만 interp.* 키를 그 조각의 text로 바꾸고, 그 안의(비-interp)
+    자리 표시를 resolve_interp=False로 딱 한 단계만 더 치환한다(v5, 계획 승인 메시지
+    2026-12-18 2번) — resolve_interp=False에서 만난 interp.* 참조는 중첩을 막기 위해
+    손대지 않고 그대로 둔다(애초에 조각 글 안에 interp.* 참조를 넣지 않게 설계했으니
+    실제로는 걸릴 일이 없는 방어 코드)."""
     pieces: list[str] = []
     pos = 0
     for match in PLACEHOLDER_PATTERN.finditer(text):
+        if match.start() < pos:
+            continue
         pieces.append(text[pos : match.start()])
         key = match.group(1)
+
+        if key.startswith("interp."):
+            pos = match.end()
+            if not resolve_interp:
+                pieces.append(match.group(0))
+                continue
+            fragment = lookup_path(key, input_snapshot)
+            if fragment is MISSING or not isinstance(fragment, dict):
+                pieces.append(match.group(0))
+                continue
+            resolved = _substitute_single_level(
+                fragment["text"], input_snapshot, resolve_interp=False
+            )
+            pieces.append(resolved)
+            if resolved.endswith("."):
+                # v5 전용(계획 승인 메시지 2026-12-18 3번) — 조각 글 자체가 마침표로
+                # 끝나는데 모델이 그 뒤에 자기 마침표를 또 붙이면("요.." / "요. .") 하나로
+                # 줄인다. interp 조각이 없는 v3·v4에는 이 분기 자체가 안 걸린다.
+                dup = _INTERP_DOUBLE_STOP_PATTERN.match(text[pos:])
+                if dup:
+                    pos += dup.end()
+            continue
+
         formatted = format_value(key, lookup_path(key, input_snapshot))
         pieces.append(formatted)
         pos = match.end()
@@ -395,6 +429,10 @@ def render_text(text: str, input_snapshot: dict) -> str:
             pos += paren_len + consumed
     pieces.append(text[pos:])
     return "".join(pieces)
+
+
+def render_text(text: str, input_snapshot: dict) -> str:
+    return _substitute_single_level(text, input_snapshot, resolve_interp=True)
 
 
 # "데이터 없음" 상용구 — v4 프롬프트는 해요체("없어요")만 쓰게 하지만, v3 문구("없습니다")가
@@ -490,12 +528,69 @@ def drop_repeated_sentences(payload: dict, report_type: str) -> dict:
     return cleaned
 
 
-def build_evidence(raw_fields: list[tuple[str, int, str]]) -> list[dict]:
+def _text_without_repeated_interp_usages(text: str, seen: set[str]) -> str | None:
+    kept = []
+    for sentence in split_sentences(text):
+        stripped = sentence.strip()
+        if not stripped:
+            continue
+        interp_names = [key for key in extract_keys(stripped) if key.startswith("interp.")]
+        if any(name in seen for name in interp_names):
+            continue
+        seen.update(interp_names)
+        kept.append(stripped)
+    if not kept:
+        return None
+    return " ".join(kept)
+
+
+def drop_duplicate_interp_usages(payload: dict, report_type: str) -> dict:
+    """같은 {{interp.*}} 조각이 리포트 안에서 두 번 이상 쓰이면 먼저 쓰인 것만 남기고
+    뒤쪽 문장을 지운다(v5, 계획 승인 메시지 2026-12-18 2번) — 재시도 사유가 아니라 기계적
+    으로 고칠 수 있는 중복이라 drop_repeated_sentences와 같은 방식(필드 순서대로, 먼저
+    나온 쪽이 "원본")으로 렌더 단계에서 바로 고친다. 필드가 통째로 비면 "정보 없음"으로
+    채운다. render_text보다 먼저 불러야 한다 — {{interp.*}} 문자열이 아직 남아 있어야
+    extract_keys로 찾을 수 있다."""
+    cleaned = dict(payload)
+    seen: set[str] = set()
+
+    for field in _PRUNABLE_DEDUP_FIELDS.get(report_type, ()):
+        value = cleaned.get(field)
+        if isinstance(value, list):
+            new_list = []
+            for line in value:
+                deduped = _text_without_repeated_interp_usages(line or "", seen)
+                if deduped is not None:
+                    new_list.append(deduped)
+            cleaned[field] = new_list
+        else:
+            deduped = _text_without_repeated_interp_usages(value or "", seen)
+            cleaned[field] = deduped if deduped is not None else "정보 없음"
+    return cleaned
+
+
+def build_evidence(
+    raw_fields: list[tuple[str, int, str]], input_snapshot: dict | None = None
+) -> list[dict]:
     """raw_fields: (section, index, 자리 표시가 남은 원문) 목록. 자리 표시가 없는 문장
-    (예: "정보 없음")은 근거가 없으니 evidence에 넣지 않는다."""
+    (예: "정보 없음")은 근거가 없으니 evidence에 넣지 않는다.
+
+    interp.* 자리 표시는 그 자체가 real 데이터 키가 아니라, 그 조각이 담고 있는 keys
+    목록을 대신 근거로 쓴다(v5, design/plans/report-v5.md §4 — 정적 매핑 테이블 없이 조각
+    자신의 keys를 그대로 읽는다)."""
     evidence = []
     for section, index, text in raw_fields:
-        keys = extract_keys(text)
+        keys: list[str] = []
+        for key in extract_keys(text):
+            if key.startswith("interp.") and input_snapshot is not None:
+                fragment = lookup_path(key, input_snapshot)
+                if isinstance(fragment, dict):
+                    for fragment_key in fragment.get("keys") or []:
+                        if fragment_key not in keys:
+                            keys.append(fragment_key)
+                    continue
+            if key not in keys:
+                keys.append(key)
         if keys:
             evidence.append({"section": section, "index": index, "keys": keys})
     return evidence
@@ -509,9 +604,13 @@ def finalize_report_payload(
     버린다 — 스키마가 통과시켰어도 쓰지 않는다.
 
     version="v4"일 때만 drop_repeated_sentences로 반복 문장을 먼저 지운다 — v3는 living_
-    view·investment_view가 summary를 그대로 옮겨 적어도 되는 설계라 적용하면 안 된다."""
+    view·investment_view가 summary를 그대로 옮겨 적어도 되는 설계라 적용하면 안 된다.
+    version="v5"일 때는 drop_duplicate_interp_usages로 같은 interp 조각의 중복 사용을
+    먼저 지운다(v3·v4엔 interp 자체가 없어 해당 없음)."""
     if version == "v4":
         payload = drop_repeated_sentences(payload, report_type)
+    if version == "v5":
+        payload = drop_duplicate_interp_usages(payload, report_type)
 
     if report_type == "template":
         summary_lines = list(payload["summary_3lines"])
@@ -527,7 +626,7 @@ def finalize_report_payload(
             "living_view": render_text(payload["living_view"], input_snapshot),
             "investment_view": render_text(payload["investment_view"], input_snapshot),
             "risks": [render_text(line, input_snapshot) for line in risk_lines],
-            "evidence": build_evidence(raw_fields),
+            "evidence": build_evidence(raw_fields, input_snapshot),
             "raw_template": {
                 "summary_3lines": summary_lines,
                 "living_view": payload["living_view"],
@@ -541,6 +640,6 @@ def finalize_report_payload(
         "title": render_text(payload["title"], input_snapshot),
         "answer": render_text(payload["answer"], input_snapshot),
         "limitations": list(payload.get("limitations") or []),
-        "evidence": build_evidence(raw_fields),
+        "evidence": build_evidence(raw_fields, input_snapshot),
         "raw_template": {"title": payload["title"], "answer": payload["answer"]},
     }

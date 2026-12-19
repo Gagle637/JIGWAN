@@ -356,3 +356,176 @@ def test_finalize_report_payload_v3_does_not_drop_repeated_sentence():
 
     assert result["living_view"] == "녹지율은 23.4%입니다."
     assert result["investment_view"] == "녹지율은 23.4%입니다."
+
+
+# ---- v5(계획 승인 메시지 2026-12-18): interp 치환은 정확히 한 단계, 중복 조각 제거,
+# 겹친 마침표 교정, evidence의 interp keys 위임 ----
+
+
+def test_render_text_resolves_interp_fragment_one_level():
+    text = "{{interp.green_vs_region}}"
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 지역 평균보다 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        },
+        "green": {"ratio_pct": 23.4},
+    }
+
+    result = placeholders.render_text(text, input_snapshot)
+
+    assert result == "녹지율이 23.4%로 지역 평균보다 낮은 편이에요."
+
+
+def test_render_text_does_not_resolve_nested_interp_reference():
+    """조각 글 안에 또 다른 {{interp.*}} 참조가 있어도(설계상 없어야 하지만) 한 단계만
+    치환하고 중첩은 손대지 않는다(계획 승인 메시지 2026-12-18 2번)."""
+    text = "{{interp.outer}}"
+    input_snapshot = {
+        "interp": {
+            "outer": {"text": "바깥 글 {{interp.inner}} 그대로.", "keys": []},
+            "inner": {"text": "안쪽 글.", "keys": []},
+        }
+    }
+
+    result = placeholders.render_text(text, input_snapshot)
+
+    assert result == "바깥 글 {{interp.inner}} 그대로."
+
+
+def test_render_text_leaves_placeholder_when_interp_fragment_missing():
+    result = placeholders.render_text("{{interp.green_yoy}}", {"interp": {}})
+
+    assert result == "{{interp.green_yoy}}"
+
+
+def test_render_text_fixes_particle_inside_resolved_interp_fragment():
+    text = "{{interp.risk_high_crime_grade}}"
+    input_snapshot = {
+        "interp": {
+            "risk_high_crime_grade": {
+                "text": "건물 50m 이내 최고 등급이 {{crime.near_grad}}로, 확인해 볼 만해요.",
+                "keys": ["crime.near_grad"],
+            }
+        },
+        "crime": {"near_grad": 9},
+    }
+
+    result = placeholders.render_text(text, input_snapshot)
+
+    assert result == "건물 50m 이내 최고 등급이 9등급으로, 확인해 볼 만해요."
+
+
+def test_render_text_collapses_double_period_after_interp_fragment():
+    input_snapshot = {
+        "interp": {"green_yoy": {"text": "녹지율이 많이 줄었어요.", "keys": []}}
+    }
+
+    assert (
+        placeholders.render_text("{{interp.green_yoy}}.", input_snapshot)
+        == "녹지율이 많이 줄었어요."
+    )
+    assert (
+        placeholders.render_text("{{interp.green_yoy}} .", input_snapshot)
+        == "녹지율이 많이 줄었어요."
+    )
+
+
+def test_render_text_keeps_single_period_when_model_does_not_duplicate():
+    input_snapshot = {
+        "interp": {"green_yoy": {"text": "녹지율이 많이 줄었어요.", "keys": []}}
+    }
+
+    result = placeholders.render_text("{{interp.green_yoy}} 다음 문장이에요.", input_snapshot)
+
+    assert result == "녹지율이 많이 줄었어요. 다음 문장이에요."
+
+
+def test_build_evidence_uses_interp_fragment_keys():
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {"text": "...", "keys": ["green.ratio_pct", "green.diff_pp_abs"]}
+        }
+    }
+
+    evidence = placeholders.build_evidence(
+        [("living", 0, "{{interp.green_vs_region}}")], input_snapshot
+    )
+
+    assert evidence == [
+        {"section": "living", "index": 0, "keys": ["green.ratio_pct", "green.diff_pp_abs"]}
+    ]
+
+
+def test_drop_duplicate_interp_usages_drops_second_occurrence():
+    payload = {
+        "living_view": "{{interp.green_vs_region}}",
+        "investment_view": "{{interp.trades_price_trend}}",
+        "risks": ["{{interp.green_vs_region}} 추가 문장이에요."],
+    }
+
+    result = placeholders.drop_duplicate_interp_usages(payload, "template")
+
+    assert result["living_view"] == "{{interp.green_vs_region}}"
+    assert result["investment_view"] == "{{interp.trades_price_trend}}"
+    # risks는 목록 필드라 drop_repeated_sentences와 같은 방식으로 지워진 항목만 빠지고
+    # 빈 배열 자체는 유효한 값으로 남는다("정보 없음"으로 채우는 건 문자열 필드일 때뿐).
+    assert result["risks"] == []
+
+
+def test_drop_duplicate_interp_usages_is_noop_without_duplicates():
+    payload = {
+        "living_view": "{{interp.green_vs_region}}",
+        "investment_view": "{{interp.trades_price_trend}}",
+        "risks": ["평범한 문장이에요."],
+    }
+
+    result = placeholders.drop_duplicate_interp_usages(payload, "template")
+
+    assert result == payload
+
+
+def test_finalize_report_payload_v5_drops_duplicate_interp_before_rendering():
+    payload = {
+        "summary_3lines": ["요약 1.", "요약 2.", "요약 3."],
+        "living_view": "{{interp.green_vs_region}}",
+        "investment_view": "{{interp.green_vs_region}} 추가 설명이에요.",
+        "risks": [],
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        },
+        "green": {"ratio_pct": 23.4},
+    }
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template", version="v5")
+
+    assert result["living_view"] == "녹지율이 23.4%로 낮은 편이에요."
+    assert result["investment_view"] == "정보 없음"
+    assert {"section": "living", "index": 0, "keys": ["green.ratio_pct"]} in result["evidence"]
+
+
+def test_finalize_report_payload_v4_does_not_drop_duplicate_interp():
+    """interp은 v5 전용이라 v4 입력엔 애초에 {{interp.*}} 자체가 없다 — version="v4"일 때
+    drop_duplicate_interp_usages를 부르지 않는지 확인한다(그래도 interp 키가 섞여 들어와도
+    아무 일도 안 생겨야 한다는 뜻은 아니고, 단지 그 분기가 안 걸린다는 뜻)."""
+    payload = {
+        "summary_3lines": ["요약 1.", "요약 2.", "요약 3."],
+        "living_view": "녹지율은 {{green.ratio_pct}}예요.",
+        "investment_view": "녹지율은 {{green.ratio_pct}}예요.",
+        "risks": [],
+    }
+    input_snapshot = {"green": {"ratio_pct": 23.4}}
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template", version="v4")
+
+    # v4는 drop_repeated_sentences(문장 중복 제거)만 거친다 — 같은 문장이 반복되므로
+    # investment_view는 그 교정으로 "정보 없음"이 된다(drop_duplicate_interp_usages가
+    # 아니라 drop_repeated_sentences가 한 일).
+    assert result["investment_view"] == "정보 없음"

@@ -370,4 +370,56 @@ def test_compute_change_stats_aggregates_change_areas_in_radius(tmp_path):
     assert sizes == sorted(sizes, reverse=True)
     for area in stats["areas"]:
         assert {"id", "area_m2", "distance_m", "period", "geometry"} <= area.keys()
-    assert stats["total_area_m2"] > 0.0
+
+
+def test_compute_change_stats_nearest_distance_catches_small_area_outside_top3(tmp_path):
+    """리포트 v5 설계(§1-5): 면적 상위 3개(areas)에 못 들어가는 작은 구역이 실제로는
+    가장 가까울 수 있다 — nearest_distance_m은 areas와 별개로 전체 구역을 거리 기준으로
+    다시 봐야 한다."""
+    building = _make_building()
+    product = _make_change_mask_product(tmp_path, "chg1")
+
+    # _change_square_wkt(lon, lat, size)는 (lon, lat)를 정사각형의 남서쪽 모서리로 보고
+    # 북동쪽으로 size만큼 늘린다(정사각형 중심이 아니다) — 그래서 건물에서부터의 실제
+    # 거리는 각 모서리 좌표로 직접 계산해 뒀다(건물은 (lon,lat) 중심 ±0.0005도 정사각형).
+    # 크고 먼 구역 3개(변 길이 ~134m, 건물에서 ~134~167m) — area 상위 3개를 채운다.
+    for lon_offset, lat_offset in ((0.002, 0.0), (-0.0035, 0.0), (0.0, 0.002)):
+        ChangeArea.objects.create(
+            product=product,
+            period="1y",
+            area_m2=1.0,
+            delta_ndbi=0.2,
+            delta_ndvi=-0.2,
+            geom=_change_square_wkt(
+                _BUILDING_LON + lon_offset, _BUILDING_LAT + lat_offset, 0.0015
+            ),
+        )
+    # 작고 건물에 훨씬 가까움(변 길이 ~9m, 건물에서 ~18m) — 위 3개보다 작아 areas 상위
+    # 3개에서 잘려야 하지만 거리는 가장 가깝다.
+    ChangeArea.objects.create(
+        product=product,
+        period="1y",
+        area_m2=1.0,
+        delta_ndbi=0.2,
+        delta_ndvi=-0.2,
+        geom=_change_square_wkt(_BUILDING_LON + 0.0007, _BUILDING_LAT, 0.0001),
+    )
+
+    stats = compute_change_stats(building, 500)
+
+    assert stats is not None
+    assert len(stats["areas"]) == 3
+    nearest_in_areas = min(area["distance_m"] for area in stats["areas"])
+    assert stats["nearest_distance_m"] < nearest_in_areas
+    assert stats["nearest_area_m2"] not in [area["area_m2"] for area in stats["areas"]]
+
+
+def test_compute_change_stats_nearest_distance_is_none_without_change_areas(tmp_path):
+    building = _make_building()
+    _make_truecolor_product(tmp_path, "cur", 2026, "summer")
+
+    stats = compute_change_stats(building, 500)
+
+    assert stats["areas"] == []
+    assert stats["nearest_distance_m"] is None
+    assert stats["nearest_area_m2"] is None

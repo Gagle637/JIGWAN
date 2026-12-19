@@ -9,6 +9,7 @@ from buildings.insight import ALLOWED_RADIUS_M
 from buildings.models import Building
 from reports.generation import MAX_ATTEMPTS, ReportGenerationFailed, run_generation
 from reports.llm_client import ChatCompletionResult
+from reports.prompts import version_for
 from reports.snapshot import build_report_input
 
 REASONING_CHOICES = ("low", "medium", "high")
@@ -58,7 +59,8 @@ class Command(BaseCommand):
         if report_type == "custom" and not (prompt and prompt.strip()):
             raise CommandError("--type custom은 --prompt가 필요합니다.")
 
-        input_snapshot = build_report_input(building, options["radius_m"])
+        version = options["prompt_version"] or version_for(report_type)
+        input_snapshot = build_report_input(building, options["radius_m"], version=version)
         fake_report = SimpleNamespace(
             id=None,
             report_type=report_type,

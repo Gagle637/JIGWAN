@@ -19,6 +19,14 @@ TREND_HALF_MONTHS = TRADES_MONTHS // 2  # 12
 TREND_MIN_MONTHS_WITH_TRADES = 3  # 각 구간에 거래 있는 달이 이보다 적으면 추세를 안 낸다
 TREND_FLAT_THRESHOLD_PCT = 1.0  # |변화율|이 이보다 작으면 "보합"
 
+# v5 설계(design/plans/report-v5.md §2, 대전 건물 표본 실측 근거) — interp 섹션 전용
+# 기준값. 전부 version == "v5"일 때만 쓰인다.
+GREEN_YOY_MIN_DIFF_PP = 5.0  # 작년 같은 계절 대비 |증감|이 이보다 작으면 노이즈로 본다
+NEAREST_CHANGE_MAX_M = 100.0  # 이보다 가까운 개발 징후 구역만 "가깝다"로 본다
+CHANGE_SHARE_RISK_PCT = 10.0  # risks에서 "확인해 볼 만큼 넓다"의 기준
+CRIME_HIGH_SHARE_NOTABLE_PCT = 10.0  # 주의구간 중 고등급 비중이 "적지 않다"의 기준
+VOLUME_FLAT_THRESHOLD_PCT = 15.0  # 거래량 |변화율|이 이보다 작으면 "보합"
+
 # radius_geometry(버퍼 폴리곤, EPSG:4326)를 위성 COG와 같은 EPSG:32652로 재투영해 면적을
 # 구한다 — PostGIS에 새 쿼리를 보내지 않고(데모 모드엔 실제 DB building row가 없어 쿼리를
 # 보낼 수 없다) 이미 응답에 있는 geometry만으로 계산한다. UTM 평면 면적은 PostGIS의
@@ -37,6 +45,30 @@ def _add_green_direction_fields(green: dict | None) -> None:
         green["diff_direction"] = "낮음"
     else:
         green["diff_direction"] = "같음"
+
+
+def _add_green_yoy_fields(green: dict | None) -> None:
+    """v5 전용(§1-5) — green.series(spec 5-2: 최신 계절 + 최근 3년 13계절, 연도·계절
+    오름차순 정렬)에서 최신 항목과 "계절이 같고 연도가 1 작은" 항목을 찾아 ratio_pct를
+    비교한다(계획 승인 메시지 2026-12-18 4번 — 비교 기준은 ratio_pct다)."""
+    series = (green or {}).get("series") or []
+    if len(series) < 2:
+        return
+    latest = series[-1]
+    prior = next(
+        (
+            item
+            for item in series[:-1]
+            if item["season"] == latest["season"] and item["year"] == latest["year"] - 1
+        ),
+        None,
+    )
+    if prior is None or latest["ratio_pct"] is None or prior["ratio_pct"] is None:
+        return
+    diff_pp = latest["ratio_pct"] - prior["ratio_pct"]
+    green["yoy_diff_pp"] = round(diff_pp, 1)
+    green["yoy_diff_pp_abs"] = round(abs(diff_pp), 1)
+    green["yoy_diff_direction"] = "증가" if diff_pp > 0 else ("감소" if diff_pp < 0 else "같음")
 
 
 def _weighted_avg_price_per_m2(months: list[dict]) -> float | None:
@@ -66,7 +98,33 @@ def _add_trades_trend_fields(trades: dict) -> None:
         trades["trend_direction"] = "상승" if pct_change > 0 else "하락"
 
 
-def _add_trades_derived_fields(trades: dict | None) -> None:
+def _summed_count(months: list[dict]) -> int | None:
+    traded = [m for m in months if m.get("median_price_per_m2") is not None]
+    if len(traded) < TREND_MIN_MONTHS_WITH_TRADES:
+        return None
+    return sum(m["count"] for m in traded)
+
+
+def _add_trades_volume_fields(trades: dict) -> None:
+    """v5 전용(§1-5) — 가격 추세(_add_trades_trend_fields)와 같은 24개월 반반 분할·
+    최소 거래 월수 게이트를 재사용해, 중위가 대신 거래 건수 합으로 추세를 낸다."""
+    monthly = trades.get("monthly") or []
+    prior_count = _summed_count(monthly[:TREND_HALF_MONTHS])
+    recent_count = _summed_count(monthly[TREND_HALF_MONTHS:])
+    if prior_count is None or recent_count is None or prior_count == 0:
+        return
+    pct_change = (recent_count - prior_count) / prior_count * 100
+    trades["volume_prior_count"] = prior_count
+    trades["volume_recent_count"] = recent_count
+    trades["volume_trend_diff_count"] = abs(recent_count - prior_count)
+    trades["volume_trend_diff_pct"] = round(abs(pct_change), 1)
+    if abs(pct_change) < VOLUME_FLAT_THRESHOLD_PCT:
+        trades["volume_trend_direction"] = "보합"
+    else:
+        trades["volume_trend_direction"] = "증가" if pct_change > 0 else "감소"
+
+
+def _add_trades_derived_fields(trades: dict | None, version: str | None = None) -> None:
     if trades is None:
         return
     trades["radius_m"] = TRADES_RADIUS_M
@@ -77,6 +135,8 @@ def _add_trades_derived_fields(trades: dict | None) -> None:
             trades["latest_count"] = monthly["count"]
             break
     _add_trades_trend_fields(trades)
+    if version == "v5":
+        _add_trades_volume_fields(trades)
 
 
 def _radius_area_m2(radius_geometry: dict | None) -> float | None:
@@ -85,18 +145,26 @@ def _radius_area_m2(radius_geometry: dict | None) -> float | None:
     return transform(_TO_UTM52, shape(radius_geometry)).area
 
 
-def _add_change_derived_fields(change: dict | None, radius_area_m2: float | None) -> None:
+def _add_change_derived_fields(
+    change: dict | None, radius_area_m2: float | None, version: str | None = None
+) -> None:
     if change is None:
         return
     total_area_m2 = change.get("total_area_m2")
     if total_area_m2 is not None and radius_area_m2:
         change["area_share_pct"] = round(total_area_m2 / radius_area_m2 * 100, 1)
     areas = change.get("areas") or []
-    if not areas:
-        return
-    largest = areas[0]  # compute_change_stats가 area_within_radius_m2 내림차순으로 정렬해 둔다
-    change["largest_area_m2"] = largest["area_m2"]
-    change["largest_distance_m"] = largest["distance_m"]
+    if areas:
+        largest = areas[0]  # compute_change_stats가 area_within_radius_m2 내림차순 정렬
+        change["largest_area_m2"] = largest["area_m2"]
+        change["largest_distance_m"] = largest["distance_m"]
+
+    # nearest_distance_m·nearest_area_m2는 compute_change_stats(satellite 쪽)가 내는
+    # 값이라 insight API 응답에는 버전과 상관없이 이미 들어 있다 — 리포트 입력에서만
+    # v5가 아니면 뺀다(계획 승인 메시지 2026-12-18 1번).
+    if version != "v5":
+        change.pop("nearest_distance_m", None)
+        change.pop("nearest_area_m2", None)
 
 
 def _grad_level(grad: int | None) -> str | None:
@@ -120,11 +188,198 @@ def _add_crime_derived_fields(crime: dict | None) -> None:
         crime["near_grad_level"] = near_level
 
 
-def _add_derived_fields(snapshot: dict, radius_geometry: dict | None) -> dict:
+def _build_interp_section(snapshot: dict) -> dict:
+    """v5 전용(design/plans/report-v5.md §1-3·§1-4) — 조건이 맞는 해석 조각만 담는다.
+    조건이 안 맞으면 그 이름 자체가 없다. 각 조각은
+    {"text": 완성 문장(안에 real 자리 표시를 그대로 둘 수 있음), "keys": 근거로 쓸
+    real 키 목록}이다 — keys는 evidence가 그대로 가져다 쓴다(§4, 정적 매핑 없음)."""
+    fragments: dict[str, dict] = {}
+    green = snapshot.get("green") or {}
+    change = snapshot.get("change") or {}
+    crime = snapshot.get("crime") or {}
+    trades = snapshot.get("trades") or {}
+
+    # region_avg_pct는 산림을 포함한 시·구 전체 평균이라 "같은 지역의 다른 곳보다"라고
+    # 하면 비교 대상을 틀리게 말하게 된다 — 비교 기준을 "산림을 포함한 시·구 전체 평균"
+    # 으로 그대로 밝힌다(사용자 지시 2026-12-18, 빈도와 무관하게 고침).
+    diff_direction = green.get("diff_direction")
+    if diff_direction == "낮음" and green.get("diff_pp_abs") is not None:
+        fragments["green_vs_region"] = {
+            "text": (
+                "녹지율이 {{green.ratio_pct}}로 산림을 포함한 시·구 전체 평균 "
+                "{{green.region_avg_pct}}보다 {{green.diff_pp_abs}} 낮아요."
+            ),
+            "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+        }
+    elif diff_direction == "높음" and green.get("diff_pp_abs") is not None:
+        fragments["green_vs_region"] = {
+            "text": (
+                "녹지율이 {{green.ratio_pct}}로 산림을 포함한 시·구 전체 평균 "
+                "{{green.region_avg_pct}}보다도 {{green.diff_pp_abs}} 높아, 녹지가 많은 "
+                "편이에요."
+            ),
+            "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+        }
+
+    yoy_direction = green.get("yoy_diff_direction")
+    yoy_diff_pp = green.get("yoy_diff_pp")
+    if (
+        yoy_direction in ("증가", "감소")
+        and yoy_diff_pp is not None
+        and abs(yoy_diff_pp) >= GREEN_YOY_MIN_DIFF_PP
+    ):
+        verb = "늘었어요" if yoy_direction == "증가" else "줄었어요"
+        fragments["green_yoy"] = {
+            "text": "녹지율이 1년 전 같은 계절보다 {{green.yoy_diff_pp_abs}} " + verb + ".",
+            "keys": ["green.ratio_pct", "green.yoy_diff_pp_abs"],
+        }
+
+    # area_share_pct가 반올림으로 0.0%가 되면(개발 징후 구역 자체가 없는 건물도 change
+    # 섹션은 항상 있다 — compute_change_stats가 total_area_m2=0으로 채워 둔다) 조각을
+    # 끈다(사용자 지시 2026-12-18 3번 — "0.0%를 차지해요"는 아무 뜻도 전달하지 않는다).
+    area_share_pct = change.get("area_share_pct")
+    if area_share_pct is not None and area_share_pct > 0.0:
+        fragments["change_share"] = {
+            "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지해요.",
+            "keys": ["change.total_area_m2", "change.area_share_pct"],
+        }
+
+    nearest_distance_m = change.get("nearest_distance_m")
+    if nearest_distance_m is not None and nearest_distance_m <= NEAREST_CHANGE_MAX_M:
+        fragments["change_nearest"] = {
+            "text": (
+                "가장 가까운 개발 징후 구역은 건물에서 {{change.nearest_distance_m}} "
+                "거리로 가까이 있어요."
+            ),
+            "keys": ["change.nearest_distance_m"],
+        }
+
+    max_grad = crime.get("max_grad")
+    near_grad = crime.get("near_grad")
+    if max_grad is not None and near_grad is not None:
+        if max_grad == near_grad:
+            fragments["crime_grade_compare"] = {
+                "text": (
+                    "반경 전체 최고 등급과 건물 50m 이내 최고 등급이 {{crime.max_grad}}으로 "
+                    "같아요."
+                ),
+                "keys": ["crime.max_grad", "crime.near_grad"],
+            }
+        else:
+            fragments["crime_grade_compare"] = {
+                "text": (
+                    "반경 전체 최고 등급은 {{crime.max_grad}}이지만 건물 50m 이내 최고 "
+                    "등급은 {{crime.near_grad}}으로 더 낮아요."
+                ),
+                "keys": ["crime.max_grad", "crime.near_grad"],
+            }
+
+    high_share_pct = crime.get("high_share_pct")
+    if high_share_pct is not None and high_share_pct >= CRIME_HIGH_SHARE_NOTABLE_PCT:
+        fragments["crime_high_share"] = {
+            "text": (
+                "주의구간 중 고등급 구간이 차지하는 비중이 {{crime.high_share_pct}}로, "
+                "적지 않은 편이에요."
+            ),
+            "keys": ["crime.flagged_area_m2", "crime.high_share_pct"],
+        }
+
+    price_direction = trades.get("trend_direction")
+    if price_direction == "상승":
+        price_text = (
+            "실거래가가 최근 12개월 {{trades.recent_window_avg_price_per_m2}}로 그 전 "
+            "12개월 {{trades.prior_window_avg_price_per_m2}}보다 {{trades.trend_diff_per_m2}} "
+            "올랐어요."
+        )
+    elif price_direction == "하락":
+        price_text = (
+            "실거래가가 최근 12개월 {{trades.recent_window_avg_price_per_m2}}로 그 전 "
+            "12개월 {{trades.prior_window_avg_price_per_m2}}보다 {{trades.trend_diff_per_m2}} "
+            "내렸어요."
+        )
+    elif price_direction == "보합":
+        price_text = (
+            "실거래가가 최근 12개월 {{trades.recent_window_avg_price_per_m2}}로 그 전 "
+            "12개월 {{trades.prior_window_avg_price_per_m2}}와 거의 같아요."
+        )
+    else:
+        price_text = None
+    if price_text is not None:
+        fragments["trades_price_trend"] = {
+            "text": price_text,
+            "keys": [
+                "trades.recent_window_avg_price_per_m2",
+                "trades.prior_window_avg_price_per_m2",
+                "trades.trend_diff_per_m2",
+            ],
+        }
+
+    volume_direction = trades.get("volume_trend_direction")
+    if volume_direction == "증가":
+        volume_text = (
+            "거래 건수는 그 전 12개월 {{trades.volume_prior_count}}에서 최근 12개월 "
+            "{{trades.volume_recent_count}}으로 늘었어요."
+        )
+    elif volume_direction == "감소":
+        volume_text = (
+            "거래 건수는 그 전 12개월 {{trades.volume_prior_count}}에서 최근 12개월 "
+            "{{trades.volume_recent_count}}으로 줄었어요."
+        )
+    elif volume_direction == "보합":
+        volume_text = (
+            "거래 건수는 그 전 12개월 {{trades.volume_prior_count}}, 최근 12개월 "
+            "{{trades.volume_recent_count}}로 비슷한 수준이에요."
+        )
+    else:
+        volume_text = None
+    if volume_text is not None:
+        fragments["trades_volume_trend"] = {
+            "text": volume_text,
+            "keys": ["trades.volume_prior_count", "trades.volume_recent_count"],
+        }
+
+    if "green_yoy" in fragments and yoy_direction == "감소":
+        areas = change.get("areas") or []
+        if any(area.get("period") == "1y" for area in areas):
+            fragments["green_change_timing"] = {
+                "text": (
+                    "녹지율이 1년 전보다 뚜렷하게 줄었고, 비슷한 시기(최근 1년 비교 기준)에 "
+                    "개발 징후도 나타났어요. 두 가지가 같은 시기에 함께 관측됐다는 뜻일 뿐, "
+                    "한쪽이 다른 쪽의 원인이라는 뜻은 아니에요."
+                ),
+                "keys": ["green.yoy_diff_pp_abs", "change.total_area_m2"],
+            }
+
+    if crime.get("near_grad_level") == "고등급":
+        fragments["risk_high_crime_grade"] = {
+            "text": (
+                "건물 50m 이내 최고 등급이 {{crime.near_grad}}으로, 확인해 볼 만한 "
+                "수준이에요."
+            ),
+            "keys": ["crime.near_grad", "crime.near_grad_level"],
+        }
+
+    if area_share_pct is not None and area_share_pct >= CHANGE_SHARE_RISK_PCT:
+        fragments["risk_change_present"] = {
+            "text": (
+                "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지하고 "
+                "있어, 확인해 볼 만해요."
+            ),
+            "keys": ["change.area_share_pct"],
+        }
+
+    return fragments
+
+
+def _add_derived_fields(snapshot: dict, radius_geometry: dict | None, version: str | None = None) -> dict:
     _add_green_direction_fields(snapshot.get("green"))
-    _add_trades_derived_fields(snapshot.get("trades"))
-    _add_change_derived_fields(snapshot.get("change"), _radius_area_m2(radius_geometry))
+    if version == "v5":
+        _add_green_yoy_fields(snapshot.get("green"))
+    _add_trades_derived_fields(snapshot.get("trades"), version)
+    _add_change_derived_fields(snapshot.get("change"), _radius_area_m2(radius_geometry), version)
     _add_crime_derived_fields(snapshot.get("crime"))
+    if version == "v5":
+        snapshot["interp"] = _build_interp_section(snapshot)
     return snapshot
 
 
@@ -138,15 +393,15 @@ def _strip_sensitive_sections(snapshot: dict) -> dict:
     return snapshot
 
 
-def build_report_input(building, radius_m: int) -> dict:
+def build_report_input(building, radius_m: int, version: str | None = None) -> dict:
     snapshot = copy.deepcopy(get_insight_cached(building, radius_m))
     radius_geometry = snapshot.get("radius_geometry")
-    return _add_derived_fields(_strip_sensitive_sections(snapshot), radius_geometry)
+    return _add_derived_fields(_strip_sensitive_sections(snapshot), radius_geometry, version)
 
 
-def build_demo_report_input(insight_response: dict) -> dict:
+def build_demo_report_input(insight_response: dict, version: str | None = None) -> dict:
     """DEMO_MODE(13단계)용 — 이미 만들어진(데모) insight 응답에서 같은 섹션을 빼고 같은
     파생 필드를 더한다."""
     snapshot = copy.deepcopy(insight_response)
     radius_geometry = snapshot.get("radius_geometry")
-    return _add_derived_fields(_strip_sensitive_sections(snapshot), radius_geometry)
+    return _add_derived_fields(_strip_sensitive_sections(snapshot), radius_geometry, version)

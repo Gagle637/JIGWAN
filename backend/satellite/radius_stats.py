@@ -246,10 +246,18 @@ def compute_change_stats(building, radius_m: int) -> dict | None:
         for row in top_rows
     ]
 
+    # areas(면적 상위 3개, 지도 마커용)와 별개로 "가장 가까운 구역"은 거리 기준으로 전체
+    # rows를 다시 본다 — 면적이 작아 top_rows에서 잘린 구역이 실제로는 가장 가까울 수 있다
+    # (리포트 v5 설계: 400곳 표본에서 top-3-by-area 안에 진짜 최근접이 있던 경우는 절반뿐).
+    # 새 DB 쿼리가 아니라 이미 받아 둔 rows를 한 번 더 훑을 뿐이다.
+    nearest_row = min(rows, key=lambda r: r["distance_m"]) if rows else None
+
     product_ids = [p.id for p in truecolor_products] + change_product_ids
     return {
         "total_area_m2": round(total_area_m2, 1),
         "areas": areas,
+        "nearest_distance_m": round(nearest_row["distance_m"], 1) if nearest_row else None,
+        "nearest_area_m2": round(nearest_row["area_within_radius_m2"], 1) if nearest_row else None,
         "tiles": tiles,
         "product_ids": product_ids,
     }

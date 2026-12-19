@@ -139,15 +139,15 @@ class BuildingReportsView(APIView):
                 template_version="demo" if report_type == Report.ReportType.TEMPLATE else None,
                 prompt_version="demo" if report_type == Report.ReportType.CUSTOM else None,
                 user_prompt=prompt,
-                input_snapshot=build_demo_report_input(demo_insight),
+                input_snapshot=build_demo_report_input(demo_insight, version="demo"),
                 model="demo",
                 payload=demo_report,
                 status=Report.Status.READY,
             )
             return Response({"report_id": report.id, "status": report.status}, status=202)
 
-        input_snapshot = build_report_input(building, radius_m)
         version = version_for(report_type)
+        input_snapshot = build_report_input(building, radius_m, version=version)
         report = Report.objects.create(
             user=request.user,
             building=building,

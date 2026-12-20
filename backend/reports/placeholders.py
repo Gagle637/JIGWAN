@@ -435,6 +435,21 @@ def render_text(text: str, input_snapshot: dict) -> str:
     return _substitute_single_level(text, input_snapshot, resolve_interp=True)
 
 
+def interp_catalog_text(input_snapshot: dict) -> str:
+    """v5 프롬프트의 <<INTERP_CATALOG>> 자리에 넣을, 이 건물에서 조건이 맞아 켜진 조각만
+    보여주는 목록(design/plans/report-v5.md §7-1-1) — 조각 이름 + 숫자가 빠진 문장틀
+    (토큰 그대로) + 이 건물 기준 치환 후 글자 수. 조건이 안 맞아 snapshot["interp"]에
+    아예 없는 조각은 목록에도 없다 — 모델은 이 건물에서 실제로 쓸 수 있는 조각만 본다."""
+    fragments = input_snapshot.get("interp") or {}
+    if not fragments:
+        return "(이 입력에는 해석 조각이 없습니다)"
+    lines = []
+    for name, fragment in fragments.items():
+        rendered_length = len(render_text(fragment["text"], input_snapshot))
+        lines.append(f'- interp.{name}: "{fragment["text"]}" (치환 후 {rendered_length}자)')
+    return "\n".join(lines)
+
+
 # "데이터 없음" 상용구 — v4 프롬프트는 해요체("없어요")만 쓰게 하지만, v3 문구("없습니다")가
 # 섞여 나와도 근거 없는 해석이 아니라 데이터 없음으로 바로 인식되게 둘 다 인정한다(계획
 # 승인 메시지 2026-12-15). validator의 해석 필드 검사들과 아래 반복 문장 자동 교정이

@@ -529,3 +529,34 @@ def test_finalize_report_payload_v4_does_not_drop_duplicate_interp():
     # investment_view는 그 교정으로 "정보 없음"이 된다(drop_duplicate_interp_usages가
     # 아니라 drop_repeated_sentences가 한 일).
     assert result["investment_view"] == "정보 없음"
+
+
+# ---- v5(design/plans/report-v5.md §7-1-1, 사용자 지시 2026-12-19) — <<INTERP_CATALOG>>
+# 자리에 넣을 "이 건물에서 켜진 조각만" 목록 ----
+
+
+def test_interp_catalog_text_lists_only_available_fragments_with_rendered_length():
+    input_snapshot = {
+        "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1, "diff_pp_abs": 6.7},
+        "interp": {
+            "green_vs_region": {
+                "text": (
+                    "녹지율이 {{green.ratio_pct}}로 지역 평균 {{green.region_avg_pct}}보다 "
+                    "{{green.diff_pp_abs}} 낮아요."
+                ),
+                "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+            }
+        },
+    }
+
+    text = placeholders.interp_catalog_text(input_snapshot)
+
+    assert "interp.green_vs_region" in text
+    assert "{{green.ratio_pct}}" in text  # 문장틀 그대로(숫자가 아니라 토큰)
+    rendered_length = len(placeholders.render_text(input_snapshot["interp"]["green_vs_region"]["text"], input_snapshot))
+    assert f"{rendered_length}자" in text
+
+
+def test_interp_catalog_text_is_empty_notice_when_no_fragments():
+    assert placeholders.interp_catalog_text({"interp": {}}) == "(이 입력에는 해석 조각이 없습니다)"
+    assert placeholders.interp_catalog_text({}) == "(이 입력에는 해석 조각이 없습니다)"

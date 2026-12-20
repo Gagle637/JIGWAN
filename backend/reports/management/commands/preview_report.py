@@ -13,7 +13,7 @@ from reports.prompts import version_for
 from reports.snapshot import build_report_input
 
 REASONING_CHOICES = ("low", "medium", "high")
-PROMPT_VERSION_CHOICES = ("v1", "v2", "v3", "v4")
+PROMPT_VERSION_CHOICES = ("v1", "v2", "v3", "v4", "v5")
 
 
 class Command(BaseCommand):

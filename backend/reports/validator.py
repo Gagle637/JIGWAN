@@ -12,8 +12,15 @@ risks에 "문제없음"류 문장만 있지 않은지(_risks_no_concern_errors),
 문장에 서로 다른 주제(green·crime·trades·change)가 섞여 인과처럼 읽히지 않는지
 (_cross_topic_causal_errors)를 더 본다. 같은 문장이 여러 필드에 반복되는 것은 더 이상
 검증 실패가 아니다 — placeholders.finalize_report_payload(version="v4")가 렌더 단계에서
-뒤쪽 필드의 중복 문장을 지운다(계획 승인 메시지 2026-12-17 1번). 하나라도 걸리면 실패
-사유 목록을 돌려준다(빈 리스트면 통과)."""
+뒤쪽 필드의 중복 문장을 지운다(계획 승인 메시지 2026-12-17 1번). v5(design/plans/
+report-v5.md §7-2, 사용자 지시 2026-12-19)는 해석을 직접 쓰지 않고 조건이 맞을 때만
+존재하는 {{interp.*}} 조각으로만 말한다 — _validate_v3_core를 공유하되 방향·비교·보합
+검사 세 개는 안 걸고(_v5_placeholder_key_errors가 그 값을 애초에 자리 표시로 못 쓰게
+막아 그 실패 모드 자체가 안 생긴다) 비교·판단 어휘 금지(_judgment_vocabulary_errors)·
+필드별 허용 조각(_disallowed_field_fragment_errors)·필드별 최소 1개 조각
+(_min_one_fragment_errors)·조각 단독 문장(_fragment_standalone_sentence_errors)·해요체
+(스킵 포함)·_cross_topic_causal_errors를 더 본다. 하나라도 걸리면 실패 사유 목록을
+돌려준다(빈 리스트면 통과)."""
 import re
 
 import jsonschema
@@ -273,6 +280,39 @@ def _v3_placeholder_key_errors(key: str) -> list[str]:
             f"등급 구분 값 '{{{{{key}}}}}'는 자리 표시로 쓸 수 없습니다"
             "(그대로 끼워 넣으면 '고등급 아님으로 판단됩니다'처럼 어색해진다). "
             "등급 구분은 그 값에 맞는 자연스러운 말로 쓰고, 등급 자체는 *_grad 자리 표시로 쓴다."
+        ]
+    return []
+
+
+# v5(design/plans/report-v5.md §7-2) 전용 — interp 조각 "안에서만" 쓰는 비교·추세 계산값.
+# 접미사 패턴(leaf.endswith("_diff_pp_abs"))은 leaf가 "diff_pp_abs"인 green.diff_pp_abs를
+# 못 막는다("_diff_pp_abs"가 leaf보다 길어 애초에 매치가 성립하지 않는다) — 그래서 명시적
+# 키 집합을 쓴다(사용자 지시 2026-12-19 1번). reports/snapshot.py의 _add_green_direction_
+# fields·_add_green_yoy_fields·_add_trades_trend_fields·_add_trades_volume_fields가 만드는
+# 전체 계산값을 대조해 빠짐없이 추렸다 — *_direction은 이미 위에서 접미사로 막으므로 여기엔
+# 안 넣는다.
+_V5_INTERP_ONLY_KEYS = frozenset(
+    {
+        "green.diff_pp",
+        "green.diff_pp_abs",
+        "green.yoy_diff_pp",
+        "green.yoy_diff_pp_abs",
+        "trades.trend_diff_per_m2",
+        "trades.trend_diff_pct",
+        "trades.volume_trend_diff_count",
+        "trades.volume_trend_diff_pct",
+    }
+)
+
+
+def _v5_placeholder_key_errors(key: str) -> list[str]:
+    errors = _v3_placeholder_key_errors(key)  # 목록 칸 번호·_direction·_grad_level은 그대로
+    if errors:
+        return errors
+    if key in _V5_INTERP_ONLY_KEYS:
+        return [
+            f"'{{{{{key}}}}}'는 interp 조각 안에서만 쓰는 값이라 직접 자리 표시로 쓸 수 "
+            "없습니다. 이 값을 말하고 싶으면 해당하는 {{interp.*}} 조각을 써라."
         ]
     return []
 
@@ -589,18 +629,24 @@ def _cross_topic_causal_errors(payload: dict, report_type: str) -> list[str]:
 
 
 def _validate_v3_core(payload, input_snapshot: dict, report_type: str, version: str) -> list[str]:
-    """v3·v4가 공유하는 검사(스키마·자리 표시 키·숫자·단위·방향·비교·등급평가·금지어).
-    v4는 이 위에 해석 문장의 근거 자리 표시 검사(2-2)만 더 얹는다."""
+    """v3·v4·v5가 공유하는 검사(스키마·자리 표시 키·숫자·단위·방향·비교·등급평가·금지어).
+    v4는 이 위에 해석 문장의 근거 자리 표시 검사(2-2)만 더 얹는다. v5(design/plans/
+    report-v5.md §7-2)는 해석을 {{interp.*}} 조각으로만 하므로, 모델이 방향·차이 값을
+    자리 표시로 직접 못 쓰게 된 결과 그 값에 기대던 세 검사(_direction_consistency_errors·
+    _comparison_sentence_errors·_trend_flat_errors)가 걸릴 일 자체가 없어져 호출하지
+    않고, 자리 표시 키 검사도 interp 전용 값까지 막는 _v5_placeholder_key_errors로
+    바꾼다."""
     try:
         jsonschema.validate(payload, schema_for(report_type, version))
     except jsonschema.ValidationError as exc:
         return [_schema_error_message(exc)]  # 스키마가 안 맞으면 이후 검사는 의미 없음
 
+    key_error_fn = _v5_placeholder_key_errors if version == "v5" else _v3_placeholder_key_errors
     errors: list[str] = []
     for field, index, text in _labeled_prose_fields(payload, report_type):
         label = field if index is None else f"{field}[{index}]"
         for key in placeholders.extract_keys(text):
-            key_errors = _v3_placeholder_key_errors(key)
+            key_errors = key_error_fn(key)
             if key_errors:
                 errors.extend(key_errors)
                 continue
@@ -611,11 +657,12 @@ def _validate_v3_core(payload, input_snapshot: dict, report_type: str, version: 
                 errors.append(f"자리 표시 키 '{key}'의 값이 null입니다.")
         errors.extend(_stray_number_errors(text))
         errors.extend(_word_unit_errors(text))
-        errors.extend(_direction_consistency_errors(text, input_snapshot))
-        errors.extend(_comparison_sentence_errors(text))
+        if version != "v5":
+            errors.extend(_direction_consistency_errors(text, input_snapshot))
+            errors.extend(_comparison_sentence_errors(text))
+            errors.extend(_trend_flat_errors(text, input_snapshot))
         errors.extend(_field_grade_evaluation_errors(label, text, input_snapshot))
         errors.extend(_crime_level_assertion_errors(label, text, input_snapshot))
-        errors.extend(_trend_flat_errors(text, input_snapshot))
 
     errors.extend(_forbidden_phrase_errors(payload, report_type))
     return errors
@@ -671,9 +718,14 @@ _HAE_YO_CHECKED_FIELDS: dict[str, tuple[str, ...]] = {
 }
 
 
-def _hae_yo_ending_errors(payload: dict, report_type: str) -> list[str]:
-    """v4는 해요체로 쓴다(1-4) — 문장 끝(마침표·공백 제거)이 "요"로 끝나는지 본다
-    (2026-12-15 5번. "정보 없음" 상용구는 예외)."""
+def _hae_yo_ending_errors(payload: dict, report_type: str, *, skip_interp_only: bool = False) -> list[str]:
+    """v4·v5는 해요체로 쓴다(1-4, 3-4) — 문장 끝(마침표·공백 제거)이 "요"로 끝나는지 본다
+    (2026-12-15 5번. "정보 없음" 상용구는 예외).
+
+    skip_interp_only=True(v5 전용)면 {{interp.*}} 토큰만으로 이뤄진 문장은 건너뛴다 —
+    이런 문장은 raw 텍스트 끝이 "}}"라 "요"로 안 끝나지만, 조각 "text"는 전부 "~요."로
+    끝나게 이미 확인돼 있어(§1-3) 렌더되면 해요체가 보장된다. v3·v4는 interp가 없어
+    이 분기 자체가 걸릴 일이 없다."""
     errors = []
     for field in _HAE_YO_CHECKED_FIELDS.get(report_type, ()):
         value = payload.get(field)
@@ -682,6 +734,8 @@ def _hae_yo_ending_errors(payload: dict, report_type: str) -> list[str]:
         for i, line in enumerate(lines):
             label = f"{field}[{i}]" if is_list else field
             for sentence in placeholders.split_sentences(line or ""):
+                if skip_interp_only and _FRAGMENT_STANDALONE_PATTERN.fullmatch(sentence):
+                    continue
                 stripped = sentence.strip().rstrip(".!?")
                 if not stripped or any(phrase in stripped for phrase in placeholders.NO_DATA_BOILERPLATE):
                     continue
@@ -710,7 +764,169 @@ def _validate_report_v4(payload, input_snapshot: dict, report_type: str) -> list
     return _deduplicated(errors)
 
 
+# v5(design/plans/report-v5.md §7-1-2, 사용자 지시 2026-12-19 3번) — 조각마다 쓸 필드를
+# 하나로 정한다. living_view는 녹지·범죄, investment_view는 실거래·개발 징후로 나눠 둘이
+# 겹치지 않는다 — 그래서 "같은 조각이 두 필드 모두의 유일한 선택지"인 경우 자체가 안 생긴다.
+# 값이 빈 set()인 필드는 조각을 아예 못 쓴다(summary_3lines·title·limitations). 매핑에
+# 없는 ("custom", "answer")는 제약 없음(전부 허용)이라는 뜻.
+_ALLOWED_FRAGMENTS_BY_FIELD: dict[tuple[str, str], set[str]] = {
+    ("template", "living_view"): {
+        "green_vs_region",
+        "green_yoy",
+        "green_change_timing",
+        "crime_grade_compare",
+        "crime_high_share",
+    },
+    ("template", "investment_view"): {
+        "trades_price_trend",
+        "trades_volume_trend",
+        "change_share",
+        "change_nearest",
+    },
+    ("template", "risks"): {"risk_high_crime_grade", "risk_change_present"},
+    ("template", "summary_3lines"): set(),
+    ("custom", "title"): set(),
+    ("custom", "limitations"): set(),
+}
+
+# _min_one_fragment_errors가 "조각을 쓸 수 있는데 하나도 안 썼는지"를 확인할 필드만 —
+# summary_3lines·title·limitations은 애초에 조각을 못 쓰는 필드라 최소 1개 요구 자체가
+# 성립하지 않는다.
+_V5_FRAGMENT_FIELDS: dict[str, tuple[str, ...]] = {
+    "template": ("living_view", "investment_view", "risks"),
+    "custom": ("answer",),
+}
+
+# {{interp.조각}} 토큰 하나, 또는 공백만 두고 이어 쓴 토큰 여러 개로만 이뤄진 "문장"(사용자
+# 지시 2026-12-19 2번 — 조각 끝 마침표는 조각 text 안에 있어서, 모델이 두 조각을
+# "{{interp.a}} {{interp.b}}."처럼 이으면 원문엔 마침표가 맨 끝에 하나뿐이라 split_sentences가
+# 한 문장으로 묶는다. 렌더되면 각 조각이 자기 마침표로 끝나 올바르게 두 문장으로 나뉘므로
+# 이 형태는 정상 사용이다 — 토큰 뒤에 다른 말이 오거나 토큰 사이에 다른 말이 끼면 실패).
+_FRAGMENT_STANDALONE_PATTERN = re.compile(r"^\s*(\{\{interp\.\w+\}\}\.?\s*)+$")
+
+# v5(design/plans/report-v5.md §3-2 원안 + §7-2, 사용자 지시 2026-12-19 4번) — 모델이 직접
+# 쓰는 사실 문장에서 비교·판단을 걸러낸다. 어간+활용형(높낮많넓좁), "적"(면적·용적·누적과
+# 안 겹치게 "면" 뒤는 제외), 비교 표지 "보다", 원래 설계 후보 어휘(편이에요·풍부·쾌적·부족·
+# 양호·우수·열악), 거리 판단(가깝·가까이·멀 — change_nearest 조각이 이미 "가까이 있어요"를
+# 말하므로 모델이 또 판단하면 중복이다).
+_JUDGMENT_VOCAB_PATTERN = re.compile(
+    r"(높|낮|많|넓|좁)(아|어|아요|어요|아서|어서|은|고|다|네요|습니다)"
+    r"|(?<!면)적(은|어|고|다)"
+    r"|보다"
+    r"|편이에요|풍부|쾌적|부족|양호|우수|열악"
+    r"|가깝|가까이|멀"
+)
+
+
+def _judgment_vocabulary_errors(payload: dict, report_type: str) -> list[str]:
+    """모델이 직접 쓰는 문장(아직 치환 전 원문)에 비교·판단 어휘가 있으면 실패시킨다.
+    {{...}} 토큰은 영문·숫자·점뿐이라 이 정규식과 안 겹치고, interp 조각 자신의 문구
+    ("...편이에요." 등)도 모델의 원문에는 {{interp.이름}} 토큰으로만 나타나 실제 글자가
+    없으므로, 이 검사가 조각 자신의 문구와 부딪힐 일이 없다."""
+    errors = []
+    for field, index, text in _labeled_prose_fields(payload, report_type):
+        label = field if index is None else f"{field}[{index}]"
+        for match in _JUDGMENT_VOCAB_PATTERN.finditer(text):
+            errors.append(
+                f"{label}에 모델이 직접 쓴 비교·판단 표현이 있습니다('{match.group()}'). "
+                "비교·판단은 {{interp.*}} 조각으로만 말하고, 직접 쓰는 문장은 입력값을 "
+                "그대로 전달하는 사실 문장만 써라."
+            )
+    return errors
+
+
+def _disallowed_field_fragment_errors(payload: dict, report_type: str) -> list[str]:
+    """_ALLOWED_FRAGMENTS_BY_FIELD에 그 필드가 매핑돼 있는데(제약 있음) 매핑되지 않은
+    조각을 쓰면 실패시킨다. 매핑 자체가 없는 필드(custom의 answer)는 제약이 없다."""
+    errors = []
+    for field, index, text in _labeled_prose_fields(payload, report_type):
+        allowed = _ALLOWED_FRAGMENTS_BY_FIELD.get((report_type, field))
+        if allowed is None:
+            continue
+        label = field if index is None else f"{field}[{index}]"
+        for key in placeholders.extract_keys(text):
+            if not key.startswith("interp."):
+                continue
+            name = key.split(".", 1)[1]
+            if name not in allowed:
+                errors.append(
+                    f"{label}에 쓸 수 없는 조각 '{{{{interp.{name}}}}}'을 썼습니다. 이 필드에서 "
+                    f"쓸 수 있는 조각: {', '.join(sorted(allowed)) or '없음'}."
+                )
+    return errors
+
+
+def _min_one_fragment_errors(payload: dict, report_type: str, input_snapshot: dict) -> list[str]:
+    """이 건물에서 그 필드에 쓸 수 있는 조각이 있는데(허용 집합 ∩ 이 건물에서 켜진 조각)
+    하나도 안 썼으면 실패시킨다(3-4에서 보류했던 항목, B단계에서 켠다). 교집합이 비어
+    있으면(이 건물에서 그 필드에 쓸 조각 자체가 없으면) 검사하지 않는다."""
+    available = set((input_snapshot.get("interp") or {}).keys())
+    if not available:
+        return []
+    errors = []
+    for field in _V5_FRAGMENT_FIELDS.get(report_type, ()):
+        allowed = _ALLOWED_FRAGMENTS_BY_FIELD.get((report_type, field))
+        usable = available if allowed is None else (allowed & available)
+        if not usable:
+            continue
+        value = payload.get(field)
+        lines = value if isinstance(value, list) else [value or ""]
+        used = set()
+        for line in lines:
+            used.update(
+                key.split(".", 1)[1]
+                for key in placeholders.extract_keys(line or "")
+                if key.startswith("interp.")
+            )
+        if not (usable & used):
+            errors.append(
+                f"{field}에서 쓸 수 있는 해석 조각이 있는데({', '.join(sorted(usable))}) "
+                "하나도 안 썼습니다. 가능하면 그중 하나를 그 문장 전체로 써라."
+            )
+    return errors
+
+
+def _fragment_standalone_sentence_errors(payload: dict, report_type: str) -> list[str]:
+    """{{interp.*}}는 그 문장 전체여야 한다 — 앞뒤에 다른 말을 붙이거나 토큰 사이에 다른
+    말을 끼워 넣으면 실패시킨다. 토큰 여러 개를 공백만 두고 이어 쓰는 것은 허용한다(위
+    _FRAGMENT_STANDALONE_PATTERN 주석 참고)."""
+    errors = []
+    for field, index, text in _labeled_prose_fields(payload, report_type):
+        label = field if index is None else f"{field}[{index}]"
+        for sentence in placeholders.split_sentences(text):
+            if not any(key.startswith("interp.") for key in placeholders.extract_keys(sentence)):
+                continue
+            if not _FRAGMENT_STANDALONE_PATTERN.fullmatch(sentence):
+                errors.append(
+                    f"{label}의 '{sentence.strip()}'에서 {{interp.*}} 앞뒤에 다른 말이 "
+                    "붙어 있습니다. interp 조각은 단독으로 쓰거나, 다른 조각과 공백만 두고 "
+                    "이어 쓴다(그 사이·앞뒤에 직접 쓴 말을 넣지 않는다)."
+                )
+    return errors
+
+
+def _validate_report_v5(payload, input_snapshot: dict, report_type: str) -> list[str]:
+    errors = _validate_v3_core(payload, input_snapshot, report_type, "v5")
+    if errors:
+        return _deduplicated(errors)
+
+    errors.extend(_judgment_vocabulary_errors(payload, report_type))
+    errors.extend(_disallowed_field_fragment_errors(payload, report_type))
+    errors.extend(_min_one_fragment_errors(payload, report_type, input_snapshot))
+    errors.extend(_fragment_standalone_sentence_errors(payload, report_type))
+    errors.extend(_hae_yo_ending_errors(payload, report_type, skip_interp_only=True))
+    errors.extend(_cross_topic_causal_errors(payload, report_type))
+    if errors:
+        return _deduplicated(errors)
+
+    rendered = placeholders.finalize_report_payload(payload, input_snapshot, report_type, version="v5")
+    errors.extend(_v3_length_errors(rendered, report_type))
+    return _deduplicated(errors)
+
+
 def validate_report(payload, input_snapshot: dict, report_type: str, version: str | None = None) -> list[str]:
+    if version == "v5":
+        return _validate_report_v5(payload, input_snapshot, report_type)
     if version == "v4":
         return _validate_report_v4(payload, input_snapshot, report_type)
     if version == "v3":

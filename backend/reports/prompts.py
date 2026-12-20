@@ -9,6 +9,7 @@ PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
 
 _KEY_GLOSSARY_MARKER = "<<KEY_GLOSSARY>>"
 _GRADE_SCALE_MARKER = "<<CRIME_GRADE_SCALE>>"
+_INTERP_CATALOG_MARKER = "<<INTERP_CATALOG>>"
 
 TEMPLATE_VERSION = "v4"
 PROMPT_VERSION = "v4"
@@ -33,6 +34,10 @@ def build_messages(
         system_content = system_content.replace(_KEY_GLOSSARY_MARKER, placeholders.glossary_text())
     if _GRADE_SCALE_MARKER in system_content:
         system_content = system_content.replace(_GRADE_SCALE_MARKER, placeholders.GRADE_SCALE_NOTE)
+    if _INTERP_CATALOG_MARKER in system_content:
+        system_content = system_content.replace(
+            _INTERP_CATALOG_MARKER, placeholders.interp_catalog_text(input_snapshot)
+        )
 
     if report_type == "template":
         user_content = f"입력: {input_json}"

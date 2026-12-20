@@ -1,3 +1,5 @@
+import pytest
+
 from reports.validator import validate_report
 
 _INPUT = {
@@ -1004,3 +1006,262 @@ def test_v4_trend_up_direction_still_allows_high_word():
     errors = validate_report(payload, _INPUT_WITH_TREND, "template", version="v4")
 
     assert errors == []
+
+
+# ---- v5(design/plans/report-v5.md §7, 사용자 지시 2026-12-19) ----
+
+_V5_INPUT = {
+    "radius_m": 500,
+    "spec": {"approval_date": "2009-11-20"},
+    "green": {
+        "ratio_pct": 19.4,
+        "region_avg_pct": 69.7,
+        "diff_pp": -50.3,
+        "diff_pp_abs": 50.3,
+        "diff_direction": "낮음",
+        "yoy_diff_pp": -6.0,
+        "yoy_diff_pp_abs": 6.0,
+        "yoy_diff_direction": "감소",
+    },
+    "crime": {
+        "max_grad": 9,
+        "max_grad_level": "고등급",
+        "near_grad": 9,
+        "near_grad_level": "고등급",
+        "flagged_area_m2": 1000.0,
+        "high_share_pct": 12.0,
+    },
+    "trades": {
+        "count": 10,
+        "recent_window_avg_price_per_m2": 500.0,
+        "prior_window_avg_price_per_m2": 450.0,
+        "trend_diff_per_m2": 50.0,
+        "trend_diff_pct": 11.1,
+        "trend_direction": "상승",
+        "volume_recent_count": 8,
+        "volume_prior_count": 5,
+        "volume_trend_diff_count": 3,
+        "volume_trend_diff_pct": 60.0,
+        "volume_trend_direction": "증가",
+    },
+    "change": {
+        "total_area_m2": 100.0,
+        "area_share_pct": 12.0,
+        "nearest_distance_m": 50.0,
+    },
+    "interp": {
+        "green_vs_region": {
+            "text": (
+                "녹지율이 {{green.ratio_pct}}로 지역 평균 {{green.region_avg_pct}}보다 "
+                "{{green.diff_pp_abs}} 낮아요."
+            ),
+            "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+        },
+        "crime_high_share": {
+            "text": "주의구간 중 고등급 구간이 차지하는 비중이 {{crime.high_share_pct}}예요.",
+            "keys": ["crime.flagged_area_m2", "crime.high_share_pct"],
+        },
+        "trades_price_trend": {
+            "text": (
+                "실거래가가 최근 구간 {{trades.recent_window_avg_price_per_m2}}로 그 전 구간 "
+                "{{trades.prior_window_avg_price_per_m2}}보다 {{trades.trend_diff_per_m2}} 올랐어요."
+            ),
+            "keys": [
+                "trades.recent_window_avg_price_per_m2",
+                "trades.prior_window_avg_price_per_m2",
+                "trades.trend_diff_per_m2",
+            ],
+        },
+        "change_share": {
+            "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지해요.",
+            "keys": ["change.total_area_m2", "change.area_share_pct"],
+        },
+        "change_nearest": {
+            "text": "가장 가까운 개발 징후 구역은 건물에서 {{change.nearest_distance_m}} 거리로 가까이 있어요.",
+            "keys": ["change.nearest_distance_m"],
+        },
+        "risk_high_crime_grade": {
+            "text": "건물 50m 이내 최고 등급이 {{crime.near_grad}}로 확인해 볼 만한 수준이에요.",
+            "keys": ["crime.near_grad", "crime.near_grad_level"],
+        },
+    },
+}
+
+
+def _v5_valid_template_payload():
+    return {
+        "summary_3lines": [
+            "녹지율은 {{green.ratio_pct}}예요.",
+            "거래는 {{trades.count}}예요.",
+            "개발 징후 면적은 {{change.total_area_m2}}예요.",
+        ],
+        "living_view": "녹지율은 {{green.ratio_pct}}예요. {{interp.green_vs_region}}",
+        "investment_view": "거래는 {{trades.count}}예요. {{interp.trades_price_trend}}",
+        "risks": ["{{interp.risk_high_crime_grade}}"],
+    }
+
+
+def test_v5_valid_template_payload_passes():
+    errors = validate_report(_v5_valid_template_payload(), _V5_INPUT, "template", version="v5")
+
+    assert errors == []
+
+
+_V5_BANNED_INTERP_ONLY_KEYS = [
+    "green.diff_pp",
+    "green.diff_pp_abs",
+    "green.yoy_diff_pp",
+    "green.yoy_diff_pp_abs",
+    "trades.trend_diff_per_m2",
+    "trades.trend_diff_pct",
+    "trades.volume_trend_diff_count",
+    "trades.volume_trend_diff_pct",
+]
+
+
+@pytest.mark.parametrize("key", _V5_BANNED_INTERP_ONLY_KEYS)
+def test_v5_interp_only_key_is_rejected_as_direct_placeholder(key):
+    """leaf.endswith 접미사가 아니라 명시적 키 집합으로 막는다(사용자 지시 2026-12-19
+    1번) — 8개 키 전부 개별로 막히는지 확인한다."""
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = "녹지율은 {{green.ratio_pct}}예요. {{" + key + "}}예요."
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert any(key in e and "interp 조각 안에서만" in e for e in errors)
+
+
+@pytest.mark.parametrize(
+    "key", ["green.ratio_pct", "green.region_avg_pct", "change.area_share_pct", "trades.volume_recent_count"]
+)
+def test_v5_similar_but_not_banned_key_is_allowed(key):
+    """leaf가 비슷하게 생긴 키(예: green.ratio_pct)는 접미사 매치처럼 잘못 걸리지 않아야
+    한다."""
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = "{{" + key + "}}을 그대로 썼어요. {{interp.green_vs_region}}"
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert not any("interp 조각 안에서만" in e for e in errors)
+
+
+def test_v5_fragment_standalone_adjacent_tokens_passes():
+    """조각 토큰 두 개를 공백만 두고 이어 쓰는 것은 허용한다(사용자 지시 2026-12-19
+    2번) — 조각 자신의 마침표가 각 조각 text 안에 있어 원문엔 마침표가 없어도 된다."""
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = "{{interp.green_vs_region}} {{interp.crime_high_share}}"
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert errors == []
+
+
+def test_v5_fragment_with_text_before_fails():
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = "참고로 {{interp.green_vs_region}}"
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert any("앞뒤에 다른 말이" in e for e in errors)
+
+
+def test_v5_fragment_with_text_after_fails():
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = "{{interp.green_vs_region}} 확인해 보세요."
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert any("앞뒤에 다른 말이" in e for e in errors)
+
+
+def test_v5_fragment_not_allowed_for_field_fails():
+    """조각마다 쓸 필드를 하나로 정했다(사용자 지시 2026-12-19 3번) — investment_view
+    전용 조각(change_share)을 living_view에 쓰면 실패한다."""
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = "녹지율은 {{green.ratio_pct}}예요. {{interp.change_share}}"
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert any("change_share" in e and "쓸 수 없는 조각" in e for e in errors)
+
+
+def test_v5_min_one_fragment_fails_when_usable_fragment_unused():
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = "녹지율은 {{green.ratio_pct}}예요."
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert any("living_view" in e and "하나도 안 썼습니다" in e for e in errors)
+
+
+def test_v5_min_one_fragment_not_required_when_no_fragment_available_for_field():
+    """실거래가 없는 건물처럼, 그 필드가 쓸 수 있는 조각이 이 건물엔 하나도 없으면
+    최소 1개 요구 자체가 성립하지 않는다(사용자 지시 2026-12-19 3번 — 같은 조각이 두
+    필드 모두의 유일한 선택지가 되는 문제를 필드 분리로 없앴으므로, 이제는 그 필드에 쓸
+    조각이 이 건물에 아예 없을 때만 면제된다)."""
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = "녹지율은 {{green.ratio_pct}}예요."
+    payload["investment_view"] = "거래는 {{trades.count}}예요. {{interp.trades_price_trend}}"
+    payload["risks"] = []
+    sparse_input = {**_V5_INPUT, "interp": {"trades_price_trend": _V5_INPUT["interp"]["trades_price_trend"]}}
+
+    errors = validate_report(payload, sparse_input, "template", version="v5")
+
+    assert errors == []
+
+
+def test_v5_judgment_vocabulary_in_direct_sentence_fails():
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = (
+        "녹지율이 {{green.ratio_pct}}로 지역 평균보다 낮아요. {{interp.green_vs_region}}"
+    )
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert any("비교·판단 표현" in e for e in errors)
+
+
+def test_v5_cross_topic_causal_link_fails_for_direct_sentence():
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = (
+        "녹지율이 {{green.ratio_pct}}이고 범죄 등급은 {{crime.max_grad}}예요. "
+        "{{interp.green_vs_region}}"
+    )
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert any("green" in e and "crime" in e for e in errors)
+
+
+def _v5_valid_custom_payload():
+    return {
+        "title": "녹지·범죄 요약",
+        "answer": "녹지율은 {{green.ratio_pct}}예요. {{interp.green_vs_region}}",
+        "limitations": [],
+    }
+
+
+def test_v5_valid_custom_payload_passes():
+    errors = validate_report(_v5_valid_custom_payload(), _V5_INPUT, "custom", version="v5")
+
+    assert errors == []
+
+
+def test_v5_custom_answer_allows_any_fragment():
+    """custom answer는 제약 없음(전부 허용) — investment_view 전용 조각도 된다(사용자
+    지시 2026-12-19 3번)."""
+    payload = _v5_valid_custom_payload()
+    payload["answer"] = "거래는 {{trades.count}}예요. {{interp.trades_price_trend}}"
+
+    errors = validate_report(payload, _V5_INPUT, "custom", version="v5")
+
+    assert errors == []
+
+
+def test_v5_custom_title_rejects_fragment():
+    payload = _v5_valid_custom_payload()
+    payload["title"] = "{{interp.green_vs_region}}"
+
+    errors = validate_report(payload, _V5_INPUT, "custom", version="v5")
+
+    assert any("title" in e and "쓸 수 없는 조각" in e for e in errors)

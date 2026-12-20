@@ -91,7 +91,7 @@ def run_generation(
             on_attempt(attempt + 1, result, errors)
 
         if not errors:
-            if resolved_version in ("v3", "v4"):
+            if resolved_version in ("v3", "v4", "v5"):
                 payload = placeholders.finalize_report_payload(
                     payload, report.input_snapshot, report.report_type, version=resolved_version
                 )

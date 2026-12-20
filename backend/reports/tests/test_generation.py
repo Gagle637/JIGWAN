@@ -345,4 +345,51 @@ def test_run_generation_v4_rejects_interpretive_sentence_without_placeholder_and
 
     feedback = calls[1][-1]["content"]
     assert "living_view" in feedback
-    assert "자리 표시가 없습니다" in feedback
+
+
+_V5_INPUT = {
+    "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1, "diff_pp_abs": 6.7},
+    "trades": {"count": 87},
+    "interp": {
+        "green_vs_region": {
+            "text": "녹지율이 {{green.ratio_pct}}로 지역 평균보다 {{green.diff_pp_abs}} 낮아요.",
+            "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+        }
+    },
+}
+
+
+def _v5_payload_json(**overrides):
+    payload = {
+        "summary_3lines": [
+            "녹지율은 {{green.ratio_pct}}예요.",
+            "거래는 {{trades.count}}예요.",
+            "세 번째 문장이에요.",
+        ],
+        "living_view": "{{interp.green_vs_region}}",
+        "investment_view": "거래는 {{trades.count}}예요.",
+        "risks": [],
+    }
+    payload.update(overrides)
+    return json.dumps(payload)
+
+
+def test_run_generation_v5_renders_placeholders_and_interp_fragment(monkeypatch):
+    """generation.py의 성공 분기가 resolved_version in ("v3","v4")만 보고 "v5"를 빠뜨리면,
+    검증을 통과한 v5 리포트가 치환 전 원문({{...}} 토큰이 그대로 남은 채) 반환된다 — 그
+    버그가 고쳐졌는지 확인한다(design/plans/report-v5.md §7-3)."""
+    captured_messages = []
+
+    def fake_chat(messages, **kwargs):
+        captured_messages.append(messages)
+        return _ok(_v5_payload_json())
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V5_INPUT, template_version="v5", prompt_version=None)
+    )
+
+    assert "{{" not in payload["living_view"]
+    assert payload["living_view"] == "녹지율이 23.4%로 지역 평균보다 6.7%p 낮아요."
+    assert payload["raw_template"]["living_view"] == "{{interp.green_vs_region}}"

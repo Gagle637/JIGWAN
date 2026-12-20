@@ -29,9 +29,8 @@
 
 ## 10단계(즉겨찾기/계정)에서 미룬 것
 
-- **팔레트 8색은 임시값**(`backend/favorites/colors.py`의 `PALETTE_COLORS`) — spec 10-4가
-  "이후 UI 설계에서 확정"이라고 명시한 TBD다. 실제 디자인이 나오면 이 8개 hex 값만 바꾸면
-  백엔드 검증(`color`가 팔레트 안에 있는지)도 자동으로 맞춰진다.
+- ~~팔레트 8색은 임시값~~ — 해소(D-2c): 디자인 시스템의 오방색 8색으로 확정했다(spec 10-4).
+  기존 데이터는 마이그레이션 `favorites/0003_remap_palette_colors`로 옮겼다.
 - 폴더 재정렬(`sort_order`) UI: 백엔드는 `PATCH /api/me/favorites/{folder_id}`에 절대값
   `sort_order`를 그대로 저장만 한다(끼워넣기용 간격 계산 없음). 드래그로 순서를 바꿀 때
   프론트에서 같은 부모의 형제 전체에 대해 새 `sort_order`를 다시 계산해 보내야 한다.

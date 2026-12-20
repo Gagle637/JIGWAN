@@ -1,3 +1,5 @@
+import pytest
+
 from reports import placeholders
 
 
@@ -187,6 +189,31 @@ def test_render_text_fixes_eyo_misuse_to_ieyo_with_batchim():
     input_snapshot = {"crime": {"max_grad": 9}}
 
     assert placeholders.render_text(text, input_snapshot) == "최대 등급은 9등급이에요."
+
+
+# ---- v5(사용자 지시 2026-12-20 3번) — "157509 요약이 '7등급예요'로 렌더됐다"는 보고를
+# 조사했다: render_text·_fix_particle을 직접 호출해도, 저장된 3차 실험 결과
+# (design/plans/report-v5-experiment.md)를 다시 확인해도 "등급예요"(이 빠짐) 형태는
+# 어디에도 없었다 — 이 세션의 채팅 보고에 적힌 "7등급예요"는 실제 렌더 결과를 손으로
+# 옮겨 적다 생긴 오타였다. 그래도 1·7·8등급(받침 있음, 7·8은 ㄹ받침 아님)과 9등급
+# (기존 테스트가 이미 덮음)에 걸쳐 조사 조합을 폭넓게 확인해 둔다. ----
+@pytest.mark.parametrize("grad", [1, 7, 8, 9])
+@pytest.mark.parametrize(
+    "template,expected_suffix",
+    [
+        ("최대 등급은 {{crime.max_grad}}예요.", "이에요."),
+        ("최대 등급은 {{crime.max_grad}}이에요.", "이에요."),
+        ("최대 등급은 {{crime.max_grad}}로 올라요.", "으로 올라요."),
+        ("최대 등급은 {{crime.max_grad}}는 높아요.", "은 높아요."),
+        ("최대 등급은 {{crime.max_grad}}가 나와요.", "이 나와요."),
+    ],
+)
+def test_render_text_particle_combinations_for_grad_with_batchim(grad, template, expected_suffix):
+    input_snapshot = {"crime": {"max_grad": grad}}
+
+    result = placeholders.render_text(template, input_snapshot)
+
+    assert result == f"최대 등급은 {grad}등급{expected_suffix}"
 
 
 def test_render_text_fixes_particle_after_parenthetical_using_placeholder_batchim():
@@ -487,6 +514,150 @@ def test_drop_duplicate_interp_usages_is_noop_without_duplicates():
     assert result == payload
 
 
+def test_finalize_report_payload_v5_also_drops_cross_field_repeated_sentence():
+    """사용자 지시 2026-12-20 2번 — v5도 drop_repeated_sentences를 거쳐야 한다(112947에서
+    "이 건물은 업무시설이에요."가 summary_3lines와 living_view에 그대로 또 나온 사례)."""
+    payload = {
+        "summary_3lines": ["이 건물은 업무시설이에요.", "녹지율은 {{green.ratio_pct}}예요.", "요약 3."],
+        "living_view": "이 건물은 업무시설이에요. {{interp.green_vs_region}}",
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        },
+        "green": {"ratio_pct": 23.4},
+    }
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template", version="v5")
+
+    assert result["living_view"] == "녹지율이 23.4%로 낮은 편이에요."
+
+
+# ---- v5(사용자 지시 2026-12-20 1번) — 모델이 직접 쓴 사실 문장이 같은 필드에서 쓴 interp
+# 조각의 값과 겹치면 지운다 ----
+
+
+def test_drop_facts_covered_by_fragments_drops_fully_covered_direct_sentence():
+    payload = {
+        "living_view": "녹지율은 {{green.ratio_pct}}예요. {{interp.green_vs_region}}",
+        "investment_view": "정보 없음",
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct", "green.region_avg_pct"],
+            }
+        }
+    }
+
+    result = placeholders.drop_facts_covered_by_fragments(payload, "template", input_snapshot)
+
+    assert result["living_view"] == "{{interp.green_vs_region}}"
+
+
+def test_drop_facts_covered_by_fragments_keeps_sentence_with_key_outside_fragment():
+    """조각이 말하지 않는 키가 하나라도 있으면 그 문장은 남긴다."""
+    payload = {
+        "living_view": "용적률은 {{spec.far_pct}}예요. {{interp.green_vs_region}}",
+        "investment_view": "정보 없음",
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        }
+    }
+
+    result = placeholders.drop_facts_covered_by_fragments(payload, "template", input_snapshot)
+
+    assert result["living_view"] == "용적률은 {{spec.far_pct}}예요. {{interp.green_vs_region}}"
+
+
+def test_drop_facts_covered_by_fragments_keeps_sentence_without_any_placeholder():
+    payload = {"living_view": "정보 없음", "investment_view": "정보 없음"}
+    input_snapshot = {"interp": {}}
+
+    result = placeholders.drop_facts_covered_by_fragments(payload, "template", input_snapshot)
+
+    assert result["living_view"] == "정보 없음"
+
+
+def test_drop_facts_covered_by_fragments_fills_info_none_when_field_empty():
+    payload = {"living_view": "", "investment_view": "정보 없음"}
+    input_snapshot = {"interp": {}}
+
+    result = placeholders.drop_facts_covered_by_fragments(payload, "template", input_snapshot)
+
+    assert result["living_view"] == "정보 없음"
+
+
+def test_drop_facts_covered_by_fragments_does_not_touch_summary_3lines():
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}예요.", "b", "c"],
+        "living_view": "{{interp.green_vs_region}}",
+        "investment_view": "정보 없음",
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        }
+    }
+
+    result = placeholders.drop_facts_covered_by_fragments(payload, "template", input_snapshot)
+
+    assert result["summary_3lines"] == ["녹지율은 {{green.ratio_pct}}예요.", "b", "c"]
+
+
+def test_drop_facts_covered_by_fragments_custom_answer_field():
+    payload = {"answer": "녹지율은 {{green.ratio_pct}}예요. {{interp.green_vs_region}}"}
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        }
+    }
+
+    result = placeholders.drop_facts_covered_by_fragments(payload, "custom", input_snapshot)
+
+    assert result["answer"] == "{{interp.green_vs_region}}"
+
+
+def test_finalize_report_payload_v5_drops_fact_covered_by_fragment_before_rendering():
+    payload = {
+        "summary_3lines": ["요약 1.", "요약 2.", "요약 3."],
+        "living_view": "녹지율은 {{green.ratio_pct}}예요. {{interp.green_vs_region}}",
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        },
+        "green": {"ratio_pct": 23.4},
+    }
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template", version="v5")
+
+    assert result["living_view"] == "녹지율이 23.4%로 낮은 편이에요."
+    assert result["raw_template"]["living_view"] == "{{interp.green_vs_region}}"
+
+
 def test_finalize_report_payload_v5_drops_duplicate_interp_before_rendering():
     payload = {
         "summary_3lines": ["요약 1.", "요약 2.", "요약 3."],
@@ -577,18 +748,28 @@ def test_interp_catalog_text_groups_by_field_and_hides_sentence_template():
     assert "interp.change_share" in text
 
     # green_vs_region은 living_view 전용 조각이라 investment_view 블록에는 안 보인다.
-    investment_block = text.split("- investment_view에서 쓸 수 있는 조각:")[1].split("- risks에서")[0]
+    investment_block = text.split("- investment_view에서 쓸 수 있는 조각:")[1]
     assert "green_vs_region" not in investment_block
+
+
+_CATALOG_SNAPSHOT_INVESTMENT_ONLY = {
+    "interp": {
+        "change_share": _CATALOG_SNAPSHOT["interp"]["change_share"],
+    },
+}
 
 
 def test_interp_catalog_text_marks_field_with_no_usable_fragment():
     """이 건물에서 켜진 조각이 없는 필드는 "이 필드에 쓸 수 있는 조각 없음"이라고 보여준다
     — 112947이 꺼진 risk_high_crime_grade·risk_change_present를 지어낸 원인(필드 목록에
-    고정으로 적힌 이름이 실제로는 이 건물에 없었다)을 막는다(사용자 지시 2026-12-20 2번)."""
-    text = placeholders.interp_catalog_text(_CATALOG_SNAPSHOT, "template")
+    고정으로 적힌 이름이 실제로는 이 건물에 없었다)을 막는다(사용자 지시 2026-12-20 2번).
+    risks는 더 이상 이 카탈로그에 안 나온다(사용자 지시 2026-12-20 3번, 5차 — 모델이
+    쓰지 않는 필드가 됐다)."""
+    text = placeholders.interp_catalog_text(_CATALOG_SNAPSHOT_INVESTMENT_ONLY, "template")
 
-    risks_block = text.split("- risks에서 쓸 수 있는 조각:")[1]
-    assert "(이 필드에 쓸 수 있는 조각 없음)" in risks_block
+    living_block = text.split("- living_view에서 쓸 수 있는 조각:")[1].split("- investment_view에서")[0]
+    assert "(이 필드에 쓸 수 있는 조각 없음)" in living_block
+    assert "- risks에서 쓸 수 있는 조각:" not in text
 
 
 def test_interp_catalog_text_custom_answer_is_unrestricted():
@@ -706,3 +887,253 @@ def test_fix_interp_token_mistakes_applies_to_custom_fields():
 
     assert fixed["answer"] == "{{interp.green_vs_region}}"
     assert fixed["limitations"][0] == "{{interp.green_vs_region}}"
+
+
+# ---- v5(사용자 지시 2026-12-20, 5차) — split_sentences_with_interp_boundary가
+# {{interp.*}} 토큰 뒤 공백도 문장 경계로 본다(445 반복2: 단독 문장 검사 오탐 수정).
+# 일반 split_sentences는 그대로다(아래 noop 테스트) ----
+
+
+def test_split_sentences_with_interp_boundary_splits_after_token_followed_by_space():
+    text = "{{interp.a}} 건물 50m 이내 최고 등급이에요."
+
+    result = placeholders.split_sentences_with_interp_boundary(text)
+
+    assert result == ["{{interp.a}}", " 건물 50m 이내 최고 등급이에요.", ""]
+
+
+def test_split_sentences_with_interp_boundary_does_not_split_when_particle_attached():
+    """토큰 바로 뒤에 조사가 공백 없이 붙으면(토큰을 문장 일부 단어처럼 쓴 것) 경계로
+    보지 않는다 — 이런 문장은 한 덩어리로 남아야 단독 문장 검사가 실패시킬 수 있다."""
+    text = "{{interp.a}}은 다른 뜻이에요."
+
+    result = placeholders.split_sentences_with_interp_boundary(text)
+
+    assert result == ["{{interp.a}}은 다른 뜻이에요.", ""]
+
+
+def test_split_sentences_with_interp_boundary_keeps_prefixed_token_as_one_sentence():
+    """토큰 앞에 다른 말이 있고 뒤에는 아무것도 없으면, 토큰 끝 경계를 더해도 쪼갤 게
+    없어 원문 그대로 한 문장으로 남는다(여전히 "앞에 다른 말이 붙었다"로 실패해야 한다)."""
+    text = "참고로 {{interp.a}}"
+
+    result = placeholders.split_sentences_with_interp_boundary(text)
+
+    assert result == ["참고로 {{interp.a}}"]
+
+
+def test_split_sentences_with_interp_boundary_ignores_non_interp_placeholder():
+    """interp가 아닌 실제 데이터 키는(자리 표시 뒤에 조사·말이 공백 없이 바로 붙는 게
+    정상이라) 이 새 경계 규칙의 대상이 아니다."""
+    text = "{{green.ratio_pct}}로 조금 낮아요."
+
+    result = placeholders.split_sentences_with_interp_boundary(text)
+
+    assert result == ["{{green.ratio_pct}}로 조금 낮아요.", ""]
+
+
+def test_split_sentences_unaffected_by_interp_boundary_rule():
+    """일반 split_sentences는 그대로다 — dedup 로직(drop_duplicate_interp_usages 등)이
+    "토큰+뒤따르는 말"을 한 덩어리로 보는 지금 동작에 기댄다."""
+    text = "{{interp.a}} 건물 50m 이내 최고 등급이에요."
+
+    result = placeholders.split_sentences(text)
+
+    assert result == ["{{interp.a}} 건물 50m 이내 최고 등급이에요.", ""]
+
+
+# ---- v5(사용자 지시 2026-12-20 1번, 5차) — summary_3lines가 문자열 1개로 오고 그 안의
+# 문장이 정확히 3개면 스키마 검사 전에 3개 줄로 나눈다(120441 사례) ----
+
+
+def test_split_summary_if_single_string_splits_exactly_three_sentences():
+    payload = {
+        "summary_3lines": "첫째 문장이에요. 둘째 문장이에요. 셋째 문장이에요.",
+        "living_view": "x",
+        "investment_view": "x",
+        "risks": [],
+    }
+
+    cleaned = placeholders.split_summary_if_single_string(payload, "template")
+
+    assert cleaned["summary_3lines"] == ["첫째 문장이에요.", "둘째 문장이에요.", "셋째 문장이에요."]
+
+
+def test_split_summary_if_single_string_leaves_wrong_sentence_count_untouched():
+    """문장이 3개가 아니면(여기선 2개) 애매하게 나누지 않고 그대로 둬 지금처럼 스키마
+    실패로 남긴다."""
+    payload = {"summary_3lines": "첫째 문장이에요. 둘째 문장이에요.", "living_view": "x", "investment_view": "x", "risks": []}
+
+    cleaned = placeholders.split_summary_if_single_string(payload, "template")
+
+    assert cleaned["summary_3lines"] == "첫째 문장이에요. 둘째 문장이에요."
+
+
+def test_split_summary_if_single_string_leaves_list_untouched():
+    payload = {"summary_3lines": ["a", "b", "c"], "living_view": "x", "investment_view": "x", "risks": []}
+
+    cleaned = placeholders.split_summary_if_single_string(payload, "template")
+
+    assert cleaned["summary_3lines"] == ["a", "b", "c"]
+
+
+def test_split_summary_if_single_string_noop_for_custom_report():
+    payload = {"title": "t", "answer": "a", "limitations": []}
+
+    cleaned = placeholders.split_summary_if_single_string(payload, "custom")
+
+    assert cleaned == payload
+
+
+# ---- v5(사용자 지시 2026-12-20 3번, 5차) — risks는 모델 출력을 버리고 백엔드가 켜진
+# risk_* 조각으로 채운다 ----
+
+_BACKFILL_RISKS_INPUT = {
+    "interp": {
+        "risk_high_crime_grade": {"text": "건물 50m 이내 최고 등급이에요.", "keys": [], "desc": "설명"},
+        "risk_change_present": {"text": "개발 징후가 있어요.", "keys": [], "desc": "설명"},
+    },
+}
+
+
+def test_backfill_risks_fills_both_fragments_in_fixed_order():
+    payload = {"summary_3lines": ["a", "b", "c"], "living_view": "x", "investment_view": "x", "risks": []}
+
+    cleaned = placeholders.backfill_risks(payload, "template", _BACKFILL_RISKS_INPUT)
+
+    assert cleaned["risks"] == ["{{interp.risk_high_crime_grade}}", "{{interp.risk_change_present}}"]
+
+
+def test_backfill_risks_ignores_whatever_the_model_wrote():
+    """모델 출력의 risks는 무시한다(사용자 지시) — 모델이 다른 내용을 냈어도 백엔드
+    계산 결과로 통째로 바뀐다."""
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "x",
+        "investment_view": "x",
+        "risks": ["모델이 지어낸 줄", "{{interp.risk_change_present}}도 아니고"],
+    }
+
+    cleaned = placeholders.backfill_risks(payload, "template", _BACKFILL_RISKS_INPUT)
+
+    assert cleaned["risks"] == ["{{interp.risk_high_crime_grade}}", "{{interp.risk_change_present}}"]
+
+
+def test_backfill_risks_empty_when_no_risk_fragment_available():
+    payload = {"summary_3lines": ["a", "b", "c"], "living_view": "x", "investment_view": "x", "risks": ["x"]}
+
+    cleaned = placeholders.backfill_risks(payload, "template", {"interp": {}})
+
+    assert cleaned["risks"] == []
+
+
+def test_backfill_risks_only_includes_fragment_actually_present():
+    payload = {"summary_3lines": ["a", "b", "c"], "living_view": "x", "investment_view": "x", "risks": []}
+    input_snapshot = {
+        "interp": {"risk_change_present": _BACKFILL_RISKS_INPUT["interp"]["risk_change_present"]}
+    }
+
+    cleaned = placeholders.backfill_risks(payload, "template", input_snapshot)
+
+    assert cleaned["risks"] == ["{{interp.risk_change_present}}"]
+
+
+def test_backfill_risks_noop_for_custom_report():
+    payload = {"title": "t", "answer": "a", "limitations": []}
+
+    cleaned = placeholders.backfill_risks(payload, "custom", _BACKFILL_RISKS_INPUT)
+
+    assert cleaned == payload
+
+
+# ---- v5(사용자 지시 2026-12-20 4번, 5차) — 쓸 수 있는 조각이 있는데 하나도 안 썼으면
+# 재시도 대신 정해진 순서로 끝에 하나 덧붙인다 ----
+
+_AUTO_FILL_INPUT = {
+    "interp": {
+        "green_vs_region": {"text": "녹지율이 지역 평균보다 낮아요.", "keys": [], "desc": "설명"},
+        "crime_grade_compare": {"text": "반경 안 등급이 더 높아요.", "keys": [], "desc": "설명"},
+    },
+}
+
+
+def test_auto_fill_missing_min_fragment_appends_alphabetically_first_candidate():
+    """living_view에 쓸 수 있는 조각이 둘인데 하나도 안 썼으면, 이름 알파벳 순으로 먼저
+    오는 쪽(crime_grade_compare < green_vs_region)을 붙인다."""
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "녹지율은 {{green.ratio_pct}}예요.",
+        "investment_view": "x",
+        "risks": [],
+    }
+    input_snapshot = {**_AUTO_FILL_INPUT, "green": {"ratio_pct": 23.4}}
+
+    cleaned = placeholders.auto_fill_missing_min_fragment(payload, "template", input_snapshot)
+
+    assert cleaned["living_view"] == "녹지율은 {{green.ratio_pct}}예요. {{interp.crime_grade_compare}}"
+
+
+def test_auto_fill_missing_min_fragment_does_nothing_when_already_used():
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "{{interp.green_vs_region}}",
+        "investment_view": "x",
+        "risks": [],
+    }
+
+    cleaned = placeholders.auto_fill_missing_min_fragment(payload, "template", _AUTO_FILL_INPUT)
+
+    assert cleaned["living_view"] == "{{interp.green_vs_region}}"
+
+
+def test_auto_fill_missing_min_fragment_does_nothing_when_no_fragment_available():
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "녹지율은 {{green.ratio_pct}}예요.",
+        "investment_view": "x",
+        "risks": [],
+    }
+
+    cleaned = placeholders.auto_fill_missing_min_fragment(payload, "template", {"interp": {}})
+
+    assert cleaned["living_view"] == "녹지율은 {{green.ratio_pct}}예요."
+
+
+def test_auto_fill_missing_min_fragment_skips_oversized_candidate_and_uses_next():
+    """첫 후보(알파벳 순으로 먼저 오는 crime_grade_compare)를 붙이면 400자 한도를 넘기면,
+    건너뛰고 다음 후보(green_vs_region, 짧음)를 붙인다."""
+    base_text = "녹지율은 {{green.ratio_pct}}예요. " + "글" * 365
+    payload = {"summary_3lines": ["a", "b", "c"], "living_view": base_text, "investment_view": "x", "risks": []}
+    input_snapshot = {
+        "green": {"ratio_pct": 23.4},
+        "interp": {
+            "crime_grade_compare": {"text": "매우 긴 설명 " * 10, "keys": [], "desc": "설명"},
+            "green_vs_region": {"text": "녹지율이 지역 평균보다 낮아요.", "keys": [], "desc": "설명"},
+        },
+    }
+
+    cleaned = placeholders.auto_fill_missing_min_fragment(payload, "template", input_snapshot)
+
+    assert cleaned["living_view"] == base_text + ". {{interp.green_vs_region}}"
+
+
+def test_auto_fill_missing_min_fragment_leaves_unchanged_when_nothing_fits():
+    long_text = "녹지율은 {{green.ratio_pct}}예요. " + "글" * 395
+    payload = {"summary_3lines": ["a", "b", "c"], "living_view": long_text, "investment_view": "x", "risks": []}
+    input_snapshot = {**_AUTO_FILL_INPUT, "green": {"ratio_pct": 23.4}}
+
+    cleaned = placeholders.auto_fill_missing_min_fragment(payload, "template", input_snapshot)
+
+    assert cleaned["living_view"] == long_text
+
+
+def test_auto_fill_missing_min_fragment_applies_to_custom_answer():
+    payload = {"title": "t", "answer": "녹지율은 {{green.ratio_pct}}예요.", "limitations": []}
+    input_snapshot = {
+        "interp": {"green_vs_region": _AUTO_FILL_INPUT["interp"]["green_vs_region"]},
+        "green": {"ratio_pct": 23.4},
+    }
+
+    cleaned = placeholders.auto_fill_missing_min_fragment(payload, "custom", input_snapshot)
+
+    assert cleaned["answer"] == "녹지율은 {{green.ratio_pct}}예요. {{interp.green_vs_region}}"

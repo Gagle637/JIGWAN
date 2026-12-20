@@ -84,10 +84,27 @@ def run_generation(
                 errors = [f"JSON 파싱 실패: {exc}"]
             else:
                 if resolved_version == "v5":
+                    # summary_3lines가 배열이 아니라 문자열 1개로 왔어도(문장이 정확히
+                    # 3개면) 스키마 검사 전에 3개 줄로 나눈다(사용자 지시 2026-12-20 1번,
+                    # 5차) — fix_interp_token_mistakes보다 먼저 불러야 한다(그 함수는
+                    # summary_3lines가 이미 목록이라고 전제한다).
+                    payload = placeholders.split_summary_if_single_string(payload, report.report_type)
                     # 검증보다 먼저 기계적 토큰 실수를 고친다(사용자 지시 2026-12-20 3번) —
                     # {{interp.X.text}}·{{interp.X.keys}}나 접두사 빠진 {{X}}는 뜻이 명백해
                     # 재시도로 돌려보내지 않고 바로 고친다.
                     payload = placeholders.fix_interp_token_mistakes(
+                        payload, report.report_type, report.input_snapshot
+                    )
+                    # living_view·investment_view·answer에 쓸 수 있는 조각이 있는데 하나도
+                    # 안 쓰면(사용자 지시 2026-12-20 4번, 5차) 재시도 대신 정해진 순서로 끝에
+                    # 하나 덧붙인다 — 이미 쓴 조각을 정확히 세려면 토큰 오타가 먼저 고쳐져
+                    # 있어야 하므로 fix_interp_token_mistakes 다음에 부른다.
+                    payload = placeholders.auto_fill_missing_min_fragment(
+                        payload, report.report_type, report.input_snapshot
+                    )
+                    # risks는 모델이 쓰지 않는다(사용자 지시 2026-12-20 3번, 5차) — 이 건물에서
+                    # 켜진 risk_* 조각만 정해진 순서로 백엔드가 채운다. 모델이 낸 risks는 버린다.
+                    payload = placeholders.backfill_risks(
                         payload, report.report_type, report.input_snapshot
                     )
                 errors = validate_report(

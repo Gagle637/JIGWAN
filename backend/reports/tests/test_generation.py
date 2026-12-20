@@ -413,4 +413,81 @@ def test_run_generation_v5_fixes_mechanical_interp_token_mistake_without_retry(m
     )
 
     assert len(calls) == 1
-    assert payload["living_view"] == "녹지율이 23.4%로 지역 평균보다 6.7%p 낮아요."
+
+
+def test_run_generation_v5_splits_single_string_summary_without_retry(monkeypatch):
+    """모델이 summary_3lines를 배열이 아니라 문장 3개가 든 문자열 하나로 내도(사용자 지시
+    2026-12-20 1번, 5차 — 120441 사례), 스키마 검사 전에 3개 줄로 나눠 1회 호출만으로
+    성공한다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(
+            _v5_payload_json(
+                summary_3lines=(
+                    "녹지율은 {{green.ratio_pct}}예요. 거래는 {{trades.count}}예요. 세 번째 문장이에요."
+                )
+            )
+        )
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V5_INPUT, template_version="v5", prompt_version=None)
+    )
+
+    assert len(calls) == 1
+    assert payload["summary_3lines"] == ["녹지율은 23.4%예요.", "거래는 87건이에요.", "세 번째 문장이에요."]
+
+
+_V5_INPUT_WITH_RISK = {
+    **_V5_INPUT,
+    "crime": {"near_grad": 9, "near_grad_level": "고등급"},
+    "interp": {
+        **_V5_INPUT["interp"],
+        "risk_high_crime_grade": {
+            "text": "건물 50m 이내 최고 등급이 {{crime.near_grad}}로 확인해 볼 만한 수준이에요.",
+            "keys": ["crime.near_grad", "crime.near_grad_level"],
+            "desc": "설명",
+        },
+    },
+}
+
+
+def test_run_generation_v5_backfills_risks_ignoring_model_output(monkeypatch):
+    """risks는 모델이 쓰지 않는다(사용자 지시 2026-12-20 3번, 5차) — 모델이 뭘 내든
+    백엔드가 켜진 risk_* 조각으로 다시 채운 결과가 1회 호출만으로 통과한다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(_v5_payload_json(risks=["모델이 지어낸 줄"]))
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V5_INPUT_WITH_RISK, template_version="v5", prompt_version=None)
+    )
+
+    assert len(calls) == 1
+    assert payload["risks"] == ["건물 50m 이내 최고 등급이 9등급으로 확인해 볼 만한 수준이에요."]
+
+
+def test_run_generation_v5_auto_fills_missing_min_fragment_without_retry(monkeypatch):
+    """쓸 수 있는 조각이 있는데 모델이 하나도 안 쓰면(사용자 지시 2026-12-20 4번, 5차)
+    재시도 대신 검증 전에 끝에 하나 덧붙여 1회 호출만으로 성공한다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(_v5_payload_json(living_view="이 건물은 업무시설이에요."))
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V5_INPUT, template_version="v5", prompt_version=None)
+    )
+
+    assert len(calls) == 1
+    assert payload["living_view"] == "이 건물은 업무시설이에요. 녹지율이 23.4%로 지역 평균보다 6.7%p 낮아요."

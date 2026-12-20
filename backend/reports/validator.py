@@ -20,7 +20,19 @@ report-v5.md §7-2, 사용자 지시 2026-12-19)는 해석을 직접 쓰지 않�
 필드별 허용 조각(_disallowed_field_fragment_errors)·필드별 최소 1개 조각
 (_min_one_fragment_errors)·조각 단독 문장(_fragment_standalone_sentence_errors)·해요체
 (스킵 포함)·_cross_topic_causal_errors를 더 본다. 하나라도 걸리면 실패 사유 목록을
-돌려준다(빈 리스트면 통과)."""
+돌려준다(빈 리스트면 통과). risks는 5차(사용자 지시 2026-12-20)부터 모델이 쓰지 않고
+generation.py가 validate_report보다 먼저 부르는 placeholders.backfill_risks가 채운다 —
+그래서 허용 조각·최소 1개·단독 문장 검사는 risks에 걸지 않는다(_disallowed_field_
+fragment_errors·_fragment_standalone_sentence_errors가 risks를 건너뛰고,
+V5_FRAGMENT_FIELDS에서 risks를 빼 _min_one_fragment_errors도 risks를 안 본다). 같은
+5차에서 summary_3lines가 문자열 1개로 와도(문장이 정확히 3개면) placeholders.split_
+summary_if_single_string이 스키마 검사 전에 3개 줄로 나누고, living_view·investment_view·
+answer에 쓸 수 있는 조각이 있는데 하나도 안 쓰면 placeholders.auto_fill_missing_min_
+fragment가 재시도 대신 끝에 하나 덧붙인다(치환 후 글자 수를 넘기면 건너뜀) — 둘 다
+generation.py의 사전 보정이라 여기(validator.py)에는 검사 자체가 그대로 남는다(사전
+보정이 실패할 수도 있으므로). placeholders.split_sentences도 5차에서 {{interp.*}} 토큰
+뒤 공백을 문장 경계로 보게 고쳐져, 조각 토큰에 뒤이어 마침표 없이 새 문장을 쓴 원문도
+_fragment_standalone_sentence_errors가 더 정확히 나눠 본다."""
 import re
 
 import jsonschema
@@ -31,6 +43,7 @@ from crime.radius_stats import HIGH_GRAD_THRESHOLD
 from . import placeholders
 from .jsonpath import MISSING, lookup_path
 from .schemas import schema_for
+from .snapshot import TREND_HALF_MONTHS
 
 # 천 단위 콤마(66,087.9)를 먼저 통째로 매칭해야 한다 — 일반 숫자 패턴을 먼저 쓰면 콤마에서
 # 끊겨 "66"·"087.9"로 쪼개 읽고, 쪼개진 "14"가 입력의 다른 값과 우연히 같으면 실제로 틀린
@@ -46,10 +59,14 @@ NUMBER_PATTERN = re.compile(r"-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?")
 # - 10, HIGH_GRAD_THRESHOLD(8): 범죄 등급 체계 자체가 고정한 눈금(GRADE_SCALE_NOTE로 이미
 #   프롬프트에 알려준 값)이라, v4 해석 문장이 "10단계 중 고등급(8등급 이상)" 같은 등급
 #   체계 설명을 쓸 수 있게 허용한다(계획 승인 메시지 2026-12-15 4번).
+# - TREND_HALF_MONTHS(12): 실거래 추세를 "최근 12개월"·"그 전 12개월"로 설명할 때 쓰는
+#   서비스 고정 상수(사용자 지시 2026-12-20) — TRADES_MONTHS와 같은 이유로, 리터럴 12가
+#   아니라 snapshot.py의 상수 참조를 쓴다(TRADES_MONTHS//2가 바뀌면 같이 따라가게).
 _ALWAYS_ALLOWED_NUMBERS = {
     0, 0.0, 1, 1.0, 50, 50.0, 10, 10.0,
     TRADES_MONTHS, float(TRADES_MONTHS),
     HIGH_GRAD_THRESHOLD, float(HIGH_GRAD_THRESHOLD),
+    TREND_HALF_MONTHS, float(TREND_HALF_MONTHS),
 }
 
 # spec 7-4 예시 + CLAUDE.md의 "'위험' 표현 금지"(9단계 crime에서도 같은 이유로 넓게 잡음) +
@@ -823,9 +840,12 @@ def _judgment_vocabulary_errors(payload: dict, report_type: str) -> list[str]:
 def _disallowed_field_fragment_errors(payload: dict, report_type: str) -> list[str]:
     """placeholders.ALLOWED_FRAGMENTS_BY_FIELD에 그 필드가 매핑돼 있는데(제약 있음)
     매핑되지 않은 조각을 쓰면 실패시킨다. 매핑 자체가 없는 필드(custom의 answer)는
-    제약이 없다."""
+    제약이 없다. risks는 더 이상 모델이 쓰는 필드가 아니라(사용자 지시 2026-12-20 3번,
+    5차 — placeholders.backfill_risks가 채운다) 검사 대상에서 뺀다."""
     errors = []
     for field, index, text in _labeled_prose_fields(payload, report_type):
+        if field == "risks":
+            continue
         allowed = placeholders.ALLOWED_FRAGMENTS_BY_FIELD.get((report_type, field))
         if allowed is None:
             continue
@@ -875,11 +895,19 @@ def _min_one_fragment_errors(payload: dict, report_type: str, input_snapshot: di
 def _fragment_standalone_sentence_errors(payload: dict, report_type: str) -> list[str]:
     """{{interp.*}}는 그 문장 전체여야 한다 — 앞뒤에 다른 말을 붙이거나 토큰 사이에 다른
     말을 끼워 넣으면 실패시킨다. 토큰 여러 개를 공백만 두고 이어 쓰는 것은 허용한다(위
-    _FRAGMENT_STANDALONE_PATTERN 주석 참고)."""
+    _FRAGMENT_STANDALONE_PATTERN 주석 참고). risks는 더 이상 모델이 쓰는 필드가 아니라
+    (사용자 지시 2026-12-20 3번, 5차 — placeholders.backfill_risks가 채운다) 검사
+    대상에서 뺀다. 문장 경계는 split_sentences_with_interp_boundary로 본다(사용자 지시
+    2026-12-20 2번, 5차) — 조각 토큰 뒤에 공백만 두고 새 문장을 이어 쓰면(마침표 생략)
+    토큰과 그 뒤 문장을 나눠서 봐야, 뒤 문장이 평범한 사실 문장이어도 "조각에 다른 말이
+    붙었다"고 오탐하지 않는다. 다른 문장 단위 검사(dedup 등)는 일반 split_sentences를
+    그대로 쓴다 — 거기서는 "토큰+뒤따르는 말"을 한 덩어리로 보는 지금 동작이 맞다."""
     errors = []
     for field, index, text in _labeled_prose_fields(payload, report_type):
+        if field == "risks":
+            continue
         label = field if index is None else f"{field}[{index}]"
-        for sentence in placeholders.split_sentences(text):
+        for sentence in placeholders.split_sentences_with_interp_boundary(text):
             if not any(key.startswith("interp.") for key in placeholders.extract_keys(sentence)):
                 continue
             if not _FRAGMENT_STANDALONE_PATTERN.fullmatch(sentence):

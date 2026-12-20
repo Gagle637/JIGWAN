@@ -1,5 +1,6 @@
 import pytest
 
+from reports import placeholders
 from reports.validator import validate_report
 
 _INPUT = {
@@ -1107,6 +1108,18 @@ def test_v5_valid_template_payload_passes():
     assert errors == []
 
 
+def test_v5_trend_half_months_constant_in_text_does_not_false_positive():
+    """TREND_HALF_MONTHS(12, snapshot.py)는 실거래 추세를 "최근 12개월"처럼 설명할 때 본문에
+    등장할 수 있는 서비스 고정 상수다(사용자 지시 2026-12-20 1번 — 112947·120441·60988에서
+    모델이 이렇게 쓰다 "본문에 숫자 '12'" 실패가 났다)."""
+    payload = _v5_valid_template_payload()
+    payload["investment_view"] = "최근 12개월 거래는 {{trades.count}}예요. {{interp.trades_price_trend}}"
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert errors == []
+
+
 _V5_BANNED_INTERP_ONLY_KEYS = [
     "green.diff_pp",
     "green.diff_pp_abs",
@@ -1165,13 +1178,30 @@ def test_v5_fragment_with_text_before_fails():
     assert any("앞뒤에 다른 말이" in e for e in errors)
 
 
-def test_v5_fragment_with_text_after_fails():
+def test_v5_fragment_with_text_glued_after_fails():
+    """토큰 바로 뒤에 공백 없이 말이 붙으면(토큰을 문장 일부 단어처럼 쓴 것) 여전히
+    실패한다(사용자 지시 2026-12-20 2번, 5차 — 단독 문장 검사 오탐 수정은 토큰 뒤에
+    "공백"이 있을 때만 문장을 나눈다)."""
     payload = _v5_valid_template_payload()
-    payload["living_view"] = "{{interp.green_vs_region}} 확인해 보세요."
+    payload["living_view"] = "{{interp.green_vs_region}}은 그렇다는 뜻이에요."
 
     errors = validate_report(payload, _V5_INPUT, "template", version="v5")
 
     assert any("앞뒤에 다른 말이" in e for e in errors)
+
+
+def test_v5_fragment_followed_by_space_and_new_sentence_passes():
+    """토큰 뒤에 공백만 두고 새 문장을 그대로 이어 쓰면(마침표 생략) 그 토큰 끝도 문장
+    경계로 봐서, 뒤 문장이 평범한 사실 문장이면 통과한다(445 반복2, 사용자 지시
+    2026-12-20 2번, 5차 — 조각 자신의 글은 이미 마침표로 끝나 있다는 전제)."""
+    payload = _v5_valid_template_payload()
+    payload["living_view"] = (
+        "{{interp.green_vs_region}} 건물 50m 이내 최고 등급은 {{crime.near_grad}}예요."
+    )
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert errors == []
 
 
 def test_v5_fragment_not_allowed_for_field_fails():
@@ -1208,6 +1238,44 @@ def test_v5_min_one_fragment_not_required_when_no_fragment_available_for_field()
     errors = validate_report(payload, sparse_input, "template", version="v5")
 
     assert errors == []
+
+
+# ---- v5(사용자 지시 2026-12-20 3번, 5차) — risks는 더 이상 모델이 쓰는 필드가 아니다.
+# validate_report가 risks에는 허용 조각·최소 1개·단독 문장 검사를 걸지 않는지 본다(실제
+# risks 내용은 generation.py의 placeholders.backfill_risks가 채운다) ----
+
+
+def test_v5_risks_is_not_checked_for_disallowed_fragment():
+    """risks에 다른 필드 전용 조각(change_share)을 써도 "허용 조각" 검사는 risks를 더
+    이상 안 봐서 실패하지 않는다."""
+    payload = _v5_valid_template_payload()
+    payload["risks"] = ["{{interp.change_share}}"]
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert not any("risks" in e and "쓸 수 없는 조각" in e for e in errors)
+
+
+def test_v5_risks_is_not_checked_for_min_one_fragment():
+    """risks를 빈 배열로 둬도(모델이 쓰지 않는 게 정상이므로) "최소 1개" 검사가 risks에는
+    더 이상 안 걸린다."""
+    payload = _v5_valid_template_payload()
+    payload["risks"] = []
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert not any("risks" in e and "하나도 안 썼습니다" in e for e in errors)
+
+
+def test_v5_risks_is_not_checked_for_fragment_standalone():
+    """risks 줄에 조각 토큰 앞뒤로 다른 말이 붙어도 "단독 문장" 검사가 risks에는 더 이상
+    걸리지 않는다(백엔드가 risks를 통째로 다시 채우므로 모델이 뭘 썼든 상관없다)."""
+    payload = _v5_valid_template_payload()
+    payload["risks"] = ["참고로 {{interp.risk_high_crime_grade}} 확인하세요."]
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert not any("risks" in e and "앞뒤에 다른 말이" in e for e in errors)
 
 
 def test_v5_judgment_vocabulary_in_direct_sentence_fails():

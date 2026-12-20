@@ -308,7 +308,11 @@ def split_sentences(text: str) -> list[str]:
     """"." 기준으로 나누되, 자리 표시 키 안의 점(green.diff_pp_abs)에서는 쪼개지 않는다
     — 그냥 text.split(".")을 쓰면 자리 표시 자체가 두 조각으로 잘려 그 안의 키를
     못 찾는다. validator의 여러 문장 단위 검사와 여기(finalize_report_payload의 반복 문장
-    자동 교정)가 같이 쓴다."""
+    자동 교정)가 같이 쓴다. "{{interp.X}} 뒤따르는 말"은(마침표가 없어도) 한 덩어리로
+    본다 — drop_duplicate_interp_usages 등 이 함수에 기대는 소비자들이 "조각 뒤에 모델이
+    덧붙인 말"까지 조각과 함께 다루게 하기 위해서다. validator._fragment_standalone_
+    sentence_errors만 더 세밀한 경계가 필요해 split_sentences_with_interp_boundary를
+    따로 쓴다(아래)."""
     placeholder_spans = [m.span() for m in PLACEHOLDER_PATTERN.finditer(text)]
 
     def _inside_placeholder(pos: int) -> bool:
@@ -317,6 +321,41 @@ def split_sentences(text: str) -> list[str]:
     sentences = []
     start = 0
     for i, ch in enumerate(text):
+        if ch == "." and not _inside_placeholder(i):
+            sentences.append(text[start : i + 1])
+            start = i + 1
+    sentences.append(text[start:])
+    return sentences
+
+
+def split_sentences_with_interp_boundary(text: str) -> list[str]:
+    """split_sentences와 같지만, {{interp.*}} 토큰 바로 뒤에 공백이 오거나 거기서 글이
+    끝나면 그 토큰 끝도 문장 경계로 본다(validator._fragment_standalone_sentence_errors
+    전용, 사용자 지시 2026-12-20 2번, 5차 — 445 반복2: 조각 자신의 글(text)은 이미
+    마침표로 끝나 있어, 모델이 토큰 뒤에 새 문장을 이어 쓰면서 마침표를 깜빡해도("{{interp.a}}
+    건물 50m 이내 … 예요.") 조각이 알아서 끝맺는다고 여긴다 — 토큰과 뒤 문장을 제대로
+    나눠야 단독 문장 검사가 뒤 문장까지 "조각에 다른 말이 붙었다"고 오탐하지 않는다).
+    토큰 바로 뒤에 조사·글자가 공백 없이 붙으면("{{interp.a}}은 …") 경계로 보지 않는다 —
+    토큰을 문장 일부 단어처럼 쓴 것이라 오히려 실패해야 한다(단독 문장 규칙과 같은 이유).
+    일반 split_sentences는 다른 소비자들을 위해 그대로 둔다(위 주석 참고)."""
+    placeholder_spans = [(m.span(), m.group(1)) for m in PLACEHOLDER_PATTERN.finditer(text)]
+
+    def _inside_placeholder(pos: int) -> bool:
+        return any(start <= pos < end for (start, end), _key in placeholder_spans)
+
+    interp_boundaries = {
+        end
+        for (_start, end), key in placeholder_spans
+        if key.startswith("interp.") and end < len(text) and text[end].isspace()
+    }
+
+    sentences = []
+    start = 0
+    for i, ch in enumerate(text):
+        if i in interp_boundaries:
+            sentences.append(text[start:i])
+            start = i
+            continue
         if ch == "." and not _inside_placeholder(i):
             sentences.append(text[start : i + 1])
             start = i + 1
@@ -442,7 +481,9 @@ def render_text(text: str, input_snapshot: dict) -> str:
 # 없는 ("custom", "answer")는 제약 없음(전부 허용)이라는 뜻. validator.py의
 # _disallowed_field_fragment_errors·_min_one_fragment_errors와 interp_catalog_text(아래)가
 # 같이 쓴다 — 두 곳이 서로 다른 목록을 갖지 않도록 여기 하나로 둔다(사용자 지시
-# 2026-12-20 2번).
+# 2026-12-20 2번). risks는 더 이상 모델이 쓰지 않아(사용자 지시 2026-12-20 3번, 5차 —
+# backfill_risks가 채운다) 여기 없다 — risk_high_crime_grade·risk_change_present의
+# 순서는 _RISK_FRAGMENT_ORDER(아래)가 정한다.
 ALLOWED_FRAGMENTS_BY_FIELD: dict[tuple[str, str], set[str]] = {
     ("template", "living_view"): {
         "green_vs_region",
@@ -457,16 +498,17 @@ ALLOWED_FRAGMENTS_BY_FIELD: dict[tuple[str, str], set[str]] = {
         "change_share",
         "change_nearest",
     },
-    ("template", "risks"): {"risk_high_crime_grade", "risk_change_present"},
     ("template", "summary_3lines"): set(),
     ("custom", "title"): set(),
     ("custom", "limitations"): set(),
 }
 
 # _min_one_fragment_errors·interp_catalog_text가 "조각을 보여줄 필드"를 찾을 때 쓴다 —
-# summary_3lines·title·limitations은 애초에 조각을 못 쓰는 필드라 목록에서 뺀다.
+# summary_3lines·title·limitations은 애초에 조각을 못 쓰는 필드라 목록에서 뺀다. risks는
+# 모델이 쓰는 필드가 아니게 돼(사용자 지시 2026-12-20 3번, 5차) 여기서도 뺐다 — 최소
+# 1개·허용 조각·단독 문장 검사가 전부 risks에는 더 이상 걸리지 않는다.
 V5_FRAGMENT_FIELDS: dict[str, tuple[str, ...]] = {
-    "template": ("living_view", "investment_view", "risks"),
+    "template": ("living_view", "investment_view"),
     "custom": ("answer",),
 }
 
@@ -561,6 +603,93 @@ def fix_interp_token_mistakes(payload: dict, report_type: str, input_snapshot: d
             for line in payload.get("limitations") or []
         ]
     return fixed
+
+
+# v5(사용자 지시 2026-12-20 1번, 5차) — summary_3lines가 배열이 아니라 문자열 1개로 오고
+# 그 안에 문장이 정확히 3개면, 스키마 검사 전에 3개 줄로 나눈다(120441 사례 — 모델이 세
+# 문장을 한 문자열에 이어 써서 스키마(배열 3개)를 어겼다). 문장 개수가 3개가 아니면 손대지
+# 않고 그대로 둬 지금처럼 스키마 실패로 남긴다 — 몇 개인지 애매한 경우를 임의로 나누지
+# 않는다. fix_interp_token_mistakes보다 먼저 불러야 한다(그 함수는 summary_3lines가 이미
+# 목록이라고 전제하고 원소 단위로 돈다 — 문자열인 채로 넘기면 문자 단위로 쪼개진다).
+def split_summary_if_single_string(payload: dict, report_type: str) -> dict:
+    """validate_report보다 먼저 불러야 한다(generation.py, 다른 사전 보정보다도 먼저)."""
+    if report_type != "template" or not isinstance(payload, dict):
+        return payload
+    summary = payload.get("summary_3lines")
+    if not isinstance(summary, str):
+        return payload
+    sentences = [s.strip() for s in split_sentences(summary) if s.strip()]
+    if len(sentences) != 3:
+        return payload
+    cleaned = dict(payload)
+    cleaned["summary_3lines"] = sentences
+    return cleaned
+
+
+# v5(사용자 지시 2026-12-20 3번, 5차) — risks는 모델이 쓰지 않는다("risks는 빈 배열로
+# 둔다(서버가 채운다)" — 프롬프트). 이 건물에서 조건이 맞아 켜진 risk_* 조각만, 정해진
+# 순서로 조각 토큰 줄을 만든다 — 모델이 낸 risks는(스키마를 지켰든 안 지켰든) 전부 버린다.
+# generation.py가 validate_report보다 먼저 불러야 한다.
+_RISK_FRAGMENT_ORDER = ("risk_high_crime_grade", "risk_change_present")
+
+
+def backfill_risks(payload: dict, report_type: str, input_snapshot: dict) -> dict:
+    if report_type != "template" or not isinstance(payload, dict):
+        return payload
+    available = set((input_snapshot.get("interp") or {}).keys())
+    cleaned = dict(payload)
+    cleaned["risks"] = [
+        f"{{{{interp.{name}}}}}" for name in _RISK_FRAGMENT_ORDER if name in available
+    ]
+    return cleaned
+
+
+# v5(사용자 지시 2026-12-20 4번, 5차) — living_view·investment_view·answer에 쓸 수 있는
+# 조각이 있는데 모델이 하나도 안 쓰면(_min_one_fragment_errors가 실패시킬 상황), 재시도
+# 대신 정해진 순서(이름 알파벳 순 — 조각끼리 의미상 우선순위를 가를 근거가 없어 결정적인
+# 임의 순서를 쓴다)로 후보를 하나씩 문장 끝에 덧붙여 본다. 치환 후 글자 수 한도를 넘기면
+# 건너뛰고 다음 후보를 보고, 전부 안 맞으면 그대로 둬 지금처럼(_min_one_fragment_errors가)
+# 실패시킨다. fix_interp_token_mistakes 다음, validate_report보다 먼저 불러야 한다(이미
+# 쓴 조각을 정확히 세려면 토큰 오타가 먼저 고쳐져 있어야 한다). 값은 validator.py의
+# _TEMPLATE_LENGTH_LIMITS·_CUSTOM_LENGTH_LIMITS와 같아야 한다 — validator가 이 모듈을
+# import해 거꾸로 가져올 수 없어(순환 import) 따로 둔다.
+_RENDERED_LENGTH_LIMITS: dict[str, int] = {"living_view": 400, "investment_view": 400, "answer": 1500}
+
+
+def _append_fragment_token(text: str, name: str) -> str:
+    token = f"{{{{interp.{name}}}}}"
+    stripped = text.strip()
+    if not stripped:
+        return token
+    if not stripped.endswith("."):
+        stripped += "."
+    return f"{stripped} {token}"
+
+
+def auto_fill_missing_min_fragment(payload: dict, report_type: str, input_snapshot: dict) -> dict:
+    if not isinstance(payload, dict):
+        return payload
+    available = set((input_snapshot.get("interp") or {}).keys())
+    if not available:
+        return payload
+    cleaned = dict(payload)
+    for field in V5_FRAGMENT_FIELDS.get(report_type, ()):
+        allowed = ALLOWED_FRAGMENTS_BY_FIELD.get((report_type, field))
+        usable = available if allowed is None else (allowed & available)
+        if not usable:
+            continue
+        text = cleaned.get(field) or ""
+        used = {key.split(".", 1)[1] for key in extract_keys(text) if key.startswith("interp.")}
+        if usable & used:
+            continue
+        limit = _RENDERED_LENGTH_LIMITS.get(field)
+        for name in sorted(usable):
+            candidate = _append_fragment_token(text, name)
+            if limit is not None and len(render_text(candidate, input_snapshot)) > limit:
+                continue
+            cleaned[field] = candidate
+            break
+    return cleaned
 
 
 # "데이터 없음" 상용구 — v4 프롬프트는 해요체("없어요")만 쓰게 하지만, v3 문구("없습니다")가
@@ -697,6 +826,65 @@ def drop_duplicate_interp_usages(payload: dict, report_type: str) -> dict:
     return cleaned
 
 
+# v5(사용자 지시 2026-12-20 1번) — drop_facts_covered_by_fragments가 지울지 판단할 필드만.
+# living_view·investment_view·answer에서만 "직접 쓴 사실 문장이 조각 값과 겹치는지"를
+# 본다. summary_3lines는 건드리지 않는다(사용자 지시 — 요약은 조각 자체를 못 쓰는
+# 필드라 이 중복이 성립하지 않는다). risks·title·limitations도 범위 밖이다.
+_FACT_FRAGMENT_OVERLAP_FIELDS: dict[str, tuple[str, ...]] = {
+    "template": ("living_view", "investment_view"),
+    "custom": ("answer",),
+}
+
+
+def _text_without_facts_covered_by_fragments(text: str, fragments: dict) -> str | None:
+    """text 안에서 interp 토큰이 있는 문장은 그대로 두고, interp 토큰이 없는("직접 쓴")
+    문장만 본다 — 그 문장의 real 자리 표시 키가 모두, 같은 text 안에서 쓰인 interp 조각들의
+    "keys" 합집합에 들어 있으면 지운다(조각이 이미 그 값을 포함해 말하므로 중복). 자리
+    표시가 하나도 없는 문장(예: "정보 없음")이나, 조각 밖의 키가 하나라도 있는 문장은
+    남긴다. 다 지워지면 None(필드가 통째로 빔)."""
+    sentences = split_sentences(text)
+    used_fragment_names = {
+        key.split(".", 1)[1]
+        for sentence in sentences
+        for key in extract_keys(sentence)
+        if key.startswith("interp.")
+    }
+    covered_keys: set[str] = set()
+    for name in used_fragment_names:
+        covered_keys |= set(fragments.get(name, {}).get("keys") or [])
+
+    kept = []
+    for sentence in sentences:
+        stripped = sentence.strip()
+        if not stripped:
+            continue
+        keys = extract_keys(stripped)
+        if any(key.startswith("interp.") for key in keys):
+            kept.append(stripped)
+            continue
+        if keys and all(key in covered_keys for key in keys):
+            continue
+        kept.append(stripped)
+    if not kept:
+        return None
+    return " ".join(kept)
+
+
+def drop_facts_covered_by_fragments(payload: dict, report_type: str, input_snapshot: dict) -> dict:
+    """같은 필드 안에서, 모델이 직접 쓴 사실 문장이 그 필드에서 이미 쓴 interp 조각이
+    말하는 값과 겹치면 그 사실 문장을 지운다(v5, 사용자 지시 2026-12-20 1번) — 프롬프트의
+    중복 금지 지시만으로는 3차 실험에서 18건 중 54회나 중복이 남았다. drop_duplicate_
+    interp_usages 다음, render_text보다 먼저 불러야 한다(아직 {{...}} 토큰이 남아 있어야
+    extract_keys로 찾을 수 있다)."""
+    fragments = input_snapshot.get("interp") or {}
+    cleaned = dict(payload)
+    for field in _FACT_FRAGMENT_OVERLAP_FIELDS.get(report_type, ()):
+        value = cleaned.get(field) or ""
+        pruned = _text_without_facts_covered_by_fragments(value, fragments)
+        cleaned[field] = pruned if pruned is not None else "정보 없음"
+    return cleaned
+
+
 def build_evidence(
     raw_fields: list[tuple[str, int, str]], input_snapshot: dict | None = None
 ) -> list[dict]:
@@ -731,14 +919,18 @@ def finalize_report_payload(
     자리 표시 키로 새로 만들어 저장용 payload를 완성한다. 모델이 낸 evidence(있다면)는
     버린다 — 스키마가 통과시켰어도 쓰지 않는다.
 
-    version="v4"일 때만 drop_repeated_sentences로 반복 문장을 먼저 지운다 — v3는 living_
-    view·investment_view가 summary를 그대로 옮겨 적어도 되는 설계라 적용하면 안 된다.
-    version="v5"일 때는 drop_duplicate_interp_usages로 같은 interp 조각의 중복 사용을
-    먼저 지운다(v3·v4엔 interp 자체가 없어 해당 없음)."""
-    if version == "v4":
+    version="v4"·"v5"일 때 drop_repeated_sentences로 반복 문장을 먼저 지운다(사용자 지시
+    2026-12-20 2번 — v5에서도 112947처럼 "이 건물은 업무시설이에요."가 요약과 living_view에
+    그대로 또 나오는 사례가 있었다. v3는 living_view·investment_view가 summary를 그대로
+    옮겨 적어도 되는 설계라 빠진다). version="v5"일 때는 이어서 drop_duplicate_interp_
+    usages로 같은 interp 조각의 중복 사용을 지우고, drop_facts_covered_by_fragments로
+    조각이 이미 말하는 값을 직접 또 쓴 사실 문장을 지운다(v3·v4엔 interp 자체가 없어
+    둘 다 해당 없음)."""
+    if version in ("v4", "v5"):
         payload = drop_repeated_sentences(payload, report_type)
     if version == "v5":
         payload = drop_duplicate_interp_usages(payload, report_type)
+        payload = drop_facts_covered_by_fragments(payload, report_type, input_snapshot)
 
     if report_type == "template":
         summary_lines = list(payload["summary_3lines"])

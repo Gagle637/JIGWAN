@@ -764,38 +764,11 @@ def _validate_report_v4(payload, input_snapshot: dict, report_type: str) -> list
     return _deduplicated(errors)
 
 
-# v5(design/plans/report-v5.md §7-1-2, 사용자 지시 2026-12-19 3번) — 조각마다 쓸 필드를
-# 하나로 정한다. living_view는 녹지·범죄, investment_view는 실거래·개발 징후로 나눠 둘이
-# 겹치지 않는다 — 그래서 "같은 조각이 두 필드 모두의 유일한 선택지"인 경우 자체가 안 생긴다.
-# 값이 빈 set()인 필드는 조각을 아예 못 쓴다(summary_3lines·title·limitations). 매핑에
-# 없는 ("custom", "answer")는 제약 없음(전부 허용)이라는 뜻.
-_ALLOWED_FRAGMENTS_BY_FIELD: dict[tuple[str, str], set[str]] = {
-    ("template", "living_view"): {
-        "green_vs_region",
-        "green_yoy",
-        "green_change_timing",
-        "crime_grade_compare",
-        "crime_high_share",
-    },
-    ("template", "investment_view"): {
-        "trades_price_trend",
-        "trades_volume_trend",
-        "change_share",
-        "change_nearest",
-    },
-    ("template", "risks"): {"risk_high_crime_grade", "risk_change_present"},
-    ("template", "summary_3lines"): set(),
-    ("custom", "title"): set(),
-    ("custom", "limitations"): set(),
-}
-
-# _min_one_fragment_errors가 "조각을 쓸 수 있는데 하나도 안 썼는지"를 확인할 필드만 —
-# summary_3lines·title·limitations은 애초에 조각을 못 쓰는 필드라 최소 1개 요구 자체가
-# 성립하지 않는다.
-_V5_FRAGMENT_FIELDS: dict[str, tuple[str, ...]] = {
-    "template": ("living_view", "investment_view", "risks"),
-    "custom": ("answer",),
-}
+# _ALLOWED_FRAGMENTS_BY_FIELD·_V5_FRAGMENT_FIELDS는 placeholders.py로 옮겼다(사용자 지시
+# 2026-12-20 2번) — interp_catalog_text가 프롬프트의 <<INTERP_CATALOG>>를 필드별로 묶어
+# 보여줄 때도 같은 매핑을 써야, 여기(검증)와 거기(프롬프트에 보여주는 목록)가 서로 다른
+# 조각 목록을 갖지 않는다. placeholders.ALLOWED_FRAGMENTS_BY_FIELD·
+# placeholders.V5_FRAGMENT_FIELDS를 그대로 쓴다.
 
 # {{interp.조각}} 토큰 하나, 또는 공백만 두고 이어 쓴 토큰 여러 개로만 이뤄진 "문장"(사용자
 # 지시 2026-12-19 2번 — 조각 끝 마침표는 조각 text 안에 있어서, 모델이 두 조각을
@@ -827,20 +800,33 @@ def _judgment_vocabulary_errors(payload: dict, report_type: str) -> list[str]:
     for field, index, text in _labeled_prose_fields(payload, report_type):
         label = field if index is None else f"{field}[{index}]"
         for match in _JUDGMENT_VOCAB_PATTERN.finditer(text):
-            errors.append(
-                f"{label}에 모델이 직접 쓴 비교·판단 표현이 있습니다('{match.group()}'). "
-                "비교·판단은 {{interp.*}} 조각으로만 말하고, 직접 쓰는 문장은 입력값을 "
-                "그대로 전달하는 사실 문장만 써라."
-            )
+            if field == "summary_3lines":
+                # summary_3lines는 애초에 조각을 못 쓰는 필드라(ALLOWED_FRAGMENTS_BY_FIELD가
+                # 빈 set) "조각으로 말해라"라는 일반 안내가 쓸모없다 — 요약 전용 재시도
+                # 안내로 바꾼다(사용자 지시 2026-12-20 4번): 비교하지 말고 두 값을 나란히만
+                # 적으라고 구체적 예문으로 보여준다.
+                errors.append(
+                    f"{label}에 모델이 직접 쓴 비교·판단 표현이 있습니다('{match.group()}'). "
+                    "요약(summary_3lines)에는 해석 조각을 쓸 수 없으니, 두 값을 나란히 "
+                    "적되 서로 견주지 마라. 예: \"녹지율은 {{green.ratio_pct}}, 지역 평균은 "
+                    "{{green.region_avg_pct}}예요.\""
+                )
+            else:
+                errors.append(
+                    f"{label}에 모델이 직접 쓴 비교·판단 표현이 있습니다('{match.group()}'). "
+                    "비교·판단은 {{interp.*}} 조각으로만 말하고, 직접 쓰는 문장은 입력값을 "
+                    "그대로 전달하는 사실 문장만 써라."
+                )
     return errors
 
 
 def _disallowed_field_fragment_errors(payload: dict, report_type: str) -> list[str]:
-    """_ALLOWED_FRAGMENTS_BY_FIELD에 그 필드가 매핑돼 있는데(제약 있음) 매핑되지 않은
-    조각을 쓰면 실패시킨다. 매핑 자체가 없는 필드(custom의 answer)는 제약이 없다."""
+    """placeholders.ALLOWED_FRAGMENTS_BY_FIELD에 그 필드가 매핑돼 있는데(제약 있음)
+    매핑되지 않은 조각을 쓰면 실패시킨다. 매핑 자체가 없는 필드(custom의 answer)는
+    제약이 없다."""
     errors = []
     for field, index, text in _labeled_prose_fields(payload, report_type):
-        allowed = _ALLOWED_FRAGMENTS_BY_FIELD.get((report_type, field))
+        allowed = placeholders.ALLOWED_FRAGMENTS_BY_FIELD.get((report_type, field))
         if allowed is None:
             continue
         label = field if index is None else f"{field}[{index}]"
@@ -864,8 +850,8 @@ def _min_one_fragment_errors(payload: dict, report_type: str, input_snapshot: di
     if not available:
         return []
     errors = []
-    for field in _V5_FRAGMENT_FIELDS.get(report_type, ()):
-        allowed = _ALLOWED_FRAGMENTS_BY_FIELD.get((report_type, field))
+    for field in placeholders.V5_FRAGMENT_FIELDS.get(report_type, ()):
+        allowed = placeholders.ALLOWED_FRAGMENTS_BY_FIELD.get((report_type, field))
         usable = available if allowed is None else (allowed & available)
         if not usable:
             continue

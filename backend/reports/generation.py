@@ -83,6 +83,13 @@ def run_generation(
             except (json.JSONDecodeError, TypeError) as exc:
                 errors = [f"JSON 파싱 실패: {exc}"]
             else:
+                if resolved_version == "v5":
+                    # 검증보다 먼저 기계적 토큰 실수를 고친다(사용자 지시 2026-12-20 3번) —
+                    # {{interp.X.text}}·{{interp.X.keys}}나 접두사 빠진 {{X}}는 뜻이 명백해
+                    # 재시도로 돌려보내지 않고 바로 고친다.
+                    payload = placeholders.fix_interp_token_mistakes(
+                        payload, report.report_type, report.input_snapshot
+                    )
                 errors = validate_report(
                     payload, report.input_snapshot, report.report_type, version=resolved_version
                 )

@@ -535,28 +535,174 @@ def test_finalize_report_payload_v4_does_not_drop_duplicate_interp():
 # 자리에 넣을 "이 건물에서 켜진 조각만" 목록 ----
 
 
-def test_interp_catalog_text_lists_only_available_fragments_with_rendered_length():
-    input_snapshot = {
-        "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1, "diff_pp_abs": 6.7},
-        "interp": {
-            "green_vs_region": {
-                "text": (
-                    "녹지율이 {{green.ratio_pct}}로 지역 평균 {{green.region_avg_pct}}보다 "
-                    "{{green.diff_pp_abs}} 낮아요."
-                ),
-                "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
-            }
+_CATALOG_SNAPSHOT = {
+    "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1, "diff_pp_abs": 6.7},
+    "interp": {
+        "green_vs_region": {
+            "text": (
+                "녹지율이 {{green.ratio_pct}}로 지역 평균 {{green.region_avg_pct}}보다 "
+                "{{green.diff_pp_abs}} 낮아요."
+            ),
+            "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+            "desc": "녹지율이 지역 평균보다 낮다는 설명(값: 녹지율, 지역 평균 포함)",
         },
-    }
+        "change_share": {
+            "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지해요.",
+            "keys": ["change.total_area_m2", "change.area_share_pct"],
+            "desc": "개발 징후 면적이 반경 전체 면적에서 차지하는 비중 설명(값: 개발 징후 면적, 반경 전체 면적 포함)",
+        },
+    },
+}
 
-    text = placeholders.interp_catalog_text(input_snapshot)
 
+def test_interp_catalog_text_groups_by_field_and_hides_sentence_template():
+    """카탈로그는 "desc"(숫자·자리 표시·완성 문장 없는 설명)만 필드별로 묶어 보여준다 —
+    "text" 문장틀을 그대로 보여주면 모델이 그 문장을 베끼며 입력 JSON 값을 직접 채워
+    넣는 실패로 이어졌다(사용자 지시 2026-12-20 1번, 1차 실험에서 확인). 필드별로 묶는
+    이유는 2번(112947이 꺼진 risk_*를 지어낸 사례) — 고정 목록 대신 그 필드에서 실제로
+    쓸 수 있는 조각만 보여준다."""
+    text = placeholders.interp_catalog_text(_CATALOG_SNAPSHOT, "template")
+
+    assert "- living_view에서 쓸 수 있는 조각:" in text
     assert "interp.green_vs_region" in text
-    assert "{{green.ratio_pct}}" in text  # 문장틀 그대로(숫자가 아니라 토큰)
-    rendered_length = len(placeholders.render_text(input_snapshot["interp"]["green_vs_region"]["text"], input_snapshot))
+    assert "녹지율이 지역 평균보다 낮다는 설명(값: 녹지율, 지역 평균 포함)" in text
+    assert "{{green.ratio_pct}}" not in text  # 문장틀(토큰)은 안 보여준다
+    assert "23.4" not in text  # 숫자도 안 보여준다
+    rendered_length = len(
+        placeholders.render_text(_CATALOG_SNAPSHOT["interp"]["green_vs_region"]["text"], _CATALOG_SNAPSHOT)
+    )
     assert f"{rendered_length}자" in text
+
+    assert "- investment_view에서 쓸 수 있는 조각:" in text
+    assert "interp.change_share" in text
+
+    # green_vs_region은 living_view 전용 조각이라 investment_view 블록에는 안 보인다.
+    investment_block = text.split("- investment_view에서 쓸 수 있는 조각:")[1].split("- risks에서")[0]
+    assert "green_vs_region" not in investment_block
+
+
+def test_interp_catalog_text_marks_field_with_no_usable_fragment():
+    """이 건물에서 켜진 조각이 없는 필드는 "이 필드에 쓸 수 있는 조각 없음"이라고 보여준다
+    — 112947이 꺼진 risk_high_crime_grade·risk_change_present를 지어낸 원인(필드 목록에
+    고정으로 적힌 이름이 실제로는 이 건물에 없었다)을 막는다(사용자 지시 2026-12-20 2번)."""
+    text = placeholders.interp_catalog_text(_CATALOG_SNAPSHOT, "template")
+
+    risks_block = text.split("- risks에서 쓸 수 있는 조각:")[1]
+    assert "(이 필드에 쓸 수 있는 조각 없음)" in risks_block
+
+
+def test_interp_catalog_text_custom_answer_is_unrestricted():
+    """custom의 answer는 제약이 없는 필드라(ALLOWED_FRAGMENTS_BY_FIELD에 매핑이 없음)
+    이 건물에서 켜진 조각이면 전부 answer 블록에 나온다."""
+    text = placeholders.interp_catalog_text(_CATALOG_SNAPSHOT, "custom")
+
+    assert "- answer에서 쓸 수 있는 조각:" in text
+    assert "interp.green_vs_region" in text
+    assert "interp.change_share" in text
 
 
 def test_interp_catalog_text_is_empty_notice_when_no_fragments():
-    assert placeholders.interp_catalog_text({"interp": {}}) == "(이 입력에는 해석 조각이 없습니다)"
-    assert placeholders.interp_catalog_text({}) == "(이 입력에는 해석 조각이 없습니다)"
+    assert placeholders.interp_catalog_text({"interp": {}}, "template") == "(이 입력에는 해석 조각이 없습니다)"
+    assert placeholders.interp_catalog_text({}, "custom") == "(이 입력에는 해석 조각이 없습니다)"
+
+
+# ---- v5(사용자 지시 2026-12-20 3번) — 검증보다 먼저 고치는 기계적 토큰 실수 ----
+
+_FIX_INPUT = {
+    "green": {"ratio_pct": 23.4},
+    "interp": {
+        "green_vs_region": {"text": "녹지율이 {{green.ratio_pct}}로 낮아요.", "keys": [], "desc": "설명"}
+    },
+}
+
+
+def test_fix_interp_token_mistakes_strips_text_suffix():
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "{{interp.green_vs_region.text}}",
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+
+    fixed = placeholders.fix_interp_token_mistakes(payload, "template", _FIX_INPUT)
+
+    assert fixed["living_view"] == "{{interp.green_vs_region}}"
+
+
+def test_fix_interp_token_mistakes_strips_keys_suffix():
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "{{interp.green_vs_region.keys}}",
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+
+    fixed = placeholders.fix_interp_token_mistakes(payload, "template", _FIX_INPUT)
+
+    assert fixed["living_view"] == "{{interp.green_vs_region}}"
+
+
+def test_fix_interp_token_mistakes_adds_missing_interp_prefix():
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "{{green_vs_region}}",
+        "investment_view": "정보 없음",
+        "risks": ["{{green_vs_region}}"],
+    }
+
+    fixed = placeholders.fix_interp_token_mistakes(payload, "template", _FIX_INPUT)
+
+    assert fixed["living_view"] == "{{interp.green_vs_region}}"
+    assert fixed["risks"] == ["{{interp.green_vs_region}}"]
+
+
+def test_fix_interp_token_mistakes_leaves_real_bare_key_untouched():
+    """radius_m처럼 점이 없는 실제 키는 조각 이름이 아니므로 건드리지 않는다."""
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "{{radius_m}}",
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+    input_snapshot = {**_FIX_INPUT, "radius_m": 500}
+
+    fixed = placeholders.fix_interp_token_mistakes(payload, "template", input_snapshot)
+
+    assert fixed["living_view"] == "{{radius_m}}"
+
+
+def test_fix_interp_token_mistakes_leaves_unknown_bare_name_untouched():
+    """이 입력에 없는 조각 이름이면 고치지 않고 그대로 둬 기존 검사가 실패시키게 한다."""
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "{{risk_change_present}}",
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+
+    fixed = placeholders.fix_interp_token_mistakes(payload, "template", _FIX_INPUT)
+
+    assert fixed["living_view"] == "{{risk_change_present}}"
+
+
+def test_fix_interp_token_mistakes_applies_to_all_prose_fields():
+    payload = {
+        "summary_3lines": ["{{green_vs_region}}", "b", "c"],
+        "living_view": "x",
+        "investment_view": "x",
+        "risks": ["{{interp.green_vs_region.text}}"],
+    }
+
+    fixed = placeholders.fix_interp_token_mistakes(payload, "template", _FIX_INPUT)
+
+    assert fixed["summary_3lines"][0] == "{{interp.green_vs_region}}"
+    assert fixed["risks"][0] == "{{interp.green_vs_region}}"
+
+
+def test_fix_interp_token_mistakes_applies_to_custom_fields():
+    payload = {"title": "t", "answer": "{{green_vs_region}}", "limitations": ["{{interp.green_vs_region.keys}}"]}
+
+    fixed = placeholders.fix_interp_token_mistakes(payload, "custom", _FIX_INPUT)
+
+    assert fixed["answer"] == "{{interp.green_vs_region}}"
+    assert fixed["limitations"][0] == "{{interp.green_vs_region}}"

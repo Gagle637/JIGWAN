@@ -435,19 +435,132 @@ def render_text(text: str, input_snapshot: dict) -> str:
     return _substitute_single_level(text, input_snapshot, resolve_interp=True)
 
 
-def interp_catalog_text(input_snapshot: dict) -> str:
-    """v5 프롬프트의 <<INTERP_CATALOG>> 자리에 넣을, 이 건물에서 조건이 맞아 켜진 조각만
-    보여주는 목록(design/plans/report-v5.md §7-1-1) — 조각 이름 + 숫자가 빠진 문장틀
-    (토큰 그대로) + 이 건물 기준 치환 후 글자 수. 조건이 안 맞아 snapshot["interp"]에
-    아예 없는 조각은 목록에도 없다 — 모델은 이 건물에서 실제로 쓸 수 있는 조각만 본다."""
+# v5(design/plans/report-v5.md §7-1-2, 사용자 지시 2026-12-19 3번) — 조각마다 쓸 필드를
+# 하나로 정한다. living_view는 녹지·범죄, investment_view는 실거래·개발 징후로 나눠 둘이
+# 겹치지 않는다 — 그래서 "같은 조각이 두 필드 모두의 유일한 선택지"인 경우 자체가 안 생긴다.
+# 값이 빈 set()인 필드는 조각을 아예 못 쓴다(summary_3lines·title·limitations). 매핑에
+# 없는 ("custom", "answer")는 제약 없음(전부 허용)이라는 뜻. validator.py의
+# _disallowed_field_fragment_errors·_min_one_fragment_errors와 interp_catalog_text(아래)가
+# 같이 쓴다 — 두 곳이 서로 다른 목록을 갖지 않도록 여기 하나로 둔다(사용자 지시
+# 2026-12-20 2번).
+ALLOWED_FRAGMENTS_BY_FIELD: dict[tuple[str, str], set[str]] = {
+    ("template", "living_view"): {
+        "green_vs_region",
+        "green_yoy",
+        "green_change_timing",
+        "crime_grade_compare",
+        "crime_high_share",
+    },
+    ("template", "investment_view"): {
+        "trades_price_trend",
+        "trades_volume_trend",
+        "change_share",
+        "change_nearest",
+    },
+    ("template", "risks"): {"risk_high_crime_grade", "risk_change_present"},
+    ("template", "summary_3lines"): set(),
+    ("custom", "title"): set(),
+    ("custom", "limitations"): set(),
+}
+
+# _min_one_fragment_errors·interp_catalog_text가 "조각을 보여줄 필드"를 찾을 때 쓴다 —
+# summary_3lines·title·limitations은 애초에 조각을 못 쓰는 필드라 목록에서 뺀다.
+V5_FRAGMENT_FIELDS: dict[str, tuple[str, ...]] = {
+    "template": ("living_view", "investment_view", "risks"),
+    "custom": ("answer",),
+}
+
+
+def interp_catalog_text(input_snapshot: dict, report_type: str) -> str:
+    """v5 프롬프트의 <<INTERP_CATALOG>> 자리에 넣을 목록(design/plans/report-v5.md
+    §7-1-1) — 이 건물에서 조건이 맞아 켜진 조각 중, **그 필드에서 실제로 쓸 수 있는
+    것만** 필드별로 묶어 보여준다(사용자 지시 2026-12-20 2번) — 전체 조각 이름을 필드마다
+    고정 목록으로 프롬프트에 박아 두면, 이 건물에서 꺼진 조각(예: risk_* 전부 꺼진
+    건물)까지 "쓸 수 있는 조각"으로 보여 모델이 없는 조각을 지어내는 원인이 됐다
+    (112947 사례). 조각 이름 + 그 조각이 무슨 뜻인지 설명("desc", 숫자·자리 표시·완성
+    문장 없음, 끝에 "(값: ...포함)"으로 그 조각이 말하는 값 이름도 적혀 있다) + 이 건물
+    기준 치환 후 글자 수.
+
+    "text"(완성 문장틀, {{...}} 토큰 포함)는 보여주지 않는다(사용자 지시 2026-12-20
+    1번) — 문장틀을 그대로 보여주면 모델이 그 문장을 베끼며 입력 JSON의 실제 숫자를
+    자리 표시 없이 직접 채워 넣는 실패로 이어졌다(13곳 1차 실험에서 가장 잦은 실패
+    사유). "desc"만 보여주면 베낄 문장 자체가 없다."""
     fragments = input_snapshot.get("interp") or {}
     if not fragments:
         return "(이 입력에는 해석 조각이 없습니다)"
-    lines = []
-    for name, fragment in fragments.items():
+
+    def _fragment_line(name: str) -> str:
+        fragment = fragments[name]
         rendered_length = len(render_text(fragment["text"], input_snapshot))
-        lines.append(f'- interp.{name}: "{fragment["text"]}" (치환 후 {rendered_length}자)')
-    return "\n".join(lines)
+        return f"  - interp.{name}: {fragment['desc']} (치환 후 {rendered_length}자)"
+
+    available = set(fragments.keys())
+    blocks = []
+    for field in V5_FRAGMENT_FIELDS.get(report_type, ()):
+        allowed = ALLOWED_FRAGMENTS_BY_FIELD.get((report_type, field))
+        usable = available if allowed is None else (available & allowed)
+        blocks.append(f"- {field}에서 쓸 수 있는 조각:")
+        if usable:
+            blocks.extend(_fragment_line(name) for name in sorted(usable))
+        else:
+            blocks.append("  (이 필드에 쓸 수 있는 조각 없음)")
+    return "\n".join(blocks)
+
+
+# v5(사용자 지시 2026-12-20 3번) — 모델이 interp 조각을 가리키며 흔히 내는 기계적 실수 두
+# 가지를 검증보다 먼저 고친다. 입력 JSON에서 조각이 {"text": ..., "keys": [...]} 모양이라
+# {{interp.X.text}}처럼 그 모양을 그대로 베끼거나, interp. 접두사를 빼고 {{X}}라고만 쓰는
+# 경우다 — 둘 다 재시도로 사람처럼 "다시 설명해 줘도" 또 틀리기 쉬운, 뜻은 명백한 오타라
+# 재시도 대신 기계적으로 고친다. 이 입력에 없는 이름이면 고치지 않고 그대로 둬 기존 검사
+# (_v5_placeholder_key_errors 등)가 실패시키게 한다.
+_INTERP_TEXT_OR_KEYS_SUFFIX_PATTERN = re.compile(r"\{\{\s*interp\.(\w+)\.(?:text|keys)\s*\}\}")
+_BARE_TOKEN_PATTERN = re.compile(r"\{\{\s*(\w+)\s*\}\}")
+
+
+def _fix_interp_token_mistakes_in_text(text: str, input_snapshot: dict) -> str:
+    text = _INTERP_TEXT_OR_KEYS_SUFFIX_PATTERN.sub(r"{{interp.\1}}", text)
+
+    fragments = input_snapshot.get("interp") or {}
+    if not fragments:
+        return text
+
+    def _fix_bare(match: re.Match) -> str:
+        name = match.group(1)
+        if name in fragments and lookup_path(name, input_snapshot) is MISSING:
+            return "{{interp." + name + "}}"
+        return match.group(0)
+
+    return _BARE_TOKEN_PATTERN.sub(_fix_bare, text)
+
+
+def fix_interp_token_mistakes(payload: dict, report_type: str, input_snapshot: dict) -> dict:
+    """payload의 모든 문장 필드에 _fix_interp_token_mistakes_in_text를 적용한다.
+    validate_report보다 먼저 불러야 한다(generation.py)."""
+    if not isinstance(payload, dict):
+        return payload
+    fixed = dict(payload)
+    if report_type == "template":
+        fixed["summary_3lines"] = [
+            _fix_interp_token_mistakes_in_text(line, input_snapshot)
+            for line in payload.get("summary_3lines") or []
+        ]
+        fixed["living_view"] = _fix_interp_token_mistakes_in_text(
+            payload.get("living_view") or "", input_snapshot
+        )
+        fixed["investment_view"] = _fix_interp_token_mistakes_in_text(
+            payload.get("investment_view") or "", input_snapshot
+        )
+        fixed["risks"] = [
+            _fix_interp_token_mistakes_in_text(line, input_snapshot) for line in payload.get("risks") or []
+        ]
+    else:
+        fixed["title"] = _fix_interp_token_mistakes_in_text(payload.get("title") or "", input_snapshot)
+        fixed["answer"] = _fix_interp_token_mistakes_in_text(payload.get("answer") or "", input_snapshot)
+        fixed["limitations"] = [
+            _fix_interp_token_mistakes_in_text(line, input_snapshot)
+            for line in payload.get("limitations") or []
+        ]
+    return fixed
 
 
 # "데이터 없음" 상용구 — v4 프롬프트는 해요체("없어요")만 쓰게 하지만, v3 문구("없습니다")가

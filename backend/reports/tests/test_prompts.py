@@ -55,24 +55,39 @@ def test_version_for_default_is_not_v5():
     assert version_for("custom") != "v5"
 
 
-def test_build_messages_v5_template_replaces_interp_catalog_marker():
-    input_snapshot = {
-        "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1, "diff_pp_abs": 6.7},
-        "interp": {
-            "green_vs_region": {
-                "text": "녹지율이 {{green.ratio_pct}}로 지역 평균보다 {{green.diff_pp_abs}} 낮아요.",
-                "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
-            }
-        },
-    }
+_V5_INTERP_SNAPSHOT = {
+    "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1, "diff_pp_abs": 6.7},
+    "interp": {
+        "green_vs_region": {
+            "text": "녹지율이 {{green.ratio_pct}}로 지역 평균보다 {{green.diff_pp_abs}} 낮아요.",
+            "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+            "desc": "녹지율이 지역 평균보다 낮다는 설명",
+        }
+    },
+}
 
-    messages = build_messages("template", input_snapshot, None, version="v5")
+
+def test_build_messages_v5_template_replaces_interp_catalog_marker():
+    messages = build_messages("template", _V5_INTERP_SNAPSHOT, None, version="v5")
     system_content = messages[0]["content"]
 
     assert "<<INTERP_CATALOG>>" not in system_content
     assert "interp.green_vs_region" in system_content
+    assert "녹지율이 지역 평균보다 낮다는 설명" in system_content
     assert "<<KEY_GLOSSARY>>" not in system_content
     assert "<<CRIME_GRADE_SCALE>>" not in system_content
+
+
+def test_build_messages_v5_does_not_show_interp_section_in_model_input_json():
+    """interp 섹션은 {"text","keys","desc"} 모양 그대로라 모델에게 보여주면 그 모양을
+    베끼거나 문장틀을 옮겨 적는다(사용자 지시 2026-12-20 2번) — 모델은 <<INTERP_CATALOG>>
+    (이름+설명+글자 수)만 보고, 입력 JSON 자체에는 interp가 없어야 한다."""
+    messages = build_messages("template", _V5_INTERP_SNAPSHOT, None, version="v5")
+    user_content = messages[1]["content"]
+
+    assert '"interp"' not in user_content
+    assert "green_vs_region" not in user_content
+    assert '"green"' in user_content  # 다른 섹션은 그대로 보인다
 
 
 def test_build_messages_v5_custom_replaces_interp_catalog_marker_with_empty_notice():

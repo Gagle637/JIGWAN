@@ -1221,6 +1221,21 @@ def test_v5_judgment_vocabulary_in_direct_sentence_fails():
     assert any("비교·판단 표현" in e for e in errors)
 
 
+def test_v5_judgment_vocabulary_in_summary_gives_side_by_side_retry_hint():
+    """summary_3lines는 조각을 못 쓰는 필드라(ALLOWED_FRAGMENTS_BY_FIELD가 빈 set) 일반
+    안내("조각으로만 말해라")가 쓸모없다 — 요약 전용 재시도 안내로 "두 값을 나란히 적되
+    견주지 마라"는 구체적 예문을 준다(사용자 지시 2026-12-20 4번)."""
+    payload = _v5_valid_template_payload()
+    payload["summary_3lines"][0] = "녹지율이 {{green.ratio_pct}}로 지역 평균보다 낮아요."
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert any(
+        "요약(summary_3lines)" in e and "나란히" in e and "견주지 마라" in e for e in errors
+    )
+    assert not any("{{interp.*}} 조각으로만 말하고" in e for e in errors if "summary_3lines" in e)
+
+
 def test_v5_cross_topic_causal_link_fails_for_direct_sentence():
     payload = _v5_valid_template_payload()
     payload["living_view"] = (
@@ -1265,3 +1280,43 @@ def test_v5_custom_title_rejects_fragment():
     errors = validate_report(payload, _V5_INPUT, "custom", version="v5")
 
     assert any("title" in e and "쓸 수 없는 조각" in e for e in errors)
+
+
+# ---- v5(사용자 지시 2026-12-20 1번) — 프롬프트에 되살린 주제별 "비교·판단 없는 사실
+# 문장" 본보기가 금지어·비교·판단 검사에 걸리지 않는지 확인한다. 이 문자열은
+# backend/prompts/report_template_v5.txt·report_custom_v5.txt에 있는 예문과 같은 내용이다
+# — 프롬프트 문구를 바꾸면 이 테스트도 같이 확인한다. ----
+
+_FACT_EXAMPLE_INPUT = {
+    "radius_m": 500,
+    "spec": {"total_floor_area_m2": 12345.6, "far_pct": 250.0, "bcr_pct": 60.0},
+    "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1},
+    "crime": {"max_grad": 7},
+    "trades": {"latest_ym": "2026-05", "latest_median_price_per_m2": 812.3, "latest_count": 3},
+    "change": {"total_area_m2": 120.0, "area_share_pct": 12.5},
+}
+
+_SPEC_FACT_EXAMPLE = (
+    "이 건물의 연면적은 {{spec.total_floor_area_m2}}, 용적률은 {{spec.far_pct}}, "
+    "건폐율은 {{spec.bcr_pct}}예요."
+)
+_GREEN_FACT_EXAMPLE = "반경 {{radius_m}} 안 녹지율은 {{green.ratio_pct}}, 지역 평균은 {{green.region_avg_pct}}예요."
+_CRIME_FACT_EXAMPLE = "반경 {{radius_m}} 안 최근 1년 범죄 발생 밀도 최고 등급은 {{crime.max_grad}}예요."
+_TRADES_FACT_EXAMPLE = (
+    "최근 거래가 있던 달({{trades.latest_ym}}) 실거래가 중앙값은 "
+    "{{trades.latest_median_price_per_m2}}, 거래 건수는 {{trades.latest_count}}예요."
+)
+_CHANGE_FACT_EXAMPLE = "개발 징후 면적은 {{change.total_area_m2}}로, 반경 전체 면적의 {{change.area_share_pct}}를 차지해요."
+
+
+def test_v5_prompt_fact_examples_pass_validation():
+    payload = {
+        "summary_3lines": [_SPEC_FACT_EXAMPLE, _TRADES_FACT_EXAMPLE, _CHANGE_FACT_EXAMPLE],
+        "living_view": _GREEN_FACT_EXAMPLE + " " + _CRIME_FACT_EXAMPLE,
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+
+    errors = validate_report(payload, _FACT_EXAMPLE_INPUT, "template", version="v5")
+
+    assert errors == []

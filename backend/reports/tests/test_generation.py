@@ -354,6 +354,7 @@ _V5_INPUT = {
         "green_vs_region": {
             "text": "녹지율이 {{green.ratio_pct}}로 지역 평균보다 {{green.diff_pp_abs}} 낮아요.",
             "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+            "desc": "녹지율이 지역 평균보다 낮다는 설명",
         }
     },
 }
@@ -393,3 +394,23 @@ def test_run_generation_v5_renders_placeholders_and_interp_fragment(monkeypatch)
     assert "{{" not in payload["living_view"]
     assert payload["living_view"] == "녹지율이 23.4%로 지역 평균보다 6.7%p 낮아요."
     assert payload["raw_template"]["living_view"] == "{{interp.green_vs_region}}"
+
+
+def test_run_generation_v5_fixes_mechanical_interp_token_mistake_without_retry(monkeypatch):
+    """모델이 {{interp.green_vs_region.text}}처럼 입력 모양을 베끼는 기계적 실수를 하면
+    재시도 대신 검증 전에 고친다(사용자 지시 2026-12-20 3번) — 그래서 1회 호출만으로
+    성공해야 한다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(_v5_payload_json(living_view="{{interp.green_vs_region.text}}"))
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V5_INPUT, template_version="v5", prompt_version=None)
+    )
+
+    assert len(calls) == 1
+    assert payload["living_view"] == "녹지율이 23.4%로 지역 평균보다 6.7%p 낮아요."

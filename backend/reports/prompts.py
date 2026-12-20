@@ -11,7 +11,10 @@ _KEY_GLOSSARY_MARKER = "<<KEY_GLOSSARY>>"
 _GRADE_SCALE_MARKER = "<<CRIME_GRADE_SCALE>>"
 _INTERP_CATALOG_MARKER = "<<INTERP_CATALOG>>"
 
-TEMPLATE_VERSION = "v4"
+# 템플릿 리포트만 기본을 v5로 올린다(사용자 지시 2026-12-21 2번, 6차) — 질문형(custom)은
+# v4 그대로 둔다. 기존에 v4로 기록된 리포트는 generation.py의 recorded_version 우선 규칙
+# 그대로 계속 v4로 재시도된다(여기 상수를 바꿔도 영향 없음).
+TEMPLATE_VERSION = "v5"
 PROMPT_VERSION = "v4"
 
 

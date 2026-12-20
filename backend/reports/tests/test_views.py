@@ -88,7 +88,7 @@ def test_post_creates_report_and_dispatches_task(monkeypatch):
     assert body["status"] == "generating"
     assert dispatched == [body["report_id"]]
     report = Report.objects.get(id=body["report_id"])
-    assert report.template_version == "v4"
+    assert report.template_version == "v5"  # 템플릿 기본 버전(사용자 지시 2026-12-21 2번, 6차)
     assert "my" not in report.input_snapshot
     assert "radius_geometry" not in report.input_snapshot
 

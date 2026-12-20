@@ -26,8 +26,9 @@ def test_build_messages_v3_replaces_grade_scale_marker():
     assert placeholders.GRADE_SCALE_NOTE in system_content
 
 
-def test_version_for_defaults_to_v4():
-    assert version_for("template") == "v4"
+def test_version_for_defaults_to_v5_template_v4_custom():
+    """템플릿만 기본 v5, 질문형(custom)은 v4 그대로(사용자 지시 2026-12-21 2번, 6차)."""
+    assert version_for("template") == "v5"
     assert version_for("custom") == "v4"
 
 
@@ -49,9 +50,9 @@ def test_build_messages_v4_custom_uses_hae_yo_style():
     assert "평서문" not in system_content
 
 
-def test_version_for_default_is_not_v5():
-    """기본 버전은 v4 그대로다(사용자 지시 2026-12-19) — v5는 실험 뒤 결정한다."""
-    assert version_for("template") != "v5"
+def test_version_for_custom_default_is_not_v5():
+    """질문형(custom)은 v4 그대로다(사용자 지시 2026-12-21 2번, 6차) — 템플릿만 v5로
+    올렸다."""
     assert version_for("custom") != "v5"
 
 

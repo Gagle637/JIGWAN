@@ -646,14 +646,41 @@ def backfill_risks(payload: dict, report_type: str, input_snapshot: dict) -> dic
 
 # v5(사용자 지시 2026-12-20 4번, 5차) — living_view·investment_view·answer에 쓸 수 있는
 # 조각이 있는데 모델이 하나도 안 쓰면(_min_one_fragment_errors가 실패시킬 상황), 재시도
-# 대신 정해진 순서(이름 알파벳 순 — 조각끼리 의미상 우선순위를 가를 근거가 없어 결정적인
-# 임의 순서를 쓴다)로 후보를 하나씩 문장 끝에 덧붙여 본다. 치환 후 글자 수 한도를 넘기면
+# 대신 정해진 순서로 후보를 하나씩 문장 끝에 덧붙여 본다. 치환 후 글자 수 한도를 넘기면
 # 건너뛰고 다음 후보를 보고, 전부 안 맞으면 그대로 둬 지금처럼(_min_one_fragment_errors가)
 # 실패시킨다. fix_interp_token_mistakes 다음, validate_report보다 먼저 불러야 한다(이미
 # 쓴 조각을 정확히 세려면 토큰 오타가 먼저 고쳐져 있어야 한다). 값은 validator.py의
 # _TEMPLATE_LENGTH_LIMITS·_CUSTOM_LENGTH_LIMITS와 같아야 한다 — validator가 이 모듈을
 # import해 거꾸로 가져올 수 없어(순환 import) 따로 둔다.
 _RENDERED_LENGTH_LIMITS: dict[str, int] = {"living_view": 400, "investment_view": 400, "answer": 1500}
+
+# 필드별 자동 보충 우선순위(사용자 지시 2026-12-21 1번, 6차) — 이름 알파벳 순 대신 필드마다
+# 정해진 순서를 쓴다. answer(custom)는 지금처럼 순서를 따로 정하지 않아(사용자가 이 필드는
+# 지시하지 않음) _fill_candidates가 알파벳 순으로 대체한다.
+_MIN_FRAGMENT_FILL_ORDER: dict[str, tuple[str, ...]] = {
+    "living_view": (
+        "green_vs_region",
+        "crime_grade_compare",
+        "crime_high_share",
+        "green_yoy",
+        "green_change_timing",
+    ),
+    "investment_view": (
+        "trades_price_trend",
+        "trades_volume_trend",
+        "change_share",
+        "change_nearest",
+    ),
+}
+
+
+def _fill_candidates(field: str, usable: set[str]) -> list[str]:
+    order = _MIN_FRAGMENT_FILL_ORDER.get(field)
+    if order is None:
+        return sorted(usable)
+    ordered = [name for name in order if name in usable]
+    ordered.extend(sorted(usable - set(order)))
+    return ordered
 
 
 def _append_fragment_token(text: str, name: str) -> str:
@@ -683,7 +710,7 @@ def auto_fill_missing_min_fragment(payload: dict, report_type: str, input_snapsh
         if usable & used:
             continue
         limit = _RENDERED_LENGTH_LIMITS.get(field)
-        for name in sorted(usable):
+        for name in _fill_candidates(field, usable):
             candidate = _append_fragment_token(text, name)
             if limit is not None and len(render_text(candidate, input_snapshot)) > limit:
                 continue

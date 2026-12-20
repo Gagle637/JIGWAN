@@ -1057,9 +1057,10 @@ _AUTO_FILL_INPUT = {
 }
 
 
-def test_auto_fill_missing_min_fragment_appends_alphabetically_first_candidate():
-    """living_view에 쓸 수 있는 조각이 둘인데 하나도 안 썼으면, 이름 알파벳 순으로 먼저
-    오는 쪽(crime_grade_compare < green_vs_region)을 붙인다."""
+def test_auto_fill_missing_min_fragment_appends_field_priority_first_candidate():
+    """living_view에 쓸 수 있는 조각이 둘(crime_grade_compare·green_vs_region)이면,
+    알파벳 순이 아니라 _MIN_FRAGMENT_FILL_ORDER의 living_view 순서(green_vs_region이
+    먼저)대로 붙인다(사용자 지시 2026-12-21 1번, 6차)."""
     payload = {
         "summary_3lines": ["a", "b", "c"],
         "living_view": "녹지율은 {{green.ratio_pct}}예요.",
@@ -1070,7 +1071,31 @@ def test_auto_fill_missing_min_fragment_appends_alphabetically_first_candidate()
 
     cleaned = placeholders.auto_fill_missing_min_fragment(payload, "template", input_snapshot)
 
-    assert cleaned["living_view"] == "녹지율은 {{green.ratio_pct}}예요. {{interp.crime_grade_compare}}"
+    assert cleaned["living_view"] == "녹지율은 {{green.ratio_pct}}예요. {{interp.green_vs_region}}"
+
+
+def test_auto_fill_missing_min_fragment_investment_view_follows_field_priority():
+    """investment_view는 trades_price_trend → trades_volume_trend → change_share →
+    change_nearest 순(사용자 지시 2026-12-21 1번, 6차) — 쓸 수 있는 둘 중
+    change_share(알파벳 순으로 더 뒤) 아닌 change_nearest가 뒤에 있어도, 우선순위가
+    더 앞인 쪽(이 테스트에선 change_share)을 붙인다."""
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "x",
+        "investment_view": "거래는 {{trades.count}}예요.",
+        "risks": [],
+    }
+    input_snapshot = {
+        "trades": {"count": 87},
+        "interp": {
+            "change_nearest": {"text": "가장 가까운 개발 징후까지 거리가 있어요.", "keys": [], "desc": "설명"},
+            "change_share": {"text": "개발 징후 면적 비중이 있어요.", "keys": [], "desc": "설명"},
+        },
+    }
+
+    cleaned = placeholders.auto_fill_missing_min_fragment(payload, "template", input_snapshot)
+
+    assert cleaned["investment_view"] == "거래는 {{trades.count}}예요. {{interp.change_share}}"
 
 
 def test_auto_fill_missing_min_fragment_does_nothing_when_already_used():
@@ -1100,21 +1125,21 @@ def test_auto_fill_missing_min_fragment_does_nothing_when_no_fragment_available(
 
 
 def test_auto_fill_missing_min_fragment_skips_oversized_candidate_and_uses_next():
-    """첫 후보(알파벳 순으로 먼저 오는 crime_grade_compare)를 붙이면 400자 한도를 넘기면,
-    건너뛰고 다음 후보(green_vs_region, 짧음)를 붙인다."""
+    """첫 우선순위(green_vs_region)를 붙이면 400자 한도를 넘기면, 건너뛰고 다음 우선순위
+    (crime_grade_compare, 짧음)를 붙인다(사용자 지시 2026-12-21 1번, 6차)."""
     base_text = "녹지율은 {{green.ratio_pct}}예요. " + "글" * 365
     payload = {"summary_3lines": ["a", "b", "c"], "living_view": base_text, "investment_view": "x", "risks": []}
     input_snapshot = {
         "green": {"ratio_pct": 23.4},
         "interp": {
-            "crime_grade_compare": {"text": "매우 긴 설명 " * 10, "keys": [], "desc": "설명"},
-            "green_vs_region": {"text": "녹지율이 지역 평균보다 낮아요.", "keys": [], "desc": "설명"},
+            "green_vs_region": {"text": "매우 긴 설명 " * 10, "keys": [], "desc": "설명"},
+            "crime_grade_compare": {"text": "반경 안 등급이 더 높아요.", "keys": [], "desc": "설명"},
         },
     }
 
     cleaned = placeholders.auto_fill_missing_min_fragment(payload, "template", input_snapshot)
 
-    assert cleaned["living_view"] == base_text + ". {{interp.green_vs_region}}"
+    assert cleaned["living_view"] == base_text + ". {{interp.crime_grade_compare}}"
 
 
 def test_auto_fill_missing_min_fragment_leaves_unchanged_when_nothing_fits():

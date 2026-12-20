@@ -491,3 +491,59 @@ def test_run_generation_v5_auto_fills_missing_min_fragment_without_retry(monkeyp
 
     assert len(calls) == 1
     assert payload["living_view"] == "이 건물은 업무시설이에요. 녹지율이 23.4%로 지역 평균보다 6.7%p 낮아요."
+
+
+_V5_INPUT_WITH_TWO_LIVING_FRAGMENTS = {
+    **_V5_INPUT,
+    "interp": {
+        **_V5_INPUT["interp"],
+        "crime_grade_compare": {
+            "text": "반경 안 등급이 더 높아요.",
+            "keys": [],
+            "desc": "설명",
+        },
+    },
+}
+
+
+def test_run_generation_v5_auto_fill_uses_field_priority_order_not_alphabetical(monkeypatch):
+    """living_view에 쓸 수 있는 조각이 둘(crime_grade_compare·green_vs_region)이면,
+    알파벳 순(crime_grade_compare가 먼저)이 아니라 사용자 지시 2026-12-21 1번(6차)의
+    우선순위(green_vs_region이 먼저)로 붙인다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(_v5_payload_json(living_view="이 건물은 업무시설이에요."))
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V5_INPUT_WITH_TWO_LIVING_FRAGMENTS, template_version="v5", prompt_version=None)
+    )
+
+    assert len(calls) == 1
+    assert payload["living_view"] == "이 건물은 업무시설이에요. 녹지율이 23.4%로 지역 평균보다 6.7%p 낮아요."
+
+
+def test_run_generation_template_default_version_is_v5_but_recorded_v4_report_still_uses_v4(monkeypatch):
+    """reports.prompts.TEMPLATE_VERSION 기본값을 v5로 올려도(사용자 지시 2026-12-21 2번,
+    6차) 이미 template_version="v4"로 기록된 리포트는 재시도 때도 그대로 v4 프롬프트·검증을
+    쓴다(recorded_version이 module 기본값보다 우선)."""
+    from reports import prompts as prompts_module
+
+    assert prompts_module.TEMPLATE_VERSION == "v5"
+    captured_messages = []
+
+    def fake_chat(messages, **kwargs):
+        captured_messages.append(messages)
+        return _ok(_v4_payload_json())
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V3_INPUT, template_version="v4", prompt_version=None)
+    )
+
+    assert "해요체" in captured_messages[0][0]["content"]  # v4 프롬프트가 쓰였다(v5 아님)
+    assert payload["living_view"] == "건물 특성상 녹지율이 23.4%로 나타나요."

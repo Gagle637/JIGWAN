@@ -475,13 +475,33 @@ def test_run_generation_v5_backfills_risks_ignoring_model_output(monkeypatch):
 
 
 def test_run_generation_v5_strips_desc_copied_before_token_without_retry(monkeypatch):
-    """445 사례(사용자 지시 2026-12-24 2번, 9차) — 모델이 조각의 desc 설명을 토큰 바로
-    앞에 그대로 베껴 붙여도 검증 전에 떼어내 1회 호출만으로 성공한다."""
+    """445 사례(사용자 지시 2026-12-24, 9·10차) — 모델이 조각의 desc 설명을 토큰 바로
+    앞에 그대로 베껴 붙여도(해요체로 끝나지 않는 꼬리표라) 검증 전에 떼어내 1회 호출만
+    으로 성공한다."""
     calls = []
 
     def fake_chat(messages, **kwargs):
         calls.append(messages)
         return _ok(_v5_payload_json(living_view="녹지율이 지역 평균보다 낮다는 설명{{interp.green_vs_region}}"))
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V5_INPUT, template_version="v5", prompt_version=None)
+    )
+
+    assert len(calls) == 1
+    assert payload["living_view"] == "녹지율이 23.4%로 지역 평균보다 6.7%p 낮아요."
+
+
+def test_run_generation_v5_strips_desc_paraphrased_before_token_without_retry(monkeypatch):
+    """59649 사례(사용자 지시 2026-12-24, 10차) — desc를 글자 그대로가 아니라 바꿔 써도
+    (해요체로 끝나지 않는 꼬리표이기만 하면) 같은 교정이 떼어내 1회 호출만으로 성공한다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(_v5_payload_json(living_view="녹지율과 그 동네 평균을 견줌{{interp.green_vs_region}}"))
 
     monkeypatch.setattr(generation, "chat_completion", fake_chat)
 
@@ -566,6 +586,46 @@ def test_run_generation_template_default_version_is_v5_but_recorded_v4_report_st
 
     assert "해요체" in captured_messages[0][0]["content"]  # v4 프롬프트가 쓰였다(v5 아님)
     assert payload["living_view"] == "건물 특성상 녹지율이 23.4%로 나타나요."
+
+
+def test_run_generation_v5_custom_fixes_internal_field_names_in_limitations_without_retry(monkeypatch):
+    """445 사례(사용자 지시 2026-12-24, 10차) — limitations에 "spec"·"trades" 같은 입력
+    JSON 내부 필드 그룹 이름이 그대로 나와도 검증 전에 사람이 쓰는 말로 바뀌어 1회
+    호출만으로 성공한다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(
+            json.dumps(
+                {
+                    "title": "아이 키우기에 주변 환경",
+                    "answer": "녹지율이 {{green.ratio_pct}}예요.",
+                    "limitations": [
+                        "제공된 데이터에는 spec 정보가 없어요",
+                        "제공된 데이터에는 trades 정보가 없어요",
+                    ],
+                }
+            )
+        )
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(
+            report_type="custom",
+            input_snapshot={"green": {"ratio_pct": 30.0}},
+            user_prompt="아이 키우기에 주변 환경은 어떤가요?",
+            template_version=None,
+            prompt_version="v5",
+        )
+    )
+
+    assert len(calls) == 1
+    assert payload["limitations"] == [
+        "제공된 데이터에는 건물 정보가 없어요",
+        "제공된 데이터에는 실거래 정보가 없어요",
+    ]
 
 
 _V5_CUSTOM_INPUT_WITH_THREE_FRAGMENTS = {

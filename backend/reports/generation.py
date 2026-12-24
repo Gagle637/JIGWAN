@@ -95,11 +95,16 @@ def run_generation(
                     payload = placeholders.fix_interp_token_mistakes(
                         payload, report.report_type, report.input_snapshot
                     )
-                    # 모델이 조각 토큰 바로 앞에 그 조각의 desc를 그대로 베껴 붙이면
-                    # (445 사례, 사용자 지시 2026-12-24 2번, 9차) 검증 전에 떼어 낸다 —
-                    # fix_interp_token_mistakes 다음에 불러야 interp. 접두사가 바르게
-                    # 붙은 토큰을 기준으로 찾을 수 있다.
-                    payload = placeholders.fix_desc_copied_before_token(
+                    # limitations에 입력 JSON 내부 필드 그룹 이름(spec·green·crime·
+                    # trades·change)이 그대로 나오면(445 사례, 사용자 지시 2026-12-24
+                    # 10차) 사람이 쓰는 말로 바꾼다.
+                    payload = placeholders.fix_internal_field_names_in_limitations(payload)
+                    # 모델이 조각 토큰 바로 앞에 해요체로 끝나지 않는 꼬리표(desc를
+                    # 그대로 또는 바꿔 쓴 것, 445·59649 사례, 사용자 지시 2026-12-24
+                    # 10차)를 붙이면 검증 전에 떼어 낸다 — fix_interp_token_mistakes
+                    # 다음에 불러야 interp. 접두사가 바르게 붙은 토큰을 기준으로 찾을 수
+                    # 있다.
+                    payload = placeholders.fix_tag_before_interp_token(
                         payload, report.report_type, report.input_snapshot
                     )
                     # living_view·investment_view·answer에 쓸 수 있는 조각이 있는데 하나도

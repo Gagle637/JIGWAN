@@ -935,8 +935,10 @@ def test_fix_interp_token_mistakes_applies_to_custom_fields():
     assert fixed["limitations"][0] == "{{interp.green_vs_region}}"
 
 
-# ---- v5(사용자 지시 2026-12-24 2번, 9차) — 모델이 조각 토큰 바로 앞에 그 조각의 desc를
-# 그대로 베껴 붙이면(445 사례) 검증 전에 떼어낸다 ----
+# ---- v5(사용자 지시 2026-12-24, 10차) — {{interp.*}} 토큰 바로 앞, 마지막 문장 경계
+# 이후의 글이 해요체로 끝나지 않으면(desc를 그대로 또는 바꿔 쓴 꼬리표) 떼어낸다. 글자
+# 일치에 기대던 9차의 fix_desc_copied_before_token을 대체한다(59649 사례 — "반경 전체"를
+# "반경 안"으로 바꿔 쓴 desc는 글자 일치로는 못 잡았다) ----
 
 _DESC_COPY_INPUT = {
     "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1, "diff_pp_abs": 6.7},
@@ -950,40 +952,91 @@ _DESC_COPY_INPUT = {
 }
 
 
-def test_fix_desc_copied_before_token_strips_full_desc_with_no_separator():
-    payload = {"title": "t", "answer": "녹지율과 지역 평균의 비교(값: 녹지율, 지역 평균 포함){{interp.green_vs_region}}", "limitations": []}
+def test_fix_tag_before_interp_token_strips_desc_copied_verbatim():
+    payload = {"title": "t", "answer": "녹지율과 지역 평균의 비교{{interp.green_vs_region}}", "limitations": []}
 
-    fixed = placeholders.fix_desc_copied_before_token(payload, "custom", _DESC_COPY_INPUT)
-
-    assert fixed["answer"] == "{{interp.green_vs_region}}"
-
-
-def test_fix_desc_copied_before_token_strips_desc_without_value_parenthetical():
-    """"(값: ...)" 괄호를 뗀 핵심 구절만 베껴도(445 실제 사례) 지운다."""
-    payload = {"title": "t", "answer": "녹지율과 지역 평균의 비교{{interp.green_vs_region}} 거래는 {{trades.count}}예요.", "limitations": []}
-
-    fixed = placeholders.fix_desc_copied_before_token(payload, "custom", _DESC_COPY_INPUT)
-
-    assert fixed["answer"] == "{{interp.green_vs_region}} 거래는 {{trades.count}}예요."
-
-
-def test_fix_desc_copied_before_token_handles_trailing_space_before_token():
-    payload = {"title": "t", "answer": "녹지율과 지역 평균의 비교 {{interp.green_vs_region}}", "limitations": []}
-
-    fixed = placeholders.fix_desc_copied_before_token(payload, "custom", _DESC_COPY_INPUT)
+    fixed = placeholders.fix_tag_before_interp_token(payload, "custom", _DESC_COPY_INPUT)
 
     assert fixed["answer"] == "{{interp.green_vs_region}}"
 
 
-def test_fix_desc_copied_before_token_noop_when_no_desc_copy():
+def test_fix_tag_before_interp_token_strips_desc_paraphrased():
+    """59649 사례 — desc를 글자 그대로가 아니라 바꿔 써도("지역"→"그 동네") 해요체로
+    끝나지 않는 꼬리표면 똑같이 떼어낸다(글자 일치가 아니라 문장 구조만 본다)."""
+    payload = {"title": "t", "answer": "녹지율과 그 동네 평균을 견줌{{interp.green_vs_region}}", "limitations": []}
+
+    fixed = placeholders.fix_tag_before_interp_token(payload, "custom", _DESC_COPY_INPUT)
+
+    assert fixed["answer"] == "{{interp.green_vs_region}}"
+
+
+def test_fix_tag_before_interp_token_keeps_haeyo_sentence_without_period():
+    """마침표 없이 해요체로 끝나는 사실 문장은 꼬리표가 아니라 그대로 두되, 토큰 앞
+    공백을 한 칸으로 맞춘다."""
+    payload = {
+        "title": "t",
+        "answer": "가장 가까운 개발 징후 구역은 건물에서 16.8m만큼 떨어져 있어요{{interp.change_nearest}}",
+        "limitations": [],
+    }
+    input_snapshot = {"interp": {"change_nearest": {}}}
+
+    fixed = placeholders.fix_tag_before_interp_token(payload, "custom", input_snapshot)
+
+    assert fixed["answer"] == "가장 가까운 개발 징후 구역은 건물에서 16.8m만큼 떨어져 있어요 {{interp.change_nearest}}"
+
+
+def test_fix_tag_before_interp_token_noop_on_normal_sentence():
+    payload = {
+        "title": "t",
+        "answer": "가장 가까운 개발 징후 구역은 건물에서 16.8m만큼 떨어져 있어요. {{interp.change_nearest}}",
+        "limitations": [],
+    }
+    input_snapshot = {"interp": {"change_nearest": {}}}
+
+    fixed = placeholders.fix_tag_before_interp_token(payload, "custom", input_snapshot)
+
+    assert fixed["answer"] == payload["answer"]
+
+
+def test_fix_tag_before_interp_token_strips_tag_between_two_tokens_and_keeps_single_space():
+    """445 전체 재현 — 서로 다른 조각 넷이 각각 자기 desc를 베낀(또는 바꿔 쓴) 꼬리표를
+    달고 있어도 전부 떼어내고, 토큰끼리는 공백 하나로 붙인다(렌더 후 문장이 붙어버리지
+    않게)."""
+    payload = {
+        "title": "t",
+        "answer": (
+            "녹지율과 시·구 전체 평균의 비교 {{interp.green_vs_region}} 녹지율의 변화 "
+            "{{interp.green_yoy}} 등급 비교 {{interp.crime_grade_compare}} 비중이 큰지 "
+            "{{interp.risk_change_present}}"
+        ),
+        "limitations": [],
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {},
+            "green_yoy": {},
+            "crime_grade_compare": {},
+            "risk_change_present": {},
+        }
+    }
+
+    fixed = placeholders.fix_tag_before_interp_token(payload, "custom", input_snapshot)
+
+    assert fixed["answer"] == (
+        "{{interp.green_vs_region}} {{interp.green_yoy}} {{interp.crime_grade_compare}} "
+        "{{interp.risk_change_present}}"
+    )
+
+
+def test_fix_tag_before_interp_token_noop_when_already_clean():
     payload = {"title": "t", "answer": "{{interp.green_vs_region}}", "limitations": []}
 
-    fixed = placeholders.fix_desc_copied_before_token(payload, "custom", _DESC_COPY_INPUT)
+    fixed = placeholders.fix_tag_before_interp_token(payload, "custom", _DESC_COPY_INPUT)
 
     assert fixed["answer"] == "{{interp.green_vs_region}}"
 
 
-def test_fix_desc_copied_before_token_applies_to_template_fields():
+def test_fix_tag_before_interp_token_applies_to_template_fields():
     payload = {
         "summary_3lines": ["a", "b", "c"],
         "living_view": "녹지율과 지역 평균의 비교{{interp.green_vs_region}}",
@@ -991,9 +1044,76 @@ def test_fix_desc_copied_before_token_applies_to_template_fields():
         "risks": [],
     }
 
-    fixed = placeholders.fix_desc_copied_before_token(payload, "template", _DESC_COPY_INPUT)
+    fixed = placeholders.fix_tag_before_interp_token(payload, "template", _DESC_COPY_INPUT)
 
     assert fixed["living_view"] == "{{interp.green_vs_region}}"
+
+
+# ---- v5(사용자 지시 2026-12-24, 10차) — limitations에 입력 JSON 내부 필드 그룹 이름이
+# 그대로 나오면(445 사례) 사람이 쓰는 말로 바꾼다 ----
+
+
+def test_fix_internal_field_names_in_limitations_replaces_known_groups():
+    payload = {
+        "title": "t",
+        "answer": "a",
+        "limitations": [
+            "제공된 데이터에는 spec 정보가 없어요",
+            "제공된 데이터에는 trades 정보가 없어요",
+        ],
+    }
+
+    fixed = placeholders.fix_internal_field_names_in_limitations(payload)
+
+    assert fixed["limitations"] == [
+        "제공된 데이터에는 건물 정보가 없어요",
+        "제공된 데이터에는 실거래 정보가 없어요",
+    ]
+
+
+def test_fix_internal_field_names_in_limitations_collapses_repeated_info_word():
+    """사용자 지시 2026-12-24, 11차 — "spec"→"건물 정보"가 모델이 이미 쓴 "정보"와
+    겹치면("건물 정보 정보가 없어요") "정보"를 하나로 합친다."""
+    payload = {"limitations": ["제공된 데이터에는 spec 정보가 없어요"]}
+
+    fixed = placeholders.fix_internal_field_names_in_limitations(payload)
+
+    assert fixed["limitations"] == ["제공된 데이터에는 건물 정보가 없어요"]
+
+
+def test_fix_internal_field_names_in_limitations_replaces_all_five_groups():
+    payload = {
+        "limitations": ["spec green crime trades change"],
+    }
+
+    fixed = placeholders.fix_internal_field_names_in_limitations(payload)
+
+    assert fixed["limitations"] == ["건물 정보 녹지 범죄 발생 밀도 실거래 개발 징후"]
+
+
+def test_fix_internal_field_names_in_limitations_does_not_touch_substrings():
+    """예: "change"가 다른 단어 일부로 들어간 경우까지 바꾸지 않는다(단어 경계만)."""
+    payload = {"limitations": ["exchange 정보가 없어요"]}
+
+    fixed = placeholders.fix_internal_field_names_in_limitations(payload)
+
+    assert fixed["limitations"] == ["exchange 정보가 없어요"]
+
+
+def test_fix_internal_field_names_in_limitations_noop_when_no_internal_names():
+    payload = {"limitations": ["제공된 데이터에는 학교 정보가 없어요"]}
+
+    fixed = placeholders.fix_internal_field_names_in_limitations(payload)
+
+    assert fixed["limitations"] == ["제공된 데이터에는 학교 정보가 없어요"]
+
+
+def test_fix_internal_field_names_in_limitations_noop_when_field_missing():
+    payload = {"title": "t", "answer": "a"}
+
+    fixed = placeholders.fix_internal_field_names_in_limitations(payload)
+
+    assert fixed == payload
 
 
 # ---- 사용자 지시 2026-12-24 3번(9차) — 60988 사례: 모델이 "가장 가까운" 구역을 말하려고

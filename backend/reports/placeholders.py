@@ -580,50 +580,58 @@ def _fix_interp_token_mistakes_in_text(text: str, input_snapshot: dict) -> str:
     return _BARE_TOKEN_PATTERN.sub(_fix_bare, text)
 
 
-# v5(사용자 지시 2026-12-24 2번, 9차) — desc가 끝에 "(값: 이름1, 이름2 포함)"으로 끝나는
-# 관례(_build_interp_section 참고)를 이용해, 모델이 desc를 그대로(또는 그 괄호를 뗀
-# 핵심 구절만) 토큰 바로 앞에 베껴 붙였는지 본다(445 사례 — "…평균보다 낮다는
-# 설명{{interp.green_vs_region}}"처럼 desc 문구 자체를 토큰 앞에 그대로 썼다).
-_DESC_VALUE_SUFFIX_PATTERN = re.compile(r"\s*\(값:.*?\)\s*$")
+# v5(사용자 지시 2026-12-24, 10차) — {{interp.*}} 토큰 바로 앞, 마지막 문장 경계 이후의
+# 글이 해요체로 끝나는 문장이 아니면(desc를 그대로 베꼈든, 59649 사례처럼 "반경 전체"를
+# "반경 안"으로 바꿔 쓰는 식으로 베꼈든) 모델이 붙인 꼬리표로 보고 떼어 낸다. desc 글자
+# 일치에 기대던 이전 규칙(fix_desc_copied_before_token, 9차)을 대체한다 — 글자가
+# 다르면 못 잡던 문제(59649)가 구조(문장이냐 아니냐)만 보면 안 생긴다. 해요체로 끝나는
+# 사실 문장(예: "...16.8m만큼 떨어져 있어요")은 그대로 두되, 토큰 앞 공백을 한 칸으로
+# 맞춘다(마침표 없이 토큰에 바로 붙여 써도 둘을 떼어 놓는다).
+def _fix_tag_before_interp_token_in_text(text: str, fragments: dict) -> str:
+    placeholder_spans = [(m.span(), m.group(1)) for m in PLACEHOLDER_PATTERN.finditer(text)]
 
+    def _inside_placeholder(pos: int) -> bool:
+        return any(start <= pos < end for (start, end), _key in placeholder_spans)
 
-def _desc_copy_variants(desc: str) -> list[str]:
-    variants = [desc]
-    without_value = _DESC_VALUE_SUFFIX_PATTERN.sub("", desc).strip()
-    if without_value and without_value not in variants:
-        variants.append(without_value)
-    return variants
+    boundaries = [0]
+    for i, ch in enumerate(text):
+        if ch == "." and not _inside_placeholder(i):
+            boundaries.append(i + 1)
+    for (_start, end), key in placeholder_spans:
+        if key.startswith("interp.") and end < len(text) and text[end].isspace():
+            boundaries.append(end)
+    boundaries.sort()
 
-
-def _strip_desc_copy_before_token_in_text(text: str, fragments: dict) -> str:
-    result = text
-    for match in PLACEHOLDER_PATTERN.finditer(text):
-        key = match.group(1)
-        if not key.startswith("interp."):
+    pieces = []
+    cursor = 0
+    for (start, end), key in placeholder_spans:
+        if not key.startswith("interp.") or key.split(".", 1)[1] not in fragments:
             continue
-        name = key.split(".", 1)[1]
-        fragment = fragments.get(name)
-        if not isinstance(fragment, dict):
+        if start < cursor:
             continue
-        desc = fragment.get("desc") or ""
-        if not desc:
+        boundary = max((b for b in boundaries if b <= start), default=0)
+        boundary = max(boundary, cursor)
+        prefix = text[boundary:start]
+        stripped = prefix.strip().rstrip(".!?")
+        if not stripped:
             continue
-        token = match.group(0)
-        for variant in _desc_copy_variants(desc):
-            if not variant:
-                continue
-            for sep in ("", " "):
-                marker = f"{variant}{sep}{token}"
-                if marker in result:
-                    result = result.replace(marker, token)
-    return result
+        pieces.append(text[cursor:boundary])
+        if stripped.endswith("요"):
+            pieces.append(prefix.rstrip() + " ")
+        elif boundary != 0:
+            # 꼬리표를 통째로 지워도, 그 앞에 있던 내용(이전 조각·문장)과 이 토큰 사이에
+            # 공백 하나는 남겨야 렌더 후 두 문장이 붙어 버리지 않는다.
+            pieces.append(" ")
+        cursor = start
+    pieces.append(text[cursor:])
+    return "".join(pieces)
 
 
-def fix_desc_copied_before_token(payload: dict, report_type: str, input_snapshot: dict) -> dict:
-    """모델이 조각(interp) 토큰 바로 앞에 그 조각의 desc 설명을 그대로(또는 "(값: ...)"
-    괄호를 뗀 핵심 구절만) 베껴 붙이면 검증 전에 떼어 낸다(v5, 사용자 지시 2026-12-24
-    2번, 9차). generation.py가 fix_interp_token_mistakes 다음, validate_report보다
-    먼저 불러야 한다(interp. 접두사가 바르게 붙은 토큰을 기준으로 찾는다)."""
+def fix_tag_before_interp_token(payload: dict, report_type: str, input_snapshot: dict) -> dict:
+    """{{interp.*}} 토큰 바로 앞에 해요체로 끝나지 않는 글(모델이 붙인 꼬리표 — desc를
+    그대로 또는 바꿔 쓴 것)이 있으면 검증 전에 떼어 낸다(v5, 사용자 지시 2026-12-24,
+    10차). generation.py가 fix_interp_token_mistakes 다음, validate_report보다 먼저
+    불러야 한다(interp. 접두사가 바르게 붙은 토큰을 기준으로 찾는다)."""
     if not isinstance(payload, dict):
         return payload
     fragments = input_snapshot.get("interp") or {}
@@ -631,7 +639,48 @@ def fix_desc_copied_before_token(payload: dict, report_type: str, input_snapshot
         return payload
     fixed = dict(payload)
     for field in V5_FRAGMENT_FIELDS.get(report_type, ()):
-        fixed[field] = _strip_desc_copy_before_token_in_text(fixed.get(field) or "", fragments)
+        fixed[field] = _fix_tag_before_interp_token_in_text(fixed.get(field) or "", fragments)
+    return fixed
+
+
+# v5(사용자 지시 2026-12-24, 10차) — limitations에 입력 JSON의 내부 필드 그룹 이름
+# (spec·green·crime·trades·change)이 그대로 나오면(445 사례: "spec 정보가 없어요") 사람이
+# 쓰는 말로 바꾼다. limitations는 custom에만 있다.
+_INTERNAL_FIELD_GROUP_LABELS: dict[str, str] = {
+    "spec": "건물 정보",
+    "green": "녹지",
+    "crime": "범죄 발생 밀도",
+    "trades": "실거래",
+    "change": "개발 징후",
+}
+_INTERNAL_FIELD_GROUP_PATTERN = re.compile(
+    r"\b(" + "|".join(_INTERNAL_FIELD_GROUP_LABELS) + r")\b"
+)
+# "spec" → "건물 정보"처럼 매핑 자체에 "정보"가 들어 있으면, 모델이 이미 써 둔 "...정보가
+# 없어요"와 겹쳐 "건물 정보 정보가 없어요"가 된다 — 바로 붙어 반복되면 하나로 합친다.
+_REPEATED_INFO_WORD_PATTERN = re.compile(r"정보(?:\s*정보)+")
+
+
+def fix_internal_field_names_in_limitations(payload: dict) -> dict:
+    """limitations 문자열에 섞인 입력 JSON 내부 필드 그룹 이름을 사람이 쓰는 말로
+    바꾼다(v5, 사용자 지시 2026-12-24, 10차). 바꾼 뒤 "정보"가 바로 이어 반복되면
+    (사용자 지시 2026-12-24, 11차) 하나로 합친다."""
+    if not isinstance(payload, dict):
+        return payload
+    limitations = payload.get("limitations")
+    if not isinstance(limitations, list):
+        return payload
+
+    def _fix_line(line):
+        if not isinstance(line, str):
+            return line
+        replaced = _INTERNAL_FIELD_GROUP_PATTERN.sub(
+            lambda m: _INTERNAL_FIELD_GROUP_LABELS[m.group(1)], line
+        )
+        return _REPEATED_INFO_WORD_PATTERN.sub("정보", replaced)
+
+    fixed = dict(payload)
+    fixed["limitations"] = [_fix_line(line) for line in limitations]
     return fixed
 
 

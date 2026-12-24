@@ -272,13 +272,13 @@ MVP는 대전 전역을 결과 하나로 저장하므로 기간당 보통 한 �
   "building": {"id": 18273, "pnu": "0000000000000000000", "name": "예시아파트 101동", "address": "○○시 ○○구 ○○동 123", "use_type": "공동주택", "geometry": {"type": "Polygon", "coordinates": []}},
   "radius_m": 500,
   "radius_geometry": {"type": "Polygon", "coordinates": []},
-  "as_of": {"satellite_period": "2026-06-01/2026-08-31", "trade_synced_at": "2026-10-16T04:12:00+09:00", "register_synced_at": null, "crime_data_period": "2025-01/2025-12"},
+  "as_of": {"satellite_period": "2026-06-01/2026-08-31", "trade_synced_at": "2026-10-16T04:12:00+09:00", "building_source_date": "2026-10-06", "register_synced_at": null, "crime_data_period": "2025-01/2025-12"},
   "green": {
     "ratio_pct": 23.4, "region_avg_pct": 18.1, "diff_pp": 5.3, "coverage_pct": 92,
     "series": [{"year": 2023, "season": "summer", "ratio_pct": 22.0, "coverage_pct": 71}]
   },
   "change": {
-    "total_area_m2": 41200, "nearest_distance_m": 120, "nearest_area_m2": 900,
+    "total_area_m2": 41200, "area_count": 5, "nearest_distance_m": 120, "nearest_area_m2": 900,
     "areas": [{"id": 551, "area_m2": 18300, "distance_m": 320, "period": "1y", "geometry": {"type": "Polygon", "coordinates": []}}],
     "tiles": {"after": "http://localhost:8001/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=/data/cog/30_2026_summer_truecolor.tif&bidx=1&bidx=2&bidx=3&rescale=0,3000", "before": {"1y": "http://localhost:8001/cog/tiles/WebMercatorQuad/{z}/{x}/{y}.png?url=..."}, "default_compare": "1y"}
   },
@@ -300,7 +300,7 @@ MVP는 대전 전역을 결과 하나로 저장하므로 기간당 보통 한 �
 
 `register_synced_at`은 건축물대장 동기화가 MVP 범위 밖이라 항상 `null`이다. `trades`는 매매만 집계하고(반경은 `radius`와 무관하게 500m 고정), 전월세는 저장만 한다. 기간은 직전 달까지 24개월(Asia/Seoul 기준)이고, 이번 달은 신고가 덜 들어와 뺀다. from\_ym·to\_ym에 그 기간을 담아 프론트가 날짜를 따로 계산하지 않게 한다.
 
-trade\_synced\_at은 index\_run 중 job이 trade\_sync(일배치) 또는 trade\_backfill(수동 백필)이고 성공한 실행 가운데 가장 늦게 끝난 시각이다. 백필도 늘 이번 달부터 거꾸로 채우므로 두 job의 끝난 시각은 같은 뜻이고, insight 캐시 키도 이 값을 쓴다. change.areas는 면적이 큰 상위 3개 구역(지도 표시용)이고, nearest\_distance\_m·nearest\_area\_m2는 반경 안 전체 구역 중 건물에서 가장 가까운 구역의 거리·면적이다(구역이 없으면 null).
+trade\_synced\_at은 index\_run 중 job이 trade\_sync(일배치) 또는 trade\_backfill(수동 백필)이고 성공한 실행 가운데 가장 늦게 끝난 시각이다. 백필도 늘 이번 달부터 거꾸로 채우므로 두 job의 끝난 시각은 같은 뜻이고, insight 캐시 키도 이 값을 쓴다. change.areas는 면적이 큰 상위 3개 구역(지도 표시용)이고, nearest\_distance\_m·nearest\_area\_m2는 반경 안 전체 구역 중 건물에서 가장 가까운 구역의 거리·면적이다(구역이 없으면 null). area\_count는 반경 안 개발 징후 구역 전체 개수다. as\_of.building\_source\_date는 건물 데이터(GIS건물통합정보) 원본 파일의 기준일(Building.source\_date)이고, 화면의 건물 스펙 단은 이 값을 '건물 데이터 YYYY.MM 기준'으로 보여 준다(건축물대장 동기화 시각인 register\_synced\_at과는 다른 값).
 
 `radius_geometry`는 계산에 쓴 반경 도형(건물 외곽선 기준 버퍼, EPSG:4326, 좌표 소수 6자리)이다. 프론트는 반경을 직접 그리지 않고 이 도형을 쓴다. 위성 결과가 없어도 항상 들어 있고, 리포트 입력에서는 뺀다(7-2).
 

@@ -85,7 +85,7 @@ FORBIDDEN_PHRASES = [
     "확실히 오른다",
     "위험",
     "안전",
-    "실거주에 적합",
+    "적합",
     "살기 좋",
     "추천",
     "유망",
@@ -114,7 +114,7 @@ _FORBIDDEN_PHRASE_REPLACEMENTS = {"위험": "주의가 필요·유의할 점", "
 # 종합 판정·추천어 공통 힌트("매수 추천" 등과 달리 대체할 단어가 하나가 아니라 "쓰는 방식"
 # 자체를 바꿔야 해서 _FORBIDDEN_PHRASE_REPLACEMENTS의 1:1 치환 대신 공통 문구를 쓴다).
 _JUDGMENT_PHRASES = {
-    "실거주에 적합", "살기 좋", "추천", "유망", "투자 가치가 높", "저평가", "고평가",
+    "적합", "살기 좋", "추천", "유망", "투자 가치가 높", "저평가", "고평가",
     "최적", "이상적",
 }
 _JUDGMENT_HINT = " 입력 값과 비교 기준을 근거로 그 항목 하나의 뜻만 설명하는 문장으로 바꿔 쓴다(여러 항목을 합친 결론은 내리지 않는다)."
@@ -734,6 +734,14 @@ _HAE_YO_CHECKED_FIELDS: dict[str, tuple[str, ...]] = {
     "custom": ("answer",),
 }
 
+# v5 전용 확장(사용자 지시 2026-12-24 2번) — limitations도 해요체 검사 대상에 넣는다
+# ("제공된 데이터에는 실거래 시세 정보가 없습니다"처럼 합쇼체가 나온 사례). v4는 이
+# 범위를 넓히지 않는다(2026-12-15 5번에서 정한 범위 그대로) — skip_interp_only(v5 전용
+# 호출 표시)일 때만 더한다. template에는 limitations 필드 자체가 없어 여기 없다.
+_HAE_YO_CHECKED_FIELDS_V5_EXTRA: dict[str, tuple[str, ...]] = {
+    "custom": ("limitations",),
+}
+
 
 def _hae_yo_ending_errors(payload: dict, report_type: str, *, skip_interp_only: bool = False) -> list[str]:
     """v4·v5는 해요체로 쓴다(1-4, 3-4) — 문장 끝(마침표·공백 제거)이 "요"로 끝나는지 본다
@@ -742,9 +750,16 @@ def _hae_yo_ending_errors(payload: dict, report_type: str, *, skip_interp_only: 
     skip_interp_only=True(v5 전용)면 {{interp.*}} 토큰만으로 이뤄진 문장은 건너뛴다 —
     이런 문장은 raw 텍스트 끝이 "}}"라 "요"로 안 끝나지만, 조각 "text"는 전부 "~요."로
     끝나게 이미 확인돼 있어(§1-3) 렌더되면 해요체가 보장된다. v3·v4는 interp가 없어
-    이 분기 자체가 걸릴 일이 없다."""
+    이 분기 자체가 걸릴 일이 없다.
+
+    skip_interp_only는 "이 호출이 v5다"의 표시이기도 해서, 참이면
+    _HAE_YO_CHECKED_FIELDS_V5_EXTRA의 필드(custom의 limitations)도 같이 검사한다(v5
+    전용, 사용자 지시 2026-12-24 2번)."""
     errors = []
-    for field in _HAE_YO_CHECKED_FIELDS.get(report_type, ()):
+    checked_fields = list(_HAE_YO_CHECKED_FIELDS.get(report_type, ()))
+    if skip_interp_only:
+        checked_fields += list(_HAE_YO_CHECKED_FIELDS_V5_EXTRA.get(report_type, ()))
+    for field in checked_fields:
         value = payload.get(field)
         is_list = isinstance(value, list)
         lines = value if is_list else [value]
@@ -798,13 +813,18 @@ _FRAGMENT_STANDALONE_PATTERN = re.compile(r"^\s*(\{\{interp\.\w+\}\}\.?\s*)+$")
 # 쓰는 사실 문장에서 비교·판단을 걸러낸다. 어간+활용형(높낮많넓좁), "적"(면적·용적·누적과
 # 안 겹치게 "면" 뒤는 제외), 비교 표지 "보다", 원래 설계 후보 어휘(편이에요·풍부·쾌적·부족·
 # 양호·우수·열악), 거리 판단(가깝·가까이·멀 — change_nearest 조각이 이미 "가까이 있어요"를
-# 말하므로 모델이 또 판단하면 중복이다).
+# 말하므로 모델이 또 판단하면 중복이다). 오르내림 표현(사용자 지시 2026-12-21 2번, 7차) —
+# trades_price_trend·trades_volume_trend 조각이 이미 "올랐어요"·"내렸어요"·"늘었어요"·
+# "줄었어요"·"거의 같아요"로 말하는데, 모델이 조각 대신 직접 이 말로 추세를 써 버리는
+# 사례가 실험에서 나와(81527 "최근 시세 흐름" 질문 등) 막는다. 조각 자신의 문구는 검증
+# 시점엔 아직 {{interp.이름}} 토큰이라 이 목록과 안 부딪힌다(위 함수 docstring 참고).
 _JUDGMENT_VOCAB_PATTERN = re.compile(
     r"(높|낮|많|넓|좁)(아|어|아요|어요|아서|어서|은|고|다|네요|습니다)"
     r"|(?<!면)적(은|어|고|다)"
     r"|보다"
     r"|편이에요|풍부|쾌적|부족|양호|우수|열악"
     r"|가깝|가까이|멀"
+    r"|오르|올랐|내리|내렸|상승|하락|늘었|줄었|늘어|줄어|거의\s*같"
 )
 
 
@@ -865,7 +885,15 @@ def _disallowed_field_fragment_errors(payload: dict, report_type: str) -> list[s
 def _min_one_fragment_errors(payload: dict, report_type: str, input_snapshot: dict) -> list[str]:
     """이 건물에서 그 필드에 쓸 수 있는 조각이 있는데(허용 집합 ∩ 이 건물에서 켜진 조각)
     하나도 안 썼으면 실패시킨다(3-4에서 보류했던 항목, B단계에서 켠다). 교집합이 비어
-    있으면(이 건물에서 그 필드에 쓸 조각 자체가 없으면) 검사하지 않는다."""
+    있으면(이 건물에서 그 필드에 쓸 조각 자체가 없으면) 검사하지 않는다.
+
+    질문형(custom)의 answer는 끈다(사용자 지시 2026-12-21 3번, 7차) — answer는 질문
+    주제에 맞는 조각만 써야 하는데, "쓸 수 있는 조각이 있으면 최소 하나"를 강제하면
+    질문과 무관한 조각까지 붙는다(81527 "최근 시세 흐름" 질문에 change_nearest가 붙은
+    사례). 템플릿의 living_view·investment_view는 주제가 필드로 이미 고정돼 있어
+    그대로 둔다."""
+    if report_type == "custom":
+        return []
     available = set((input_snapshot.get("interp") or {}).keys())
     if not available:
         return []

@@ -95,6 +95,13 @@ def run_generation(
                     payload = placeholders.fix_interp_token_mistakes(
                         payload, report.report_type, report.input_snapshot
                     )
+                    # 모델이 조각 토큰 바로 앞에 그 조각의 desc를 그대로 베껴 붙이면
+                    # (445 사례, 사용자 지시 2026-12-24 2번, 9차) 검증 전에 떼어 낸다 —
+                    # fix_interp_token_mistakes 다음에 불러야 interp. 접두사가 바르게
+                    # 붙은 토큰을 기준으로 찾을 수 있다.
+                    payload = placeholders.fix_desc_copied_before_token(
+                        payload, report.report_type, report.input_snapshot
+                    )
                     # living_view·investment_view·answer에 쓸 수 있는 조각이 있는데 하나도
                     # 안 쓰면(사용자 지시 2026-12-20 4번, 5차) 재시도 대신 정해진 순서로 끝에
                     # 하나 덧붙인다 — 이미 쓴 조각을 정확히 세려면 토큰 오타가 먼저 고쳐져

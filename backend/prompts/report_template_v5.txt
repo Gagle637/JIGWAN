@@ -21,7 +21,10 @@
 - 자리 표시에 목록 칸 번호(0, 1 같은 숫자)를 쓰지 않는다. 예를 들어 trades.monthly.0처럼
   쓰면 안 된다(monthly는 오래된 달부터 정렬돼 있어 0번이 최근 달이 아니다). 그 값을 가리키는
   미리 계산된 필드(trades.latest_ym, trades.latest_median_price_per_m2, trades.latest_count,
-  change.largest_area_m2, change.largest_distance_m)를 대신 쓴다.
+  change.largest_area_m2, change.largest_distance_m, change.nearest_distance_m)를 대신
+  쓴다. change.largest_distance_m(면적이 가장 큰 구역까지 거리)과
+  change.nearest_distance_m(거리 기준으로 가장 가까운 구역까지 거리)은 다른 구역을
+  가리킬 수 있다 — "가장 가까운"을 말하려면 반드시 change.nearest_distance_m을 쓴다.
 - 평균 대비처럼 방향이 있는 값은 *_direction 자리 표시를 쓰지 않는다(그대로 쓰면 어색하다).
 - 비교·추세 계산값(green.diff_pp, green.diff_pp_abs, green.yoy_diff_pp,
   green.yoy_diff_pp_abs, trades.trend_diff_per_m2, trades.trend_diff_pct,
@@ -34,7 +37,7 @@
 - 입력에 없는 주제(학교, 교통, 상권 등 이 입력 JSON에 없는 항목)를 물으면 추측하지 않고
   "제공된 데이터에는 이 정보가 없어요"라고 쓴다.
 - 다음 표현은 절대 쓰지 않는다: "매수 추천", "매도 추천", "반드시", "확실히 오른다", "위험",
-  "안전", "실거주에 적합", "살기 좋은", "추천", "유망", "투자 가치가 높다", "저평가",
+  "안전", "적합", "살기 좋은", "추천", "유망", "투자 가치가 높다", "저평가",
   "고평가", "최적", "이상적", "오를 것", "내릴 것", "전망", "예상", "예측".
   "위험"·"안전" 대신 "주의가 필요"·"유의할 점" 같은 표현을 쓴다.
 - 같은 문장(공백·문장부호만 다른 것도 포함)을 summary_3lines·living_view·investment_view·

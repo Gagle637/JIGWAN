@@ -629,13 +629,15 @@ def test_v4_valid_payload_passes():
 
 
 def test_v4_judgment_phrase_fails():
-    """예전 점검에서 실제로 나온 근거 없는 종합 판정("실거주에 적합")을 재현한다."""
+    """예전 점검에서 실제로 나온 근거 없는 종합 판정("실거주에 적합")을 재현한다. 금지어
+    자체는 "적합"으로 바뀌었다(사용자 지시 2026-12-21 4번, 7차 — "아이 키우기에 적합한
+    주변 환경"처럼 title에 쓴 "적합"도 결론처럼 읽혀 더 넓게 막는다)."""
     payload = _v4_valid_template_payload()
     payload["living_view"] = "녹지율은 {{green.ratio_pct}}로 실거주에 적합해요."
 
     errors = validate_report(payload, _INPUT, "template", version="v4")
 
-    assert any("실거주에 적합" in e for e in errors)
+    assert any("금지어 '적합'" in e for e in errors)
 
 
 def test_v4_prediction_phrase_fails():
@@ -780,7 +782,18 @@ def test_v4_custom_answer_judgment_phrase_fails():
 
     errors = validate_report(payload, _INPUT, "custom", version="v4")
 
-    assert any("실거주에 적합" in e for e in errors)
+    assert any("금지어 '적합'" in e for e in errors)
+
+
+def test_v4_custom_title_judgment_phrase_fails():
+    """'적합'은 title에도 적용된다(사용자 지시 2026-12-21 4번, 7차) — "아이 키우기에
+    적합한 주변 환경"처럼 제목이 결론처럼 읽히는 사례를 막는다."""
+    payload = _v4_valid_custom_payload()
+    payload["title"] = "아이 키우기에 적합한 주변 환경"
+
+    errors = validate_report(payload, _INPUT, "custom", version="v4")
+
+    assert any("title" in e and "금지어 '적합'" in e for e in errors)
 
 
 def test_v4_custom_answer_without_placeholder_fails_with_grounding_hint():
@@ -1304,6 +1317,37 @@ def test_v5_judgment_vocabulary_in_summary_gives_side_by_side_retry_hint():
     assert not any("{{interp.*}} 조각으로만 말하고" in e for e in errors if "summary_3lines" in e)
 
 
+@pytest.mark.parametrize(
+    "direct_sentence",
+    [
+        "실거래가가 그 전과 거의 같아요.",
+        "실거래가가 내렸어요.",
+        "실거래가가 상승했어요.",
+        "거래 건수가 줄었어요.",
+        "거래 건수가 늘어 활발해요.",
+    ],
+)
+def test_v5_trend_judgment_words_in_direct_sentence_fail(direct_sentence):
+    """오르내림 표현(사용자 지시 2026-12-21 2번, 7차) — trades_price_trend·
+    trades_volume_trend 조각이 이미 말하는 추세를 모델이 직접 또 쓰면 실패한다(81527
+    "최근 시세 흐름" 사례: 모델이 조각 앞에 "실거래가가 내렸어요."를 직접 썼다)."""
+    payload = _v5_valid_template_payload()
+    payload["investment_view"] = f"{direct_sentence} {{{{interp.trades_price_trend}}}}"
+
+    errors = validate_report(payload, _V5_INPUT, "template", version="v5")
+
+    assert any("비교·판단 표현" in e for e in errors)
+
+
+def test_v5_trend_judgment_words_inside_fragment_token_do_not_fail():
+    """조각 자신의 문구(예: trades_price_trend의 "올랐어요")는 검증 시점엔 아직
+    {{interp.이름}} 토큰이라 이 검사와 안 부딪힌다 — 기존 유효 payload가 그대로 통과하는지
+    확인한다."""
+    errors = validate_report(_v5_valid_template_payload(), _V5_INPUT, "template", version="v5")
+
+    assert errors == []
+
+
 def test_v5_cross_topic_causal_link_fails_for_direct_sentence():
     payload = _v5_valid_template_payload()
     payload["living_view"] = (
@@ -1348,6 +1392,49 @@ def test_v5_custom_title_rejects_fragment():
     errors = validate_report(payload, _V5_INPUT, "custom", version="v5")
 
     assert any("title" in e and "쓸 수 없는 조각" in e for e in errors)
+
+
+def test_v5_custom_answer_is_not_checked_for_min_one_fragment():
+    """질문형(custom)의 answer는 최소 1개 조각 검사를 끈다(사용자 지시 2026-12-21 3번,
+    7차) — 쓸 수 있는 조각이 있어도(green_vs_region) 질문과 무관하면 안 써도 실패하지
+    않는다(81527 "최근 시세 흐름" 질문에 change_nearest가 억지로 붙은 사례)."""
+    payload = _v5_valid_custom_payload()
+    payload["answer"] = "녹지율은 {{green.ratio_pct}}예요."
+
+    errors = validate_report(payload, _V5_INPUT, "custom", version="v5")
+
+    assert errors == []
+
+
+def test_v5_custom_limitations_rejects_haeyo_violation():
+    """limitations도 v5는 해요체 검사 대상이다(사용자 지시 2026-12-24 2번, 8차) —
+    "제공된 데이터에는 실거래 시세 정보가 없습니다"처럼 합쇼체가 나오면 실패한다."""
+    payload = _v5_valid_custom_payload()
+    payload["limitations"] = ["제공된 데이터에는 실거래 시세 정보가 없습니다."]
+
+    errors = validate_report(payload, _V5_INPUT, "custom", version="v5")
+
+    assert any("limitations" in e and "해요체" in e for e in errors)
+
+
+def test_v5_custom_limitations_passes_haeyo_ending():
+    payload = _v5_valid_custom_payload()
+    payload["limitations"] = ["제공된 데이터에는 실거래 시세 정보가 없어요."]
+
+    errors = validate_report(payload, _V5_INPUT, "custom", version="v5")
+
+    assert errors == []
+
+
+def test_v4_custom_limitations_not_checked_for_haeyo():
+    """v4는 limitations를 해요체 검사 대상으로 넓히지 않는다(2026-12-15 5번에서 정한
+    범위 그대로) — 합쇼체를 써도 이 검사로는 실패하지 않는다."""
+    payload = _v4_valid_custom_payload()
+    payload["limitations"] = ["제공된 데이터에는 실거래 시세 정보가 없습니다."]
+
+    errors = validate_report(payload, _INPUT, "custom", version="v4")
+
+    assert not any("limitations" in e and "해요체" in e for e in errors)
 
 
 # ---- v5(사용자 지시 2026-12-20 1번) — 프롬프트에 되살린 주제별 "비교·판단 없는 사실

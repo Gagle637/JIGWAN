@@ -15,6 +15,7 @@
 - count 전체 또는 *_count: 건수 정수.
 """
 import re
+from itertools import combinations
 
 from crime.radius_stats import HIGH_GRAD_THRESHOLD
 
@@ -51,13 +52,17 @@ KEY_GLOSSARY: dict[str, str] = {
     "change.total_area_m2": "반경 안에서 개발 변화로 표시된 면적 합",
     "change.largest_area_m2": "반경 안 가장 큰 개발 변화 구역의 면적",
     "change.largest_distance_m": "그 가장 큰 변화 구역과 건물 사이 거리",
+    "change.nearest_distance_m": "거리 기준으로 가장 가까운 개발 변화 구역과 건물 사이 거리"
+    "(change.largest_distance_m은 면적이 가장 큰 구역까지 거리라 다른 구역을 가리킬 수 "
+    "있다 — 같은 구역일 수도 있지만, '가장 가까운'을 말하고 싶으면 이 키를 쓴다)",
     "change.area_share_pct": "개발 징후 구역 총면적(change.total_area_m2)이 반경 전체 "
     "면적에서 차지하는 비중",
     "trades.count": "집계 기간(trades.months개월) 전체의 거래 건수 합",
     "trades.months": "실거래를 집계한 기간(개월 수)",
     "trades.radius_m": "실거래를 집계한 반경(항상 500m 고정, radius_m과 다른 값일 수 있다)",
     "trades.latest_ym": "집계 기간 중 거래가 있던 가장 최근 달",
-    "trades.latest_median_price_per_m2": "그 가장 최근 달의 실거래가 중앙값(㎡당 만원)",
+    "trades.latest_median_price_per_m2": "가장 최근 거래가 있는 한 달의 중앙값(㎡당 만원. "
+    "최근 12개월 전체의 중앙값이 아니다)",
     "trades.latest_count": "그 가장 최근 달의 거래 건수",
     "trades.recent_window_avg_price_per_m2": "집계 기간(trades.months개월)의 뒤쪽 절반(최근 "
     "구간)에서 거래 건수로 가중 평균한 가격(㎡당 만원). 개월 수를 숫자로 적지 말고 '최근 "
@@ -575,6 +580,61 @@ def _fix_interp_token_mistakes_in_text(text: str, input_snapshot: dict) -> str:
     return _BARE_TOKEN_PATTERN.sub(_fix_bare, text)
 
 
+# v5(사용자 지시 2026-12-24 2번, 9차) — desc가 끝에 "(값: 이름1, 이름2 포함)"으로 끝나는
+# 관례(_build_interp_section 참고)를 이용해, 모델이 desc를 그대로(또는 그 괄호를 뗀
+# 핵심 구절만) 토큰 바로 앞에 베껴 붙였는지 본다(445 사례 — "…평균보다 낮다는
+# 설명{{interp.green_vs_region}}"처럼 desc 문구 자체를 토큰 앞에 그대로 썼다).
+_DESC_VALUE_SUFFIX_PATTERN = re.compile(r"\s*\(값:.*?\)\s*$")
+
+
+def _desc_copy_variants(desc: str) -> list[str]:
+    variants = [desc]
+    without_value = _DESC_VALUE_SUFFIX_PATTERN.sub("", desc).strip()
+    if without_value and without_value not in variants:
+        variants.append(without_value)
+    return variants
+
+
+def _strip_desc_copy_before_token_in_text(text: str, fragments: dict) -> str:
+    result = text
+    for match in PLACEHOLDER_PATTERN.finditer(text):
+        key = match.group(1)
+        if not key.startswith("interp."):
+            continue
+        name = key.split(".", 1)[1]
+        fragment = fragments.get(name)
+        if not isinstance(fragment, dict):
+            continue
+        desc = fragment.get("desc") or ""
+        if not desc:
+            continue
+        token = match.group(0)
+        for variant in _desc_copy_variants(desc):
+            if not variant:
+                continue
+            for sep in ("", " "):
+                marker = f"{variant}{sep}{token}"
+                if marker in result:
+                    result = result.replace(marker, token)
+    return result
+
+
+def fix_desc_copied_before_token(payload: dict, report_type: str, input_snapshot: dict) -> dict:
+    """모델이 조각(interp) 토큰 바로 앞에 그 조각의 desc 설명을 그대로(또는 "(값: ...)"
+    괄호를 뗀 핵심 구절만) 베껴 붙이면 검증 전에 떼어 낸다(v5, 사용자 지시 2026-12-24
+    2번, 9차). generation.py가 fix_interp_token_mistakes 다음, validate_report보다
+    먼저 불러야 한다(interp. 접두사가 바르게 붙은 토큰을 기준으로 찾는다)."""
+    if not isinstance(payload, dict):
+        return payload
+    fragments = input_snapshot.get("interp") or {}
+    if not fragments:
+        return payload
+    fixed = dict(payload)
+    for field in V5_FRAGMENT_FIELDS.get(report_type, ()):
+        fixed[field] = _strip_desc_copy_before_token_in_text(fixed.get(field) or "", fragments)
+    return fixed
+
+
 def fix_interp_token_mistakes(payload: dict, report_type: str, input_snapshot: dict) -> dict:
     """payload의 모든 문장 필드에 _fix_interp_token_mistakes_in_text를 적용한다.
     validate_report보다 먼저 불러야 한다(generation.py)."""
@@ -694,7 +754,11 @@ def _append_fragment_token(text: str, name: str) -> str:
 
 
 def auto_fill_missing_min_fragment(payload: dict, report_type: str, input_snapshot: dict) -> dict:
-    if not isinstance(payload, dict):
+    # 질문형(custom)의 answer는 끈다(사용자 지시 2026-12-21 3번, 7차) — validator의
+    # _min_one_fragment_errors를 custom에서 껐으므로 자동 보충도 같이 꺼야 한다. 그대로
+    # 두면 질문과 무관한 조각이 끝에 붙는다(81527 "최근 시세 흐름" 질문에 change_nearest가
+    # 붙은 사례).
+    if report_type == "custom" or not isinstance(payload, dict):
         return payload
     available = set((input_snapshot.get("interp") or {}).keys())
     if not available:
@@ -868,8 +932,16 @@ def _text_without_facts_covered_by_fragments(text: str, fragments: dict) -> str 
     문장만 본다 — 그 문장의 real 자리 표시 키가 모두, 같은 text 안에서 쓰인 interp 조각들의
     "keys" 합집합에 들어 있으면 지운다(조각이 이미 그 값을 포함해 말하므로 중복). 자리
     표시가 하나도 없는 문장(예: "정보 없음")이나, 조각 밖의 키가 하나라도 있는 문장은
-    남긴다. 다 지워지면 None(필드가 통째로 빔)."""
-    sentences = split_sentences(text)
+    남긴다. 다 지워지면 None(필드가 통째로 빔).
+
+    split_sentences(일반판) 대신 split_sentences_with_interp_boundary를 쓴다(사용자 지시
+    2026-12-21 1번, 7차 — 81527 사례) — 모델이 "{{interp.X}} 그다음 직접 쓴 사실 문장."처럼
+    토큰 뒤에 마침표 없이 바로 다음 문장을 이어 쓰면, 일반 split_sentences는 토큰과 그
+    사실 문장을 한 덩어리로 묶어 그 사실 문장에 interp 키가 "섞여" 있다고 보고(바로 위
+    분기에서) 무조건 남겨버려 중복이 안 지워졌다. 토큰 뒤 경계를 살려 쪼개야 그 사실
+    문장을 따로 보고 covered_keys와 맞는지 판단할 수 있다. template·custom 둘 다 같은
+    함수를 쓰므로 이 수정은 양쪽에 다 적용된다."""
+    sentences = split_sentences_with_interp_boundary(text)
     used_fragment_names = {
         key.split(".", 1)[1]
         for sentence in sentences
@@ -895,6 +967,87 @@ def _text_without_facts_covered_by_fragments(text: str, fragments: dict) -> str 
     if not kept:
         return None
     return " ".join(kept)
+
+
+def _text_without_redundant_fragments(text: str, fragments: dict) -> str | None:
+    """같은 필드 안에서 조각 A의 keys가 다른 조각 B의 keys에 완전히 포함되면(부분집합)
+    A를 지운다(v5, 사용자 지시 2026-12-24 1번) — 59649 질문형 "주변 개발 상황" 사례:
+    change_share(keys: change.total_area_m2, change.area_share_pct)와 risk_change_present
+    (keys: change.area_share_pct)를 answer에 둘 다 써서 "12.0%를 차지해요"를 두 번
+    말했다. risk_change_present의 keys가 change_share의 keys에 완전히 들어있으므로(진
+    부분집합) risk_change_present를 지우고 더 넓게 말하는 change_share만 남긴다.
+
+    keys가 완전히 같으면(진 부분집합이 아니라 등호) risk_* 쪽을 남긴다 — risk_*는 유의할
+    점으로 쓰라고 만든 조각이라 같은 값을 말하는 일반 해석 조각보다 우선한다. 둘 다
+    risk_*이거나 둘 다 아니면(실제로는 안 생기지만 방어적으로) 이름이 사전순으로 더 뒤인
+    쪽을 지워 어느 한쪽만 남긴다(둘 다 지워지는 일은 없게 한다).
+
+    같은 필드에서 쓰인 조각들끼리만 비교한다 — 필드 간 비교는 drop_duplicate_interp_
+    usages(같은 조각 재사용)가 이미 담당한다."""
+    sentences = split_sentences_with_interp_boundary(text)
+    names_in_order: list[str] = []
+    for sentence in sentences:
+        for key in extract_keys(sentence):
+            if key.startswith("interp."):
+                name = key.split(".", 1)[1]
+                if name not in names_in_order:
+                    names_in_order.append(name)
+
+    keys_by_name = {
+        name: frozenset(fragments.get(name, {}).get("keys") or []) for name in names_in_order
+    }
+    to_drop: set[str] = set()
+    for a, b in combinations(names_in_order, 2):
+        keys_a, keys_b = keys_by_name[a], keys_by_name[b]
+        if not keys_a or not keys_b:
+            continue
+        if keys_a == keys_b:
+            a_risk, b_risk = a.startswith("risk_"), b.startswith("risk_")
+            if a_risk and not b_risk:
+                to_drop.add(b)
+            elif b_risk and not a_risk:
+                to_drop.add(a)
+            else:
+                to_drop.add(max(a, b))
+        elif keys_a < keys_b:
+            to_drop.add(a)
+        elif keys_b < keys_a:
+            to_drop.add(b)
+
+    if not to_drop:
+        return text
+
+    kept = []
+    for sentence in sentences:
+        stripped = sentence.strip()
+        if not stripped:
+            continue
+        names = {
+            key.split(".", 1)[1] for key in extract_keys(stripped) if key.startswith("interp.")
+        }
+        if names and names <= to_drop:
+            continue
+        kept.append(stripped)
+    if not kept:
+        return None
+    return " ".join(kept)
+
+
+def drop_redundant_interp_fragments(payload: dict, report_type: str, input_snapshot: dict) -> dict:
+    """같은 필드 안 조각끼리 값(keys)이 겹치면(부분집합 관계) 더 좁은 쪽을 지운다(v5,
+    사용자 지시 2026-12-24 1번). drop_duplicate_interp_usages(같은 조각 재사용 제거)
+    다음, drop_facts_covered_by_fragments보다 먼저 불러야 한다(셋 다 render_text보다
+    먼저 — {{interp.*}} 토큰이 아직 남아 있어야 keys를 비교할 수 있다). template은
+    필드별 허용 조각(ALLOWED_FRAGMENTS_BY_FIELD)이 주제별로 나뉘어 있어 같은 필드 안에서
+    두 조각의 keys가 겹칠 일이 설계상 거의 없다 — custom의 answer(제약 없음)에서 주로
+    걸린다."""
+    fragments = input_snapshot.get("interp") or {}
+    cleaned = dict(payload)
+    for field in V5_FRAGMENT_FIELDS.get(report_type, ()):
+        value = cleaned.get(field) or ""
+        pruned = _text_without_redundant_fragments(value, fragments)
+        cleaned[field] = pruned if pruned is not None else "정보 없음"
+    return cleaned
 
 
 def drop_facts_covered_by_fragments(payload: dict, report_type: str, input_snapshot: dict) -> dict:
@@ -950,13 +1103,15 @@ def finalize_report_payload(
     2026-12-20 2번 — v5에서도 112947처럼 "이 건물은 업무시설이에요."가 요약과 living_view에
     그대로 또 나오는 사례가 있었다. v3는 living_view·investment_view가 summary를 그대로
     옮겨 적어도 되는 설계라 빠진다). version="v5"일 때는 이어서 drop_duplicate_interp_
-    usages로 같은 interp 조각의 중복 사용을 지우고, drop_facts_covered_by_fragments로
-    조각이 이미 말하는 값을 직접 또 쓴 사실 문장을 지운다(v3·v4엔 interp 자체가 없어
-    둘 다 해당 없음)."""
+    usages로 같은 interp 조각의 중복 사용을 지우고, drop_redundant_interp_fragments로
+    같은 필드 안 서로 다른 조각끼리 값이 겹치면(keys 부분집합) 더 좁은 쪽을 지우고(사용자
+    지시 2026-12-24 1번), drop_facts_covered_by_fragments로 조각이 이미 말하는 값을
+    직접 또 쓴 사실 문장을 지운다(v3·v4엔 interp 자체가 없어 셋 다 해당 없음)."""
     if version in ("v4", "v5"):
         payload = drop_repeated_sentences(payload, report_type)
     if version == "v5":
         payload = drop_duplicate_interp_usages(payload, report_type)
+        payload = drop_redundant_interp_fragments(payload, report_type, input_snapshot)
         payload = drop_facts_covered_by_fragments(payload, report_type, input_snapshot)
 
     if report_type == "template":

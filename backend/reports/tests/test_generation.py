@@ -474,6 +474,25 @@ def test_run_generation_v5_backfills_risks_ignoring_model_output(monkeypatch):
     assert payload["risks"] == ["건물 50m 이내 최고 등급이 9등급으로 확인해 볼 만한 수준이에요."]
 
 
+def test_run_generation_v5_strips_desc_copied_before_token_without_retry(monkeypatch):
+    """445 사례(사용자 지시 2026-12-24 2번, 9차) — 모델이 조각의 desc 설명을 토큰 바로
+    앞에 그대로 베껴 붙여도 검증 전에 떼어내 1회 호출만으로 성공한다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(_v5_payload_json(living_view="녹지율이 지역 평균보다 낮다는 설명{{interp.green_vs_region}}"))
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(input_snapshot=_V5_INPUT, template_version="v5", prompt_version=None)
+    )
+
+    assert len(calls) == 1
+    assert payload["living_view"] == "녹지율이 23.4%로 지역 평균보다 6.7%p 낮아요."
+
+
 def test_run_generation_v5_auto_fills_missing_min_fragment_without_retry(monkeypatch):
     """쓸 수 있는 조각이 있는데 모델이 하나도 안 쓰면(사용자 지시 2026-12-20 4번, 5차)
     재시도 대신 검증 전에 끝에 하나 덧붙여 1회 호출만으로 성공한다."""
@@ -547,3 +566,161 @@ def test_run_generation_template_default_version_is_v5_but_recorded_v4_report_st
 
     assert "해요체" in captured_messages[0][0]["content"]  # v4 프롬프트가 쓰였다(v5 아님)
     assert payload["living_view"] == "건물 특성상 녹지율이 23.4%로 나타나요."
+
+
+_V5_CUSTOM_INPUT_WITH_THREE_FRAGMENTS = {
+    "green": {"ratio_pct": 51.0, "region_avg_pct": 69.7, "diff_pp_abs": 18.7},
+    "crime": {"max_grad": 9, "near_grad": 8},
+    "change": {"nearest_distance_m": 61.7},
+    "interp": {
+        "green_vs_region": {
+            "text": "녹지율이 {{green.ratio_pct}}로 산림을 포함한 시·구 전체 평균 {{green.region_avg_pct}}보다 {{green.diff_pp_abs}} 낮아요.",
+            "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+            "desc": "설명",
+        },
+        "crime_grade_compare": {
+            "text": "반경 전체 최고 등급은 {{crime.max_grad}}이지만 건물 50m 이내 최고 등급은 {{crime.near_grad}}으로 더 낮아요.",
+            "keys": ["crime.max_grad", "crime.near_grad"],
+            "desc": "설명",
+        },
+        "change_nearest": {
+            "text": "가장 가까운 개발 징후 구역은 건물에서 {{change.nearest_distance_m}} 거리로 가까이 있어요.",
+            "keys": ["change.nearest_distance_m"],
+            "desc": "설명",
+        },
+    },
+}
+
+
+def test_run_generation_v5_custom_drops_facts_covered_by_fragment_right_before_token(monkeypatch):
+    """81527 질문형 사례(사용자 지시 2026-12-21 1번, 7차) — 모델이 조각 토큰 뒤에 마침표
+    없이 중복 사실 문장을 바로 이어 써도(answer 필드) 최종 렌더에서 지워진다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(
+            json.dumps(
+                {
+                    "title": "아이 키우기 관점의 주변 환경",
+                    "answer": (
+                        "녹지율이 {{green.ratio_pct}}예요. {{interp.green_vs_region}} 반경 안 "
+                        "최고 등급은 {{crime.max_grad}}예요. {{interp.crime_grade_compare}} "
+                        "가장 가까운 개발 징후 구역까지 거리는 "
+                        "{{change.nearest_distance_m}}예요. {{interp.change_nearest}}"
+                    ),
+                    "limitations": [],
+                }
+            )
+        )
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(
+            report_type="custom",
+            input_snapshot=_V5_CUSTOM_INPUT_WITH_THREE_FRAGMENTS,
+            user_prompt="주변 환경은 어떤가요?",
+            template_version=None,
+            prompt_version="v5",
+        )
+    )
+
+    assert len(calls) == 1
+    assert payload["answer"] == (
+        "녹지율이 51.0%로 산림을 포함한 시·구 전체 평균 69.7%보다 18.7%p 낮아요. "
+        "반경 전체 최고 등급은 9등급이지만 건물 50m 이내 최고 등급은 8등급으로 더 낮아요. "
+        "가장 가까운 개발 징후 구역은 건물에서 61.7m 거리로 가까이 있어요."
+    )
+
+
+_V5_CUSTOM_INPUT_WITH_REDUNDANT_FRAGMENTS = {
+    "change": {"total_area_m2": 601.0, "area_share_pct": 12.0},
+    "interp": {
+        "change_share": {
+            "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지해요.",
+            "keys": ["change.total_area_m2", "change.area_share_pct"],
+            "desc": "설명",
+        },
+        "risk_change_present": {
+            "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지하고 있어, 확인해 볼 만해요.",
+            "keys": ["change.area_share_pct"],
+            "desc": "설명",
+        },
+    },
+}
+
+
+def test_run_generation_v5_custom_drops_redundant_fragment_with_subset_keys(monkeypatch):
+    """59649 질문형 "주변 개발 상황" 사례(사용자 지시 2026-12-24 1번, 8차) — 모델이 같은
+    answer에 change_share·risk_change_present를 둘 다 써서 같은 값(12.0%)을 두 번 말해도,
+    keys가 부분집합인 risk_change_present가 지워진 최종 결과가 1회 호출만으로 성공한다."""
+    calls = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages)
+        return _ok(
+            json.dumps(
+                {
+                    "title": "주변 개발 상황",
+                    "answer": (
+                        "개발 징후 면적은 {{change.total_area_m2}}이고, 반경 전체 면적에서 "
+                        "차지하는 비중은 {{change.area_share_pct}}예요. {{interp.change_share}} "
+                        "{{interp.risk_change_present}}"
+                    ),
+                    "limitations": [],
+                }
+            )
+        )
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(
+            report_type="custom",
+            input_snapshot=_V5_CUSTOM_INPUT_WITH_REDUNDANT_FRAGMENTS,
+            user_prompt="주변 개발 상황은 어떤가요?",
+            template_version=None,
+            prompt_version="v5",
+        )
+    )
+
+    assert len(calls) == 1
+    assert payload["answer"] == "개발 징후 면적이 반경 전체 면적의 12.0%를 차지해요."
+
+
+def test_run_generation_custom_default_version_is_v5_but_recorded_v4_report_still_uses_v4(monkeypatch):
+    """reports.prompts.PROMPT_VERSION 기본값을 v5로 올려도(사용자 지시 2026-12-24 5번, 8차)
+    이미 prompt_version="v4"로 기록된 리포트는 재시도 때도 그대로 v4 프롬프트·검증을
+    쓴다(recorded_version이 module 기본값보다 우선)."""
+    from reports import prompts as prompts_module
+
+    assert prompts_module.PROMPT_VERSION == "v5"
+    captured_messages = []
+
+    def fake_chat(messages, **kwargs):
+        captured_messages.append(messages)
+        return _ok(
+            json.dumps(
+                {
+                    "title": "주변 환경",
+                    "answer": "녹지율은 {{green.ratio_pct}}예요.",
+                    "limitations": [],
+                }
+            )
+        )
+
+    monkeypatch.setattr(generation, "chat_completion", fake_chat)
+
+    payload, _model = run_generation(
+        FakeReport(
+            report_type="custom",
+            input_snapshot=_V3_INPUT,
+            user_prompt="주변 환경은 어떤가요?",
+            template_version=None,
+            prompt_version="v4",
+        )
+    )
+
+    assert "해요체" in captured_messages[0][0]["content"]  # v4 프롬프트가 쓰였다(v5 아님)
+    assert payload["answer"] == "녹지율은 23.4%예요."

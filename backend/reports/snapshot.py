@@ -219,7 +219,7 @@ def _build_interp_section(snapshot: dict) -> dict:
                 "{{green.region_avg_pct}}보다 {{green.diff_pp_abs}} 낮아요."
             ),
             "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
-            "desc": "녹지율이 산림을 포함한 시·구 전체 평균보다 낮다는 설명(값: 녹지율, 지역 평균 포함)",
+            "desc": "녹지율과 산림을 포함한 시·구 전체 평균의 비교(값: 녹지율, 지역 평균 포함)",
         }
     elif diff_direction == "높음" and green.get("diff_pp_abs") is not None:
         fragments["green_vs_region"] = {
@@ -229,7 +229,7 @@ def _build_interp_section(snapshot: dict) -> dict:
                 "편이에요."
             ),
             "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
-            "desc": "녹지율이 산림을 포함한 시·구 전체 평균보다 높아 녹지가 많다는 설명(값: 녹지율, 지역 평균 포함)",
+            "desc": "녹지율과 산림을 포함한 시·구 전체 평균의 비교(값: 녹지율, 지역 평균 포함)",
         }
 
     yoy_direction = green.get("yoy_diff_direction")
@@ -240,11 +240,10 @@ def _build_interp_section(snapshot: dict) -> dict:
         and abs(yoy_diff_pp) >= GREEN_YOY_MIN_DIFF_PP
     ):
         verb = "늘었어요" if yoy_direction == "증가" else "줄었어요"
-        desc_verb = "늘었다는" if yoy_direction == "증가" else "줄었다는"
         fragments["green_yoy"] = {
             "text": "녹지율이 1년 전 같은 계절보다 {{green.yoy_diff_pp_abs}} " + verb + ".",
             "keys": ["green.ratio_pct", "green.yoy_diff_pp_abs"],
-            "desc": f"녹지율이 1년 전 같은 계절보다 {desc_verb} 설명(값: 녹지율, 1년 전 같은 계절 녹지율 포함)",
+            "desc": "녹지율의 1년 전 같은 계절 대비 변화(값: 녹지율, 1년 전 같은 계절 녹지율 포함)",
         }
 
     # area_share_pct가 반올림으로 0.0%가 되면(개발 징후 구역 자체가 없는 건물도 change
@@ -255,7 +254,7 @@ def _build_interp_section(snapshot: dict) -> dict:
         fragments["change_share"] = {
             "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지해요.",
             "keys": ["change.total_area_m2", "change.area_share_pct"],
-            "desc": "개발 징후 면적이 반경 전체 면적에서 차지하는 비중 설명(값: 개발 징후 면적, 반경 전체 면적 포함)",
+            "desc": "개발 징후 면적이 반경 전체 면적에서 차지하는 비중(값: 개발 징후 면적, 반경 전체 면적 포함)",
         }
 
     nearest_distance_m = change.get("nearest_distance_m")
@@ -266,7 +265,7 @@ def _build_interp_section(snapshot: dict) -> dict:
                 "거리로 가까이 있어요."
             ),
             "keys": ["change.nearest_distance_m"],
-            "desc": "가장 가까운 개발 징후 구역이 건물에서 가깝다는 설명(값: 가장 가까운 개발 징후 구역까지 거리 포함)",
+            "desc": "가장 가까운 개발 징후 구역까지 거리(값: 가장 가까운 개발 징후 구역까지 거리 포함)",
         }
 
     max_grad = crime.get("max_grad")
@@ -279,7 +278,7 @@ def _build_interp_section(snapshot: dict) -> dict:
                     "같아요."
                 ),
                 "keys": ["crime.max_grad", "crime.near_grad"],
-                "desc": "반경 전체 최고 등급과 건물 50m 이내 최고 등급이 같다는 설명(값: 반경 전체 최고 등급, 건물 50m 이내 최고 등급 포함)",
+                "desc": "반경 전체 최고 등급과 건물 50m 이내 최고 등급의 비교(값: 반경 전체 최고 등급, 건물 50m 이내 최고 등급 포함)",
             }
         else:
             fragments["crime_grade_compare"] = {
@@ -288,7 +287,7 @@ def _build_interp_section(snapshot: dict) -> dict:
                     "등급은 {{crime.near_grad}}으로 더 낮아요."
                 ),
                 "keys": ["crime.max_grad", "crime.near_grad"],
-                "desc": "반경 전체 최고 등급보다 건물 50m 이내 최고 등급이 더 낮다는 설명(값: 반경 전체 최고 등급, 건물 50m 이내 최고 등급 포함)",
+                "desc": "반경 전체 최고 등급과 건물 50m 이내 최고 등급의 비교(값: 반경 전체 최고 등급, 건물 50m 이내 최고 등급 포함)",
             }
 
     high_share_pct = crime.get("high_share_pct")
@@ -299,7 +298,7 @@ def _build_interp_section(snapshot: dict) -> dict:
                 "적지 않은 편이에요."
             ),
             "keys": ["crime.flagged_area_m2", "crime.high_share_pct"],
-            "desc": "주의구간 중 고등급 구간이 차지하는 비중이 적지 않다는 설명(값: 고등급 구간 비중 포함)",
+            "desc": "주의구간 중 고등급 구간이 차지하는 비중(값: 고등급 구간 비중 포함)",
         }
 
     price_direction = trades.get("trend_direction")
@@ -309,20 +308,20 @@ def _build_interp_section(snapshot: dict) -> dict:
             "12개월 {{trades.prior_window_avg_price_per_m2}}보다 {{trades.trend_diff_per_m2}} "
             "올랐어요."
         )
-        price_desc = "실거래가가 올랐다는 설명(값: 최근 12개월 실거래가, 그 전 12개월 실거래가 포함)"
+        price_desc = "실거래가의 최근 12개월과 그 전 12개월 비교(값: 최근 12개월 실거래가, 그 전 12개월 실거래가 포함)"
     elif price_direction == "하락":
         price_text = (
             "실거래가가 최근 12개월 {{trades.recent_window_avg_price_per_m2}}로 그 전 "
             "12개월 {{trades.prior_window_avg_price_per_m2}}보다 {{trades.trend_diff_per_m2}} "
             "내렸어요."
         )
-        price_desc = "실거래가가 내렸다는 설명(값: 최근 12개월 실거래가, 그 전 12개월 실거래가 포함)"
+        price_desc = "실거래가의 최근 12개월과 그 전 12개월 비교(값: 최근 12개월 실거래가, 그 전 12개월 실거래가 포함)"
     elif price_direction == "보합":
         price_text = (
             "실거래가가 최근 12개월 {{trades.recent_window_avg_price_per_m2}}로 그 전 "
             "12개월 {{trades.prior_window_avg_price_per_m2}}와 거의 같아요."
         )
-        price_desc = "실거래가가 그 전과 거의 같다는 설명(값: 최근 12개월 실거래가, 그 전 12개월 실거래가 포함)"
+        price_desc = "실거래가의 최근 12개월과 그 전 12개월 비교(값: 최근 12개월 실거래가, 그 전 12개월 실거래가 포함)"
     else:
         price_text = None
         price_desc = None
@@ -343,19 +342,19 @@ def _build_interp_section(snapshot: dict) -> dict:
             "거래 건수는 그 전 12개월 {{trades.volume_prior_count}}에서 최근 12개월 "
             "{{trades.volume_recent_count}}으로 늘었어요."
         )
-        volume_desc = "거래 건수가 늘었다는 설명(값: 최근 12개월 거래 건수, 그 전 12개월 거래 건수 포함)"
+        volume_desc = "거래 건수의 최근 12개월과 그 전 12개월 비교(값: 최근 12개월 거래 건수, 그 전 12개월 거래 건수 포함)"
     elif volume_direction == "감소":
         volume_text = (
             "거래 건수는 그 전 12개월 {{trades.volume_prior_count}}에서 최근 12개월 "
             "{{trades.volume_recent_count}}으로 줄었어요."
         )
-        volume_desc = "거래 건수가 줄었다는 설명(값: 최근 12개월 거래 건수, 그 전 12개월 거래 건수 포함)"
+        volume_desc = "거래 건수의 최근 12개월과 그 전 12개월 비교(값: 최근 12개월 거래 건수, 그 전 12개월 거래 건수 포함)"
     elif volume_direction == "보합":
         volume_text = (
             "거래 건수는 그 전 12개월 {{trades.volume_prior_count}}, 최근 12개월 "
             "{{trades.volume_recent_count}}로 비슷한 수준이에요."
         )
-        volume_desc = "거래 건수가 그 전과 비슷한 수준이라는 설명(값: 최근 12개월 거래 건수, 그 전 12개월 거래 건수 포함)"
+        volume_desc = "거래 건수의 최근 12개월과 그 전 12개월 비교(값: 최근 12개월 거래 건수, 그 전 12개월 거래 건수 포함)"
     else:
         volume_text = None
         volume_desc = None
@@ -377,7 +376,7 @@ def _build_interp_section(snapshot: dict) -> dict:
                 ),
                 "keys": ["green.yoy_diff_pp_abs", "change.total_area_m2"],
                 "desc": (
-                    "녹지율 감소와 개발 징후가 비슷한 시기에 함께 관측됐다는 설명(인과관계 아님)"
+                    "녹지율 감소 시점과 개발 징후 관측 시점의 비교(인과관계 아님)"
                     "(값: 녹지율 감소 시점, 개발 징후 관측 시점 포함)"
                 ),
             }
@@ -389,7 +388,7 @@ def _build_interp_section(snapshot: dict) -> dict:
                 "수준이에요."
             ),
             "keys": ["crime.near_grad", "crime.near_grad_level"],
-            "desc": "건물 50m 이내 최고 등급이 확인해 볼 만한 수준이라는 설명(값: 건물 50m 이내 최고 등급 포함)",
+            "desc": "건물 50m 이내 최고 등급이 유의할 점에 해당하는지(값: 건물 50m 이내 최고 등급 포함)",
         }
 
     if area_share_pct is not None and area_share_pct >= CHANGE_SHARE_RISK_PCT:
@@ -399,7 +398,7 @@ def _build_interp_section(snapshot: dict) -> dict:
                 "있어, 확인해 볼 만해요."
             ),
             "keys": ["change.area_share_pct"],
-            "desc": "개발 징후 면적이 확인해 볼 만한 수준이라는 설명(값: 개발 징후 면적 비중 포함)",
+            "desc": "개발 징후 면적 비중이 유의할 점에 해당하는지(값: 개발 징후 면적 비중 포함)",
         }
 
     return fragments

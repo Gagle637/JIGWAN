@@ -635,6 +635,52 @@ def test_drop_facts_covered_by_fragments_custom_answer_field():
     assert result["answer"] == "{{interp.green_vs_region}}"
 
 
+def test_drop_facts_covered_by_fragments_drops_fact_sentence_right_after_token():
+    """조각 토큰이 사실 문장보다 먼저 나오고 그 뒤에 마침표 없이 바로 이어 쓴 경우(81527
+    사례, 사용자 지시 2026-12-21 1번, 7차)도 지운다 — 일반 split_sentences를 쓰면 토큰과
+    뒤 문장이 한 덩어리로 묶여(interp 키가 섞여 있다고 보고) 무조건 남아 버렸다."""
+    payload = {
+        "living_view": "{{interp.green_vs_region}} 녹지율은 {{green.ratio_pct}}예요.",
+        "investment_view": "정보 없음",
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        }
+    }
+
+    result = placeholders.drop_facts_covered_by_fragments(payload, "template", input_snapshot)
+
+    assert result["living_view"] == "{{interp.green_vs_region}}"
+
+
+def test_drop_facts_covered_by_fragments_custom_drops_multiple_facts_after_tokens():
+    """81527 질문형 사례를 그대로 재현 — 조각 셋이 각각 뒤에 중복 사실 문장을 달고 있어도
+    (토큰+사실문장이 반복) 셋 다 지운다."""
+    payload = {
+        "answer": (
+            "녹지율이 {{green.ratio_pct}}예요. {{interp.green_vs_region}} 반경 안 최고 "
+            "등급은 {{crime.max_grad}}예요. {{interp.crime_grade_compare}} 가장 가까운 "
+            "개발 징후 구역까지 거리는 {{change.nearest_distance_m}}예요. "
+            "{{interp.change_nearest}}"
+        )
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {"keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"]},
+            "crime_grade_compare": {"keys": ["crime.max_grad", "crime.near_grad"]},
+            "change_nearest": {"keys": ["change.nearest_distance_m"]},
+        }
+    }
+
+    result = placeholders.drop_facts_covered_by_fragments(payload, "custom", input_snapshot)
+
+    assert result["answer"] == "{{interp.green_vs_region}} {{interp.crime_grade_compare}} {{interp.change_nearest}}"
+
+
 def test_finalize_report_payload_v5_drops_fact_covered_by_fragment_before_rendering():
     payload = {
         "summary_3lines": ["요약 1.", "요약 2.", "요약 3."],
@@ -887,6 +933,102 @@ def test_fix_interp_token_mistakes_applies_to_custom_fields():
 
     assert fixed["answer"] == "{{interp.green_vs_region}}"
     assert fixed["limitations"][0] == "{{interp.green_vs_region}}"
+
+
+# ---- v5(사용자 지시 2026-12-24 2번, 9차) — 모델이 조각 토큰 바로 앞에 그 조각의 desc를
+# 그대로 베껴 붙이면(445 사례) 검증 전에 떼어낸다 ----
+
+_DESC_COPY_INPUT = {
+    "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1, "diff_pp_abs": 6.7},
+    "interp": {
+        "green_vs_region": {
+            "text": "녹지율이 {{green.ratio_pct}}로 지역 평균보다 {{green.diff_pp_abs}} 낮아요.",
+            "keys": ["green.ratio_pct", "green.region_avg_pct", "green.diff_pp_abs"],
+            "desc": "녹지율과 지역 평균의 비교(값: 녹지율, 지역 평균 포함)",
+        }
+    },
+}
+
+
+def test_fix_desc_copied_before_token_strips_full_desc_with_no_separator():
+    payload = {"title": "t", "answer": "녹지율과 지역 평균의 비교(값: 녹지율, 지역 평균 포함){{interp.green_vs_region}}", "limitations": []}
+
+    fixed = placeholders.fix_desc_copied_before_token(payload, "custom", _DESC_COPY_INPUT)
+
+    assert fixed["answer"] == "{{interp.green_vs_region}}"
+
+
+def test_fix_desc_copied_before_token_strips_desc_without_value_parenthetical():
+    """"(값: ...)" 괄호를 뗀 핵심 구절만 베껴도(445 실제 사례) 지운다."""
+    payload = {"title": "t", "answer": "녹지율과 지역 평균의 비교{{interp.green_vs_region}} 거래는 {{trades.count}}예요.", "limitations": []}
+
+    fixed = placeholders.fix_desc_copied_before_token(payload, "custom", _DESC_COPY_INPUT)
+
+    assert fixed["answer"] == "{{interp.green_vs_region}} 거래는 {{trades.count}}예요."
+
+
+def test_fix_desc_copied_before_token_handles_trailing_space_before_token():
+    payload = {"title": "t", "answer": "녹지율과 지역 평균의 비교 {{interp.green_vs_region}}", "limitations": []}
+
+    fixed = placeholders.fix_desc_copied_before_token(payload, "custom", _DESC_COPY_INPUT)
+
+    assert fixed["answer"] == "{{interp.green_vs_region}}"
+
+
+def test_fix_desc_copied_before_token_noop_when_no_desc_copy():
+    payload = {"title": "t", "answer": "{{interp.green_vs_region}}", "limitations": []}
+
+    fixed = placeholders.fix_desc_copied_before_token(payload, "custom", _DESC_COPY_INPUT)
+
+    assert fixed["answer"] == "{{interp.green_vs_region}}"
+
+
+def test_fix_desc_copied_before_token_applies_to_template_fields():
+    payload = {
+        "summary_3lines": ["a", "b", "c"],
+        "living_view": "녹지율과 지역 평균의 비교{{interp.green_vs_region}}",
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+
+    fixed = placeholders.fix_desc_copied_before_token(payload, "template", _DESC_COPY_INPUT)
+
+    assert fixed["living_view"] == "{{interp.green_vs_region}}"
+
+
+# ---- 사용자 지시 2026-12-24 3번(9차) — 60988 사례: 모델이 "가장 가까운" 구역을 말하려고
+# change.largest_distance_m(면적이 가장 큰 구역까지 거리)을 썼다. change.nearest_distance_m이
+# 용어집에 없어 생긴 문서화 공백이 원인이었다 ----
+
+
+def test_key_glossary_distinguishes_nearest_from_largest_distance():
+    assert "change.nearest_distance_m" in placeholders.KEY_GLOSSARY
+    assert "change.nearest_distance_m" in placeholders.glossary_text()
+    assert "largest_distance_m" in placeholders.KEY_GLOSSARY["change.nearest_distance_m"]
+
+
+def test_drop_facts_covered_by_fragments_drops_duplicate_when_correct_nearest_key_used():
+    """60988의 "확인" 재렌더(올바른 키를 썼다고 가정)와 같은 모양 — change.nearest_distance_m을
+    직접 쓴 사실 문장도 change_nearest 조각과 중복이면 지운다(기존 파이프라인이 이미
+    처리한다 — 원인은 모델이 다른 키를 골랐다는 프롬프트 쪽 문제였다)."""
+    payload = {
+        "answer": (
+            "개발 징후 면적은 {{change.total_area_m2}}이고, 반경 전체 면적에서 차지하는 "
+            "비중은 {{change.area_share_pct}}예요. 가장 가까운 개발 징후 구역은 건물에서 "
+            "{{change.nearest_distance_m}}만큼 떨어져 있어요. {{interp.change_nearest}} "
+            "{{interp.change_share}}"
+        )
+    }
+    input_snapshot = {
+        "interp": {
+            "change_nearest": {"keys": ["change.nearest_distance_m"]},
+            "change_share": {"keys": ["change.total_area_m2", "change.area_share_pct"]},
+        }
+    }
+
+    result = placeholders.drop_facts_covered_by_fragments(payload, "custom", input_snapshot)
+
+    assert result["answer"] == "{{interp.change_nearest}} {{interp.change_share}}"
 
 
 # ---- v5(사용자 지시 2026-12-20, 5차) — split_sentences_with_interp_boundary가
@@ -1152,7 +1294,9 @@ def test_auto_fill_missing_min_fragment_leaves_unchanged_when_nothing_fits():
     assert cleaned["living_view"] == long_text
 
 
-def test_auto_fill_missing_min_fragment_applies_to_custom_answer():
+def test_auto_fill_missing_min_fragment_does_nothing_for_custom_answer():
+    """질문형(custom)의 answer는 자동 보충을 끈다(사용자 지시 2026-12-21 3번, 7차) —
+    질문과 무관한 조각이 끝에 붙는 걸 막는다."""
     payload = {"title": "t", "answer": "녹지율은 {{green.ratio_pct}}예요.", "limitations": []}
     input_snapshot = {
         "interp": {"green_vs_region": _AUTO_FILL_INPUT["interp"]["green_vs_region"]},
@@ -1161,4 +1305,114 @@ def test_auto_fill_missing_min_fragment_applies_to_custom_answer():
 
     cleaned = placeholders.auto_fill_missing_min_fragment(payload, "custom", input_snapshot)
 
-    assert cleaned["answer"] == "녹지율은 {{green.ratio_pct}}예요. {{interp.green_vs_region}}"
+    assert cleaned["answer"] == "녹지율은 {{green.ratio_pct}}예요."
+
+
+# ---- v5(사용자 지시 2026-12-24 1번, 8차) — 같은 필드 안에서 조각끼리 값(keys)이
+# 겹치면(부분집합) 더 좁은 쪽을 지운다 ----
+
+# 59649 질문형 "주변 개발 상황" 사례 그대로 — change_share(keys: change.total_area_m2,
+# change.area_share_pct)와 risk_change_present(keys: change.area_share_pct, 진
+# 부분집합)를 answer에 둘 다 써서 "12.0%를 차지해요"를 두 번 말했다.
+_REDUNDANT_FRAGMENTS_INPUT = {
+    "change": {"total_area_m2": 601.0, "area_share_pct": 12.0},
+    "interp": {
+        "change_share": {
+            "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지해요.",
+            "keys": ["change.total_area_m2", "change.area_share_pct"],
+        },
+        "risk_change_present": {
+            "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지하고 있어, 확인해 볼 만해요.",
+            "keys": ["change.area_share_pct"],
+        },
+    },
+}
+
+
+def test_drop_redundant_interp_fragments_drops_subset_keys_fragment():
+    payload = {"answer": "{{interp.change_share}} {{interp.risk_change_present}}"}
+
+    result = placeholders.drop_redundant_interp_fragments(payload, "custom", _REDUNDANT_FRAGMENTS_INPUT)
+
+    assert result["answer"] == "{{interp.change_share}}"
+
+
+def test_drop_redundant_interp_fragments_order_does_not_matter():
+    """조각이 어느 순서로 쓰였든(더 좁은 쪽이 먼저 오든 나중에 오든) 더 좁은 쪽만 지운다."""
+    payload = {"answer": "{{interp.risk_change_present}} {{interp.change_share}}"}
+
+    result = placeholders.drop_redundant_interp_fragments(payload, "custom", _REDUNDANT_FRAGMENTS_INPUT)
+
+    assert result["answer"] == "{{interp.change_share}}"
+
+
+def test_drop_redundant_interp_fragments_keeps_risk_fragment_when_keys_are_equal():
+    """keys가 완전히 같으면(부분집합이 아니라 등호) risk_* 쪽을 남긴다."""
+    payload = {"answer": "{{interp.change_share}} {{interp.risk_change_present}}"}
+    input_snapshot = {
+        "change": {"total_area_m2": 601.0, "area_share_pct": 12.0},
+        "interp": {
+            "change_share": {
+                "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지해요.",
+                "keys": ["change.area_share_pct"],
+            },
+            "risk_change_present": {
+                "text": "개발 징후 면적이 반경 전체 면적의 {{change.area_share_pct}}를 차지하고 있어, 확인해 볼 만해요.",
+                "keys": ["change.area_share_pct"],
+            },
+        },
+    }
+
+    result = placeholders.drop_redundant_interp_fragments(payload, "custom", input_snapshot)
+
+    assert result["answer"] == "{{interp.risk_change_present}}"
+
+
+def test_drop_redundant_interp_fragments_keeps_both_when_keys_do_not_overlap_by_subset():
+    """어느 한쪽도 상대의 부분집합이 아니면(겹치는 키가 있어도) 둘 다 남긴다."""
+    payload = {"answer": "{{interp.green_vs_region}} {{interp.crime_grade_compare}}"}
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {"text": "...", "keys": ["green.ratio_pct", "green.region_avg_pct"]},
+            "crime_grade_compare": {"text": "...", "keys": ["crime.max_grad", "crime.near_grad"]},
+        },
+    }
+
+    result = placeholders.drop_redundant_interp_fragments(payload, "custom", input_snapshot)
+
+    assert result["answer"] == "{{interp.green_vs_region}} {{interp.crime_grade_compare}}"
+
+
+def test_drop_redundant_interp_fragments_template_noop_when_fields_disjoint_by_design():
+    """템플릿은 필드별 허용 조각이 주제별로 나뉘어(living_view: green·crime, investment_view:
+    trades·change) 같은 필드 안에서 두 조각의 keys가 겹칠 일이 설계상 없다 — 실제로 아무
+    영향이 없는지 확인한다(사용자 지시 2026-12-24 1번: "템플릿은 ... 영향이 없을 것이니
+    테스트로 확인")."""
+    payload = {
+        "living_view": "{{interp.green_vs_region}} {{interp.crime_grade_compare}}",
+        "investment_view": "{{interp.trades_price_trend}} {{interp.change_share}}",
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {"text": "...", "keys": ["green.ratio_pct", "green.region_avg_pct"]},
+            "crime_grade_compare": {"text": "...", "keys": ["crime.max_grad", "crime.near_grad"]},
+            "trades_price_trend": {
+                "text": "...",
+                "keys": ["trades.recent_window_avg_price_per_m2", "trades.prior_window_avg_price_per_m2"],
+            },
+            "change_share": {"text": "...", "keys": ["change.total_area_m2", "change.area_share_pct"]},
+        },
+    }
+
+    result = placeholders.drop_redundant_interp_fragments(payload, "template", input_snapshot)
+
+    assert result["living_view"] == "{{interp.green_vs_region}} {{interp.crime_grade_compare}}"
+    assert result["investment_view"] == "{{interp.trades_price_trend}} {{interp.change_share}}"
+
+
+def test_finalize_report_payload_v5_drops_redundant_fragment_before_rendering():
+    payload = {"title": "t", "answer": "{{interp.change_share}} {{interp.risk_change_present}}", "limitations": []}
+
+    result = placeholders.finalize_report_payload(payload, _REDUNDANT_FRAGMENTS_INPUT, "custom", version="v5")
+
+    assert result["answer"] == "개발 징후 면적이 반경 전체 면적의 12.0%를 차지해요."

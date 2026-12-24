@@ -2,7 +2,7 @@ import copy
 
 from crime.radius_stats import HIGH_GRAD_THRESHOLD
 
-from reports import snapshot
+from reports import snapshot, validator
 from reports.snapshot import _add_trades_derived_fields
 
 
@@ -459,3 +459,41 @@ def test_interp_trades_volume_trend_flat_text():
         "거래 건수는 그 전 12개월 {{trades.volume_prior_count}}, 최근 12개월 "
         "{{trades.volume_recent_count}}로 비슷한 수준이에요."
     )
+
+
+def test_interp_fragment_descriptions_have_no_judgment_vocabulary():
+    """desc는 <<INTERP_CATALOG>>로 모델에게 그대로 보여주는 설명이다 — 비교·판단
+    어휘("…보다 낮다는 설명" 등)가 있으면 모델이 토큰 바로 앞에 그 문구를 그대로
+    베껴 붙이는 실패로 이어진다(445 사례, 사용자 지시 2026-12-24 2번, 9차). 모든
+    조각(모든 방향 분기 포함)의 desc가 방향 없는 명사구인지 확인한다."""
+    inputs = [
+        {"green": {"diff_direction": "낮음", "diff_pp_abs": 10.0}},
+        {"green": {"diff_direction": "높음", "diff_pp_abs": 10.0}},
+        {"green": {"yoy_diff_direction": "증가", "yoy_diff_pp": 10.0}},
+        {"green": {"yoy_diff_direction": "감소", "yoy_diff_pp": -10.0}},
+        {"change": {"area_share_pct": 15.0}},
+        {"change": {"nearest_distance_m": 50.0}},
+        {"crime": {"max_grad": 5, "near_grad": 5}},
+        {"crime": {"max_grad": 5, "near_grad": 3}},
+        {"crime": {"high_share_pct": 50.0}},
+        {"trades": {"trend_direction": "상승"}},
+        {"trades": {"trend_direction": "하락"}},
+        {"trades": {"trend_direction": "보합"}},
+        {"trades": {"volume_trend_direction": "증가"}},
+        {"trades": {"volume_trend_direction": "감소"}},
+        {"trades": {"volume_trend_direction": "보합"}},
+        {
+            "green": {"yoy_diff_direction": "감소", "yoy_diff_pp": -10.0},
+            "change": {"areas": [{"period": "1y"}]},
+        },
+        {"crime": {"near_grad_level": "고등급"}},
+    ]
+
+    checked = 0
+    for payload in inputs:
+        fragments = snapshot._build_interp_section(payload)
+        for name, fragment in fragments.items():
+            checked += 1
+            match = validator._JUDGMENT_VOCAB_PATTERN.search(fragment["desc"])
+            assert match is None, f"{name}.desc에 비교·판단 어휘 '{match.group() if match else ''}'가 있습니다: {fragment['desc']}"
+    assert checked >= len(inputs)

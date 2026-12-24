@@ -140,8 +140,12 @@ def _satellite_period_str(green: dict | None) -> str | None:
 
 
 def _latest_trade_sync_finished_at():
+    # 매일 도는 trade_sync 외에, backfill_trades 관리 명령(job=trade_backfill)으로도 실거래가
+    # 채워진다 — 둘 중 더 늦게 끝난 쪽을 기준일로 본다(사용자 지시 2026-12-24, 12차 2번).
     run = (
-        IndexRun.objects.filter(job="trade_sync", status=IndexRun.Status.SUCCEEDED)
+        IndexRun.objects.filter(
+            job__in=["trade_sync", "trade_backfill"], status=IndexRun.Status.SUCCEEDED
+        )
         .exclude(finished_at__isnull=True)
         .order_by("-finished_at")
         .first()

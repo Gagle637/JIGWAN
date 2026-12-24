@@ -1475,3 +1475,66 @@ def test_v5_prompt_fact_examples_pass_validation():
     errors = validate_report(payload, _FACT_EXAMPLE_INPUT, "template", version="v5")
 
     assert errors == []
+
+
+# ---- v5(사용자 지시 2026-12-24, 12차) — trades.latest_median_price_per_m2·
+# trades.latest_count를 쓴 문장에는 trades.latest_ym도 같이 있어야 한다. 59번 리포트
+# 투자 관점에서 "실거래가 중앙값은 307.1만원/㎡예요. 거래 건수는 3건이에요."가 바로 뒤
+# "최근 12개월 48건"과 모순처럼 읽혔다 ----
+
+
+def _latest_trade_test_payload(investment_view: str) -> dict:
+    return {
+        "summary_3lines": [_SPEC_FACT_EXAMPLE, _GREEN_FACT_EXAMPLE, _CHANGE_FACT_EXAMPLE],
+        "living_view": "정보 없음",
+        "investment_view": investment_view,
+        "risks": [],
+    }
+
+
+def test_v5_latest_trade_value_without_ym_fails():
+    """59번 리포트 재현 — 중앙값·건수를 각각 다른 문장에 쓰면서 trades.latest_ym을
+    한 번도 안 쓰면 실패한다."""
+    payload = _latest_trade_test_payload(
+        "실거래가 중앙값은 {{trades.latest_median_price_per_m2}}예요. "
+        "거래 건수는 {{trades.latest_count}}예요."
+    )
+
+    errors = validate_report(payload, _FACT_EXAMPLE_INPUT, "template", version="v5")
+
+    assert len(errors) == 2
+    for error in errors:
+        assert "'{{trades.latest_ym}}'가 없습니다" in error
+        assert "최근 거래월 값은 그 달({{trades.latest_ym}})을 함께 써라" in error
+
+
+def test_v5_latest_trade_value_with_ym_in_same_sentence_passes():
+    payload = _latest_trade_test_payload(
+        "{{trades.latest_ym}} 실거래가 중앙값은 {{trades.latest_median_price_per_m2}}예요."
+    )
+
+    errors = validate_report(payload, _FACT_EXAMPLE_INPUT, "template", version="v5")
+
+    assert errors == []
+
+
+def test_v5_latest_trade_value_with_ym_repeated_in_each_sentence_passes():
+    payload = _latest_trade_test_payload(
+        "{{trades.latest_ym}} 실거래가 중앙값은 {{trades.latest_median_price_per_m2}}예요. "
+        "{{trades.latest_ym}} 거래 건수는 {{trades.latest_count}}예요."
+    )
+
+    errors = validate_report(payload, _FACT_EXAMPLE_INPUT, "template", version="v5")
+
+    assert errors == []
+
+
+def test_v4_latest_trade_value_without_ym_not_checked():
+    """이 검사는 v5 전용이다 — v4는 trades.latest_ym 동반 여부를 보지 않는다."""
+    payload = _v4_valid_template_payload()
+    payload["investment_view"] = "실거래가 중앙값은 {{trades.latest_median_price_per_m2}}예요."
+    input_with_price = {**_INPUT, "trades": {**_INPUT["trades"], "latest_median_price_per_m2": 307.1}}
+
+    errors = validate_report(payload, input_with_price, "template", version="v4")
+
+    assert errors == []

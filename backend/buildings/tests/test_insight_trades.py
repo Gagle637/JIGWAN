@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from django.utils import timezone
@@ -6,6 +6,7 @@ from rest_framework.test import APIClient
 
 from buildings.insight import _trades_window
 from buildings.models import Building
+from core.models import IndexRun
 from publicdata.models import Trade
 
 pytestmark = pytest.mark.django_db
@@ -164,3 +165,94 @@ def test_trades_excludes_this_month_includes_from_ym_excludes_month_before_from_
     assert trades["to_ym"] == to_ym
     assert trades["count"] == 1
     assert [m["ym"] for m in trades["monthly"]] == [from_ym]
+
+
+# ---- as_of.trade_synced_at(사용자 지시 2026-12-24, 12차 2번) — 매일 도는 trade_sync뿐
+# 아니라 backfill_trades 관리 명령(job=trade_backfill)이 채운 실거래도 기준일에 반영돼야
+# 한다. 112947에서 trade_backfill만 있고 trade_sync가 한 번도 없어 기준일이 null로
+# 보이던 문제를 재현·확인한다. ----
+
+
+def test_as_of_trade_synced_at_reflects_trade_sync_run():
+    building = _make_building()
+    finished = timezone.now() - timedelta(hours=1)
+    IndexRun.objects.create(
+        job="trade_sync",
+        region_code="daejeon",
+        status=IndexRun.Status.SUCCEEDED,
+        finished_at=finished,
+    )
+
+    client = APIClient()
+    body = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500}).json()
+
+    assert body["as_of"]["trade_synced_at"] == finished.isoformat()
+
+
+def test_as_of_trade_synced_at_reflects_trade_backfill_run():
+    """112947 재현 — trade_sync는 한 번도 없고 trade_backfill만 있는 지금 로컬 상황."""
+    building = _make_building()
+    finished = timezone.now() - timedelta(hours=1)
+    IndexRun.objects.create(
+        job="trade_backfill",
+        region_code="daejeon",
+        status=IndexRun.Status.SUCCEEDED,
+        finished_at=finished,
+    )
+
+    client = APIClient()
+    body = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500}).json()
+
+    assert body["as_of"]["trade_synced_at"] == finished.isoformat()
+
+
+def test_as_of_trade_synced_at_uses_later_of_trade_sync_and_trade_backfill():
+    building = _make_building()
+    older = timezone.now() - timedelta(days=1)
+    newer = timezone.now() - timedelta(hours=1)
+    IndexRun.objects.create(
+        job="trade_sync", region_code="daejeon", status=IndexRun.Status.SUCCEEDED, finished_at=older
+    )
+    IndexRun.objects.create(
+        job="trade_backfill",
+        region_code="daejeon",
+        status=IndexRun.Status.SUCCEEDED,
+        finished_at=newer,
+    )
+
+    client = APIClient()
+    body = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500}).json()
+
+    assert body["as_of"]["trade_synced_at"] == newer.isoformat()
+
+
+def test_as_of_trade_synced_at_ignores_failed_runs():
+    building = _make_building()
+    succeeded = timezone.now() - timedelta(days=1)
+    failed_later = timezone.now() - timedelta(hours=1)
+    IndexRun.objects.create(
+        job="trade_backfill",
+        region_code="daejeon",
+        status=IndexRun.Status.SUCCEEDED,
+        finished_at=succeeded,
+    )
+    IndexRun.objects.create(
+        job="trade_sync",
+        region_code="daejeon",
+        status=IndexRun.Status.FAILED,
+        finished_at=failed_later,
+    )
+
+    client = APIClient()
+    body = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500}).json()
+
+    assert body["as_of"]["trade_synced_at"] == succeeded.isoformat()
+
+
+def test_as_of_trade_synced_at_null_without_any_successful_run():
+    building = _make_building()
+
+    client = APIClient()
+    body = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500}).json()
+
+    assert body["as_of"]["trade_synced_at"] is None

@@ -17,6 +17,11 @@
 - 자리 표시는 이미 단위까지 포함해서 나온다({{green.ratio_pct}} → "23.4%"). 자리 표시
   앞뒤에 단위나 같은 뜻의 말(㎡, %, 건, 등급, m, 미터, 제곱미터, 평방미터, 퍼센트 등)을
   따로 쓰지 않는다. "{{change.total_area_m2}}㎡"(X) 대신 "{{change.total_area_m2}}"(O)만 쓴다.
+- trades.latest_median_price_per_m2·trades.latest_count를 쓰는 문장에는 그 값이 어느
+  달 것인지 밝히는 trades.latest_ym도 같은 문장에 함께 쓴다(없으면 바로 다음 문장의 다른
+  기간 집계와 헷갈린다). 두 값을 다른 문장으로 나눠 써도 그 문장마다 trades.latest_ym을
+  다시 쓴다. 예: "{{trades.latest_ym}} 실거래가 중앙값은
+  {{trades.latest_median_price_per_m2}}예요."
 - 입력에서 null이거나 없는 항목은 자리 표시를 쓰지 않고 "정보 없음"으로 쓴다.
 - 자리 표시에 목록 칸 번호(0, 1 같은 숫자)를 쓰지 않는다. 예를 들어 trades.monthly.0처럼
   쓰면 안 된다(monthly는 오래된 달부터 정렬돼 있어 0번이 최근 달이 아니다). 그 값을 가리키는

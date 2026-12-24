@@ -429,6 +429,30 @@ def _direction_consistency_errors(text: str, input_snapshot: dict) -> list[str]:
     return errors
 
 
+# v5(사용자 지시 2026-12-24, 12차) — trades.latest_median_price_per_m2·trades.latest_count는
+# "집계 기간 중 거래가 있던 가장 최근 달"의 값이라, 그 달이 몇 월인지(trades.latest_ym)
+# 없이 쓰면 바로 다음 문장의 "최근 12개월 48건" 같은 기간 집계와 모순처럼 읽힌다(59번
+# 리포트 투자 관점: "실거래가 중앙값은 307.1만원/㎡예요. 거래 건수는 3건이에요."가 바로
+# 뒤 최근 12개월 집계와 헷갈렸다).
+_LATEST_TRADE_VALUE_KEYS = ("trades.latest_median_price_per_m2", "trades.latest_count")
+
+
+def _latest_trade_period_errors(text: str) -> list[str]:
+    errors = []
+    for sentence in placeholders.split_sentences(text):
+        keys_in_sentence = placeholders.extract_keys(sentence)
+        used = [key for key in _LATEST_TRADE_VALUE_KEYS if key in keys_in_sentence]
+        if used and "trades.latest_ym" not in keys_in_sentence:
+            used_placeholders = "·".join(f"'{{{{{key}}}}}'" for key in used)
+            errors.append(
+                f"{used_placeholders}를 쓴 문장에 '{{{{trades.latest_ym}}}}'가 없습니다. "
+                "최근 거래월 값은 그 달({{trades.latest_ym}})을 함께 써라. 예: "
+                "'{{trades.latest_ym}} 실거래가 중앙값은 "
+                "{{trades.latest_median_price_per_m2}}예요.'"
+            )
+    return errors
+
+
 def _comparison_base_keys_for(abs_key: str) -> tuple[str, str] | None:
     pair = _PAIRED_DIFF_KEYS.get(abs_key)
     return pair[1] if pair else None
@@ -678,6 +702,8 @@ def _validate_v3_core(payload, input_snapshot: dict, report_type: str, version: 
             errors.extend(_direction_consistency_errors(text, input_snapshot))
             errors.extend(_comparison_sentence_errors(text))
             errors.extend(_trend_flat_errors(text, input_snapshot))
+        else:
+            errors.extend(_latest_trade_period_errors(text))
         errors.extend(_field_grade_evaluation_errors(label, text, input_snapshot))
         errors.extend(_crime_level_assertion_errors(label, text, input_snapshot))
 

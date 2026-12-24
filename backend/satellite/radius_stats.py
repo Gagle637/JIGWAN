@@ -255,6 +255,7 @@ def compute_change_stats(building, radius_m: int) -> dict | None:
     product_ids = [p.id for p in truecolor_products] + change_product_ids
     return {
         "total_area_m2": round(total_area_m2, 1),
+        "area_count": len(rows),
         "areas": areas,
         "nearest_distance_m": round(nearest_row["distance_m"], 1) if nearest_row else None,
         "nearest_area_m2": round(nearest_row["area_within_radius_m2"], 1) if nearest_row else None,

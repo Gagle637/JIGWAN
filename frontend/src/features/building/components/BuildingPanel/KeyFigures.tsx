@@ -52,14 +52,13 @@ function changeFigure(insight: Insight): Figure {
     };
   }
   const { change } = insight;
-  const nearest = change.areas.length > 0
-    ? Math.min(...change.areas.map((area) => area.distance_m))
-    : null;
   return {
     label: '개발 징후',
-    value: String(change.areas.length),
+    value: String(change.area_count),
     unit: '건',
-    note: nearest !== null ? `${nearest.toLocaleString('ko-KR')}m 거리` : '변화 없음',
+    note: change.nearest_distance_m !== null
+      ? `${change.nearest_distance_m.toLocaleString('ko-KR')}m 거리`
+      : '변화 없음',
     dateMeta: formatPeriodEndMeta(insight.as_of.satellite_period),
     emptyTitle: null,
   };

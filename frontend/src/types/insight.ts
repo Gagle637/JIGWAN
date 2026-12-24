@@ -25,6 +25,7 @@ export interface InsightAsOf {
   trade_synced_at: string | null;
   register_synced_at: string | null;
   crime_data_period: string | null;
+  building_source_date: string | null;
 }
 
 export interface InsightSpec {
@@ -70,7 +71,10 @@ export interface InsightChangeTiles {
 
 export interface InsightChange {
   total_area_m2: number;
+  area_count: number;
   areas: InsightChangeArea[];
+  nearest_distance_m: number | null;
+  nearest_area_m2: number | null;
   tiles: InsightChangeTiles;
 }
 

@@ -2,7 +2,7 @@ import { EmptyValue } from '@/components/ui/EmptyValue';
 import { InfoSection } from '@/components/ui/InfoSection';
 import { formatArea, formatPercent, formatYears } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
-import { formatDate, formatSyncMeta } from '@/lib/formatDate';
+import { formatDate, formatYearMonthMeta } from '@/lib/formatDate';
 import type { Insight } from '@/types/insight';
 
 import { MissingDataCard } from './MissingDataCard';
@@ -20,7 +20,7 @@ export function SpecCard({ insight }: SpecCardProps) {
 
   const { spec } = insight;
   return (
-    <InfoSection title="건물 스펙" meta={formatSyncMeta(insight.as_of.register_synced_at)}>
+    <InfoSection title="건물 스펙" meta={formatYearMonthMeta(insight.as_of.building_source_date, '건물 데이터')}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
         <dt className="text-label text-foreground-muted">용도</dt>
         <dd className="text-right text-body tabular-nums">

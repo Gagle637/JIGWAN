@@ -20,6 +20,7 @@ const evidenceKeyLabels: Record<string, string> = {
   'change.largest_distance_m': '그 구역과 건물 사이 거리',
   'change.area_share_pct': '반경 대비 개발 징후 비중',
   'change.nearest_distance_m': '가장 가까운 개발 징후 구역까지 거리',
+  'change.area_count': '반경 안 개발 징후 구역 수',
   'trades.count': '거래 건수',
   'trades.monthly': '월별 거래',
   'trades.months': '거래 집계 기간',

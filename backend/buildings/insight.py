@@ -231,6 +231,7 @@ def build_insight_response(building, radius_m: int, buffers: dict | None = None)
             "trade_synced_at": trade_synced_at.isoformat() if trade_synced_at else None,
             "register_synced_at": None,
             "crime_data_period": _crime_data_period(),
+            "building_source_date": building.source_date.isoformat(),
         },
         "green": green,
         "change": change,

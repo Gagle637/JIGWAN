@@ -43,9 +43,12 @@ _GREEN_SCHEMA = {
 
 _CHANGE_SCHEMA = {
     "type": ["object", "null"],
-    "required": ["total_area_m2", "areas", "tiles"],
+    "required": ["total_area_m2", "area_count", "areas", "nearest_distance_m", "nearest_area_m2", "tiles"],
     "properties": {
         "total_area_m2": {"type": "number"},
+        "area_count": {"type": "integer"},
+        "nearest_distance_m": {"type": ["number", "null"]},
+        "nearest_area_m2": {"type": ["number", "null"]},
         "areas": {
             "type": "array",
             "maxItems": 3,
@@ -122,6 +125,7 @@ INSIGHT_RESPONSE_SCHEMA = {
                 "trade_synced_at",
                 "register_synced_at",
                 "crime_data_period",
+                "building_source_date",
             ],
         },
         "green": _GREEN_SCHEMA,

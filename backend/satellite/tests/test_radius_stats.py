@@ -366,6 +366,7 @@ def test_compute_change_stats_aggregates_change_areas_in_radius(tmp_path):
 
     assert stats is not None
     assert len(stats["areas"]) == 3  # 최대 3개(spec 3-2-5)
+    assert stats["area_count"] == 4  # areas는 상위 3개로 잘리지만 전체 구역 수는 4
     sizes = [area["area_m2"] for area in stats["areas"]]
     assert sizes == sorted(sizes, reverse=True)
     for area in stats["areas"]:
@@ -421,5 +422,6 @@ def test_compute_change_stats_nearest_distance_is_none_without_change_areas(tmp_
     stats = compute_change_stats(building, 500)
 
     assert stats["areas"] == []
+    assert stats["area_count"] == 0
     assert stats["nearest_distance_m"] is None
     assert stats["nearest_area_m2"] is None

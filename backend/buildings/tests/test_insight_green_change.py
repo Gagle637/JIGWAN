@@ -1,3 +1,5 @@
+from datetime import date
+
 import numpy as np
 import pytest
 import rasterio
@@ -37,7 +39,7 @@ def _make_building(**overrides):
         bjd_code="3011010300",
         use_code="01000",
         use_name="공동주택",
-        source_date="2026-10-06",
+        source_date=date(2026, 10, 6),
         geom=_square_wkt(_BUILDING_LON, _BUILDING_LAT),
     )
     defaults.update(overrides)

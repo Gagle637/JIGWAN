@@ -230,6 +230,13 @@ def test_v3_v4_report_input_key_lists_match_current_v4_shape(monkeypatch):
     아니라 각 섹션의 키 목록이 v4 기준과 같은지로 본다(계획 승인 메시지 2026-12-18 1번)."""
     fake_response = _v5_fake_response(
         green={"ratio_pct": 10.0, "region_avg_pct": 20.0, "diff_pp": -10.0},
+        change={
+            "total_area_m2": 0.0,
+            "areas": [],
+            "area_count": 3,
+            "nearest_distance_m": 42.0,
+            "nearest_area_m2": 5.0,
+        },
         trades={"count": 24, "monthly": _trend_monthly([400.0] * 12, [500.0] * 12)},
     )
     monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
@@ -277,6 +284,7 @@ def test_v5_change_keeps_nearest_fields_non_v5_strips_them(monkeypatch):
         change={
             "total_area_m2": 0.0,
             "areas": [],
+            "area_count": 3,
             "nearest_distance_m": 42.0,
             "nearest_area_m2": 5.0,
         }
@@ -286,8 +294,10 @@ def test_v5_change_keeps_nearest_fields_non_v5_strips_them(monkeypatch):
     v5_result = snapshot.build_report_input(object(), 500, version="v5")
     v4_result = snapshot.build_report_input(object(), 500, version="v4")
 
+    assert v5_result["change"]["area_count"] == 3
     assert v5_result["change"]["nearest_distance_m"] == 42.0
     assert v5_result["change"]["nearest_area_m2"] == 5.0
+    assert "area_count" not in v4_result["change"]
     assert "nearest_distance_m" not in v4_result["change"]
     assert "nearest_area_m2" not in v4_result["change"]
 

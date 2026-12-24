@@ -159,12 +159,14 @@ def _add_change_derived_fields(
         change["largest_area_m2"] = largest["area_m2"]
         change["largest_distance_m"] = largest["distance_m"]
 
-    # nearest_distance_m·nearest_area_m2는 compute_change_stats(satellite 쪽)가 내는
-    # 값이라 insight API 응답에는 버전과 상관없이 이미 들어 있다 — 리포트 입력에서만
-    # v5가 아니면 뺀다(계획 승인 메시지 2026-12-18 1번).
+    # nearest_distance_m·nearest_area_m2·area_count는 compute_change_stats(satellite 쪽)가
+    # 내는 값이라 insight API 응답에는 버전과 상관없이 이미 들어 있다 — 리포트 입력에서만
+    # v5가 아니면 뺀다(계획 승인 메시지 2026-12-18 1번, area_count는 D-6b-1+2 승인 메시지
+    # 2026-12-25 반영).
     if version != "v5":
         change.pop("nearest_distance_m", None)
         change.pop("nearest_area_m2", None)
+        change.pop("area_count", None)
 
 
 def _grad_level(grad: int | None) -> str | None:

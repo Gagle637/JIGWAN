@@ -36,6 +36,13 @@ export function formatSyncMeta(value: string | null, suffix = '동기화'): stri
   return `${date.getFullYear()}.${pad2(date.getMonth() + 1)}.${pad2(date.getDate())} ${suffix}`;
 }
 
+export function formatYearMonthMeta(value: string | null, prefix: string): string {
+  if (value === null) return noAsOfValue;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return noAsOfValue;
+  return `${prefix} ${date.getFullYear()}.${pad2(date.getMonth() + 1)} 기준`;
+}
+
 export function formatDateTime(value: string | null): string {
   if (value === null) return emptyValue;
   const date = new Date(value);

@@ -55,6 +55,8 @@ KEY_GLOSSARY: dict[str, str] = {
     "change.nearest_distance_m": "거리 기준으로 가장 가까운 개발 징후 구역과 건물 사이 거리"
     "(change.largest_distance_m은 면적이 가장 큰 구역까지 거리라 다른 구역을 가리킬 수 "
     "있다 — 같은 구역일 수도 있지만, '가장 가까운'을 말하고 싶으면 이 키를 쓴다)",
+    "change.area_count": "반경 안 개발 징후 구역 수(전체 개수이며, change.areas는 면적 상위 "
+    "3개만 담아 이 수와 다를 수 있다)",
     "change.area_share_pct": "개발 징후 구역 총면적(change.total_area_m2)이 반경 전체 "
     "면적에서 차지하는 비중",
     "trades.count": "집계 기간(trades.months개월) 전체의 거래 건수 합",

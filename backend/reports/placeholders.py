@@ -51,7 +51,7 @@ KEY_GLOSSARY: dict[str, str] = {
     "green.coverage_pct": "녹지 통계를 낼 수 있었던 유효 화소 비율(정확도 참고용, 녹지율이 아님)",
     "change.total_area_m2": "반경 안에서 개발 변화로 표시된 면적 합",
     "change.largest_area_m2": "반경 안 가장 큰 개발 징후 구역의 면적",
-    "change.largest_distance_m": "그 가장 큰 변화 구역과 건물 사이 거리",
+    "change.largest_distance_m": "그 가장 큰 개발 징후 구역과 건물 사이 거리",
     "change.nearest_distance_m": "거리 기준으로 가장 가까운 개발 징후 구역과 건물 사이 거리"
     "(change.largest_distance_m은 면적이 가장 큰 구역까지 거리라 다른 구역을 가리킬 수 "
     "있다 — 같은 구역일 수도 있지만, '가장 가까운'을 말하고 싶으면 이 키를 쓴다)",

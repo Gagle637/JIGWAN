@@ -66,77 +66,75 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
     });
   }
 
+  if (!my.is_favorite) return null;
+
   return (
     <InfoSection title="내 표시">
       {activeError && <p className="text-sm text-danger">{markErrorMessage(activeError)}</p>}
 
-      {my.is_favorite && (
-        <>
-          <ColorSwatchPicker
-            colors={favoritePaletteColors}
-            value={my.color}
-            disabled={isSaving}
-            onChange={(color) => saveMark({ color })}
-          />
+      <ColorSwatchPicker
+        colors={favoritePaletteColors}
+        value={my.color}
+        disabled={isSaving}
+        onChange={(color) => saveMark({ color })}
+      />
 
-          <div className="mt-3">
-            <label className="mb-1 block text-sm text-foreground-muted" htmlFor="my-mark-label">
-              라벨
-            </label>
-            <Input
-              id="my-mark-label"
-              className="w-full"
-              value={labelDraft}
-              maxLength={labelMaxLength}
-              disabled={isSaving}
-              onChange={(event) => setLabelDraft(event.target.value)}
-            />
-          </div>
+      <div className="mt-3">
+        <label className="mb-1 block text-sm text-foreground-muted" htmlFor="my-mark-label">
+          라벨
+        </label>
+        <Input
+          id="my-mark-label"
+          className="w-full"
+          value={labelDraft}
+          maxLength={labelMaxLength}
+          disabled={isSaving}
+          onChange={(event) => setLabelDraft(event.target.value)}
+        />
+      </div>
 
-          <div className="mt-2">
-            <label className="mb-1 block text-sm text-foreground-muted" htmlFor="my-mark-memo">
-              메모
-            </label>
-            <Textarea
-              id="my-mark-memo"
-              className="w-full"
-              rows={3}
-              value={memoDraft}
-              maxLength={memoMaxLength}
-              disabled={isSaving}
-              onChange={(event) => setMemoDraft(event.target.value)}
-            />
-          </div>
+      <div className="mt-2">
+        <label className="mb-1 block text-sm text-foreground-muted" htmlFor="my-mark-memo">
+          메모
+        </label>
+        <Textarea
+          id="my-mark-memo"
+          className="w-full"
+          rows={3}
+          value={memoDraft}
+          maxLength={memoMaxLength}
+          disabled={isSaving}
+          onChange={(event) => setMemoDraft(event.target.value)}
+        />
+      </div>
 
-          <Button className="mt-2 w-full" size="sm" disabled={isSaving} onClick={handleSaveLabelMemo}>
-            저장
-          </Button>
+      <Button className="mt-2 w-full" size="sm" disabled={isSaving} onClick={handleSaveLabelMemo}>
+        저장
+      </Button>
 
-          <Button
-            variant="ghost"
-            size="sm"
-            className="mt-2 w-full"
-            disabled={isSaving}
-            onClick={() => setClearConfirming(true)}
-          >
-            표시 모두 지우기
-          </Button>
-          <Confirm
-            open={clearConfirming}
-            onConfirm={handleClearAll}
-            onCancel={() => {
-              setClearConfirming(false);
-              deleteMutation.reset();
-            }}
-            title="표시를 모두 지울까요?"
-            description="즐겨찾기·색·라벨·메모가 모두 지워져요."
-            confirmLabel="지우기"
-            variant="danger"
-            pending={deleteMutation.isPending}
-            error={deleteMutation.isError ? markErrorMessage(deleteMutation.error) : null}
-          />
-        </>
-      )}
+      <Button
+        variant="ghost"
+        size="sm"
+        className="mt-2 w-full"
+        disabled={isSaving}
+        onClick={() => setClearConfirming(true)}
+      >
+        표시 모두 지우기
+      </Button>
+      <Confirm
+        open={clearConfirming}
+        onConfirm={handleClearAll}
+        onCancel={() => {
+          setClearConfirming(false);
+          deleteMutation.reset();
+        }}
+        title="표시를 모두 지울까요?"
+        description="즐겨찾기·색·라벨·메모가 모두 지워져요."
+        confirmLabel="지우기"
+        variant="danger"
+        pending={deleteMutation.isPending}
+        error={deleteMutation.isError ? markErrorMessage(deleteMutation.error) : null}
+      />
     </InfoSection>
   );
 }

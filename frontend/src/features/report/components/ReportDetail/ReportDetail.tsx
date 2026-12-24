@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { faChevronRight } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link, useLocation } from 'react-router-dom';
 
 import { ApiError } from '@/api/fetch';
@@ -147,7 +149,7 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
         deleteLabel="삭제"
         onClose={onClose}
       />
-      <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
+      <div className="flex flex-1 flex-col overflow-y-auto px-10 pt-10 pb-8">
         <Confirm
           open={deleteConfirming}
           onConfirm={() =>
@@ -185,11 +187,19 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
         )}
 
         {detail.status === 'failed' && (
-          <div className="mt-6">
-            <StateMessage title="리포트를 만들지 못했어요" description={detail.error} onRetry={handleRetry} />
-            {retryMutation.isError && (
-              <p className="mt-2 text-label text-danger">{apiErrorMessage(retryMutation.error)}</p>
-            )}
+          <div className="flex flex-1 items-center py-12">
+            <div>
+              <StateMessage
+                title="리포트를 만들지 못했어요"
+                description={detail.error}
+                onRetry={handleRetry}
+                onBack={onBack}
+                backLabel="건물 정보로 돌아가기"
+              />
+              {retryMutation.isError && (
+                <p className="mt-2 text-label text-danger">{apiErrorMessage(retryMutation.error)}</p>
+              )}
+            </div>
           </div>
         )}
 
@@ -199,28 +209,28 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
               ? <TemplateReportView result={detail.result} />
               : <CustomReportView result={detail.result} />}
 
-            <dl className="mt-4 space-y-1 border-t border-border pt-3 text-caption text-foreground-muted">
-              <div className="flex justify-between">
+            <details className="group mt-8 border-t border-border">
+              <summary className="flex cursor-pointer list-none items-center gap-2 py-4 text-label font-medium text-foreground-muted [&::-webkit-details-marker]:hidden">
+                <FontAwesomeIcon
+                  icon={faChevronRight}
+                  className="h-2.5 w-2.5 transition-transform group-open:rotate-90"
+                  aria-hidden="true"
+                />
+                만든 정보
+              </summary>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3 pb-4 text-body text-foreground">
                 <dt>반경</dt>
-                <dd>{detail.radius_m}m</dd>
-              </div>
-              <div className="flex justify-between">
+                <dd className="text-right">{detail.radius_m}m</dd>
                 <dt>위성 촬영 기간</dt>
-                <dd>{detail.data_as_of.satellite_period ?? '-'}</dd>
-              </div>
-              <div className="flex justify-between">
+                <dd className="text-right">{detail.data_as_of.satellite_period ?? '-'}</dd>
                 <dt>실거래 동기화</dt>
-                <dd>{formatDateTime(detail.data_as_of.trade_synced_at)}</dd>
-              </div>
-              <div className="flex justify-between">
+                <dd className="text-right">{formatDateTime(detail.data_as_of.trade_synced_at)}</dd>
                 <dt>모델</dt>
-                <dd>{detail.model}</dd>
-              </div>
-              <div className="flex justify-between">
+                <dd className="text-right">{detail.model}</dd>
                 <dt>만든 시각</dt>
-                <dd>{formatDateTime(detail.created_at)}</dd>
-              </div>
-            </dl>
+                <dd className="text-right">{formatDateTime(detail.created_at)}</dd>
+              </dl>
+            </details>
             <Disclaimer>
               데이터 기준일{' '}
               {detail.data_as_of.satellite_period === null

@@ -16,6 +16,8 @@ interface ReportListProps {
   hasGenerating: boolean;
   prompt: string;
   setPrompt: (value: string) => void;
+  createErrorMessage: string | null;
+  onCreateTemplate: () => void;
   onCreateCustom: () => void;
   onOpenReport: (reportId: number) => void;
 }
@@ -29,6 +31,8 @@ export function ReportList({
   hasGenerating,
   prompt,
   setPrompt,
+  createErrorMessage,
+  onCreateTemplate,
   onCreateCustom,
   onOpenReport,
 }: ReportListProps) {
@@ -56,7 +60,7 @@ export function ReportList({
 
       <Textarea
         className="w-full"
-        rows={3}
+        autoResize
         placeholder="건물에 대해 궁금한 점을 물어보세요"
         value={prompt}
         maxLength={promptMaxLength}
@@ -66,15 +70,28 @@ export function ReportList({
       <p className="mt-0.5 text-right text-caption text-foreground-muted">
         {prompt.length}/{promptMaxLength}
       </p>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="mt-1 w-full"
-        disabled={isLocked || prompt.trim() === ''}
-        onClick={onCreateCustom}
-      >
-        질문하기
-      </Button>
+
+      {createErrorMessage && <p className="mt-2 text-caption text-danger">{createErrorMessage}</p>}
+
+      <div className="mt-2 flex gap-2">
+        <Button
+          className="w-1/2 whitespace-nowrap"
+          size="sm"
+          disabled={isLocked}
+          onClick={onCreateTemplate}
+        >
+          기본 리포트 만들기
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          className="w-1/2 whitespace-nowrap"
+          disabled={isLocked || prompt.trim() === ''}
+          onClick={onCreateCustom}
+        >
+          질문하기
+        </Button>
+      </div>
 
       {list && list.length > 0 && (
         <ul className="mt-3 space-y-0.5 border-t border-border pt-2">

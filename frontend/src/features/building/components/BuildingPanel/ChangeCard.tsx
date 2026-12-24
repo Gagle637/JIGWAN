@@ -100,7 +100,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
       {canSwipe && (
         <div className="mt-3 border-t border-border pt-3">
           <Button variant={isSwipeOpen ? 'primary' : 'ghost'} size="sm" onClick={handleToggleSwipe}>
-            {isSwipeOpen ? 'Before/After 비교 끄기' : 'Before/After 비교'}
+            {isSwipeOpen ? '위성 영상 비교 끄기' : '위성 영상 비교'}
           </Button>
           {isSwipeOpen && (
             <div className="mt-2 flex gap-1">

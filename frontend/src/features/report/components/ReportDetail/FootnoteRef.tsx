@@ -12,16 +12,22 @@ export function FootnoteRef({ number }: FootnoteRefProps) {
   if (number === null) return null;
 
   return (
-    <sup className="ml-px">
-      <button
-        type="button"
-        id={`footnote-ref-${number}`}
-        aria-label={`근거 ${number}`}
-        className="align-super text-[12px] leading-none font-semibold text-primary hover:underline"
-        onClick={() => handleJumpToFootnote(number)}
-      >
-        {number}
-      </button>
-    </sup>
+    <>
+      {'\u2060'}
+      <sup className="ml-px">
+        <a
+          href={`#footnote-${number}`}
+          id={`footnote-ref-${number}`}
+          aria-label={`근거 ${number}`}
+          className="align-super text-[12px] leading-none font-semibold text-primary hover:underline"
+          onClick={(event) => {
+            event.preventDefault();
+            handleJumpToFootnote(number);
+          }}
+        >
+          {number}
+        </a>
+      </sup>
+    </>
   );
 }

@@ -20,7 +20,6 @@ import { TradesCard } from './TradesCard';
 
 interface BuildingPanelProps {
   reportListSlot: ReactNode;
-  reportCreateSlot: ReactNode;
   reportDetailSlot: ReactNode;
   searchInputRef: RefObject<HTMLInputElement | null>;
 }
@@ -35,7 +34,6 @@ function errorMessage(error: unknown): string {
 
 export function BuildingPanel({
   reportListSlot,
-  reportCreateSlot,
   reportDetailSlot,
   searchInputRef,
 }: BuildingPanelProps) {
@@ -54,7 +52,7 @@ export function BuildingPanel({
 
   return (
     <aside
-      className="absolute top-4 right-4 bottom-4 z-10 flex flex-col border border-border-strong bg-surface"
+      className="absolute top-4 right-4 bottom-4 z-40 flex flex-col border border-border-strong bg-surface"
       style={{ width: reportDetailSlot ? buildingPanelExpandedWidthCss : buildingPanelWidthCss }}
     >
       {reportDetailSlot || (
@@ -83,9 +81,6 @@ export function BuildingPanel({
               </>
             )}
           </div>
-          {insight && reportCreateSlot && (
-            <div className="flex-shrink-0 border-t border-border p-4">{reportCreateSlot}</div>
-          )}
         </>
       )}
     </aside>

@@ -2,7 +2,6 @@ import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
-import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { BeforeAfterSwipeControl } from '@/features/building/components/BeforeAfterSwipeControl';
 import { BeforeAfterSwipeLayer } from '@/features/building/components/BeforeAfterSwipeLayer';
@@ -83,28 +82,15 @@ export function MapPage() {
           hasGenerating={reportCreation.hasGenerating}
           prompt={reportCreation.prompt}
           setPrompt={reportCreation.setPrompt}
+          createErrorMessage={
+            reportCreation.createMutation.isError
+              ? apiErrorMessage(reportCreation.createMutation.error)
+              : null
+          }
+          onCreateTemplate={reportCreation.handleCreateTemplate}
           onCreateCustom={reportCreation.handleCreateCustom}
           onOpenReport={openReport}
         />
-      )
-    : null;
-  const reportCreateSlot = buildingId !== null && isAuthenticated
-    ? (
-        <>
-          {reportCreation.createMutation.isError && (
-            <p className="mb-2 text-caption text-danger">
-              {apiErrorMessage(reportCreation.createMutation.error)}
-            </p>
-          )}
-          <Button
-            className="w-full"
-            size="sm"
-            disabled={reportCreation.isLocked}
-            onClick={reportCreation.handleCreateTemplate}
-          >
-            기본 리포트 만들기
-          </Button>
-        </>
       )
     : null;
   const reportDetailSlot = buildingId !== null && reportId !== null
@@ -136,7 +122,6 @@ export function MapPage() {
       <MapPanOnSelection />
       <BuildingPanel
         reportListSlot={reportListSlot}
-        reportCreateSlot={reportCreateSlot}
         reportDetailSlot={reportDetailSlot}
         searchInputRef={searchInputRef}
       />

@@ -24,7 +24,7 @@ export function FootnoteList({ footnotes }: FootnoteListProps) {
             className="shrink-0 text-primary hover:underline"
             onClick={() => handleJumpToRef(footnote.number)}
           >
-            본문으로
+            ↩
           </button>
         </li>
       ))}

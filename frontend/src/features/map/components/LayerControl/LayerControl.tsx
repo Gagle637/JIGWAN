@@ -19,7 +19,7 @@ export function LayerControl() {
         type="button"
         aria-expanded={isOpen}
         className={cn(
-          'h-11 whitespace-nowrap border border-border-strong px-4 text-label font-medium',
+          'h-11 whitespace-nowrap border border-border-strong px-3 text-label font-medium',
           isOpen
             ? 'border-foreground bg-foreground text-surface'
             : 'bg-surface text-foreground hover:border-foreground',

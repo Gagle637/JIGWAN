@@ -1,7 +1,8 @@
-import type { CSSProperties } from 'react';
 import { useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { useIsAuthenticated } from '@/api/session';
+import { Button } from '@/components/ui/Button';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { BeforeAfterSwipeControl } from '@/features/building/components/BeforeAfterSwipeControl';
 import { BeforeAfterSwipeLayer } from '@/features/building/components/BeforeAfterSwipeLayer';
@@ -12,7 +13,6 @@ import { BuildingSearch } from '@/features/building/components/BuildingSearch';
 import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLayer';
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
-import { buildingPanelExpandedWidthCss, buildingPanelWidthCss } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { FavoritesPanel } from '@/features/favorites/components/FavoritesPanel';
@@ -24,22 +24,27 @@ import { CrimeLegendOverlay } from '@/features/map/components/CrimeLegendOverlay
 import { LayerControl } from '@/features/map/components/LayerControl/LayerControl';
 import { MapProvider } from '@/features/map/components/MapProvider';
 import { useLayersQuery } from '@/features/map/queries';
+import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { ReportDetail } from '@/features/report/components/ReportDetail/ReportDetail';
 import { ReportGenerationTracker } from '@/features/report/components/ReportGenerationTracker/ReportGenerationTracker';
 import { ReportList } from '@/features/report/components/ReportList/ReportList';
+import { useReportCreation } from '@/features/report/useReportCreation';
 import { useReportSelection } from '@/features/report/useReportSelection';
-
-type MapZoomOffsetStyle = CSSProperties & { '--zoom-right-offset'?: string };
-
-const zoomRightMarginPx = 16;
 
 export function MapPage() {
   const { isError, refetch } = useLayersQuery();
-  const { buildingId, radius, select } = useBuildingSelection();
+  const { buildingId, radius, select, clear } = useBuildingSelection();
   const { data: insight } = useInsightQuery(buildingId, radius);
   const { reportId, openReport, closeReport } = useReportSelection();
+  const isAuthenticated = useIsAuthenticated();
+  const reportCreation = useReportCreation(buildingId, radius, isAuthenticated, openReport);
   const [, setSearchParams] = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  function handleCloseBuildingPanel() {
+    clear();
+    searchInputRef.current?.focus();
+  }
 
   function handleOpenTrackedReport(targetBuildingId: number, targetReportId: number) {
     // select()와 openReport()를 따로 호출하면 둘 다 setSearchParams를 쓰면서도 서로의
@@ -70,7 +75,37 @@ export function MapPage() {
   }, [buildingId, reportId, closeReport]);
 
   const reportListSlot = buildingId !== null
-    ? <ReportList buildingId={buildingId} radius={radius} onOpenReport={openReport} />
+    ? (
+        <ReportList
+          buildingId={buildingId}
+          list={reportCreation.list}
+          isLocked={reportCreation.isLocked}
+          hasGenerating={reportCreation.hasGenerating}
+          prompt={reportCreation.prompt}
+          setPrompt={reportCreation.setPrompt}
+          onCreateCustom={reportCreation.handleCreateCustom}
+          onOpenReport={openReport}
+        />
+      )
+    : null;
+  const reportCreateSlot = buildingId !== null && isAuthenticated
+    ? (
+        <>
+          {reportCreation.createMutation.isError && (
+            <p className="mb-2 text-caption text-danger">
+              {apiErrorMessage(reportCreation.createMutation.error)}
+            </p>
+          )}
+          <Button
+            className="w-full"
+            size="sm"
+            disabled={reportCreation.isLocked}
+            onClick={reportCreation.handleCreateTemplate}
+          >
+            기본 리포트 만들기
+          </Button>
+        </>
+      )
     : null;
   const reportDetailSlot = buildingId !== null && reportId !== null
     ? (
@@ -80,19 +115,14 @@ export function MapPage() {
           title={insight?.building.name ?? insight?.building.address ?? '선택한 건물'}
           address={insight?.building.address ?? null}
           onBack={closeReport}
+          onClose={handleCloseBuildingPanel}
           onRetry={(newReportId) => openReport(newReportId, { replace: true })}
         />
       )
     : null;
 
-  const mapStyle: MapZoomOffsetStyle = {
-    ...(buildingId !== null && {
-      '--zoom-right-offset': `calc(${reportId !== null ? buildingPanelExpandedWidthCss : buildingPanelWidthCss} + ${zoomRightMarginPx}px)`,
-    }),
-  };
-
   return (
-    <MapProvider style={mapStyle}>
+    <MapProvider>
       <BackgroundLayer />
       <BuildingLayer />
       <AnalysisTileLayers />
@@ -106,13 +136,16 @@ export function MapPage() {
       <MapPanOnSelection />
       <BuildingPanel
         reportListSlot={reportListSlot}
+        reportCreateSlot={reportCreateSlot}
         reportDetailSlot={reportDetailSlot}
         searchInputRef={searchInputRef}
       />
-      <BuildingSearch inputRef={searchInputRef} />
-      <LayerControl />
+      <div className="absolute top-map-control-inset left-map-control-inset z-30 flex items-start gap-2">
+        <BuildingSearch inputRef={searchInputRef} isCompact={reportId !== null} />
+        <LayerControl />
+        <FavoritesPanel onSelectBuilding={select} />
+      </div>
       <CrimeLegendOverlay currentCrimeGrade={insight?.crime?.near_grad ?? null} />
-      <FavoritesPanel onSelectBuilding={select} />
       <ReportGenerationTracker onOpen={handleOpenTrackedReport} />
       {isError && (
         <ErrorState

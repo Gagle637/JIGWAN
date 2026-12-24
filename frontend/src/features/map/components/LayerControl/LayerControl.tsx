@@ -1,4 +1,3 @@
-import { Button } from '@/components/ui/Button';
 import { FloatPanel } from '@/components/ui/FloatPanel';
 import { cn } from '@/lib/cn';
 import { useFloatingPanelStore } from '@/stores/floatingPanelStore';
@@ -10,20 +9,25 @@ export function LayerControl() {
   const togglePanel = useFloatingPanelStore((state) => state.togglePanel);
 
   return (
-    <div className="absolute top-14 left-4 z-20">
+    <div className="relative z-20">
       {isOpen && (
         <FloatPanel className="absolute top-full left-0 mt-2">
           <LayerPanelList />
         </FloatPanel>
       )}
-      <Button
-        variant={isOpen ? 'primary' : 'ghost'}
-        size="sm"
-        className={cn(!isOpen && 'border border-border-strong bg-surface')}
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        className={cn(
+          'h-11 whitespace-nowrap border border-border-strong px-4 text-label font-medium',
+          isOpen
+            ? 'border-foreground bg-foreground text-surface'
+            : 'bg-surface text-foreground hover:border-foreground',
+        )}
         onClick={() => togglePanel('layers')}
       >
         레이어
-      </Button>
+      </button>
     </div>
   );
 }

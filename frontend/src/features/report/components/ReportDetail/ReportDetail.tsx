@@ -4,14 +4,13 @@ import { Link, useLocation } from 'react-router-dom';
 import { ApiError } from '@/api/fetch';
 import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
 import dancheongBand from '@/assets/brand/dancheong-band.webp';
-import { Button } from '@/components/ui/Button';
 import { Disclaimer } from '@/components/ui/Disclaimer';
+import { PanelBar } from '@/components/ui/PanelBar';
 import { Confirm } from '@/components/ui/popup/Confirm';
 import { StateMessage } from '@/components/ui/StateMessage';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { useCreateReportMutation, useDeleteReportMutation, useReportDetailQuery } from '@/features/report/queries';
-import { formatDate, formatPeriodMeta, formatSyncMeta } from '@/lib/formatDate';
-import { formatDateTime } from '@/lib/formatDateTime';
+import { formatDate, formatDateTime, formatPeriodMeta, formatSyncMeta } from '@/lib/formatDate';
 import { buildLoginPath } from '@/lib/loginRedirect';
 import type { ReportDetail as ReportDetailData } from '@/types/report';
 
@@ -24,6 +23,7 @@ interface ReportDetailProps {
   title: string;
   address: string | null;
   onBack: () => void;
+  onClose: () => void;
   onRetry: (newReportId: number) => void;
 }
 
@@ -44,14 +44,6 @@ function formatElapsed(ms: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}분 ${seconds}초`;
-}
-
-function BackButton({ onBack }: { onBack: () => void }) {
-  return (
-    <Button variant="ghost" size="sm" onClick={onBack}>
-      ← 건물 정보
-    </Button>
-  );
 }
 
 function ReportHeader({ title, address, detail }: { title: string; address: string | null; detail: ReportDetailData }) {
@@ -80,7 +72,7 @@ function ReportHeader({ title, address, detail }: { title: string; address: stri
   );
 }
 
-export function ReportDetail({ buildingId, reportId, title, address, onBack, onRetry }: ReportDetailProps) {
+export function ReportDetail({ buildingId, reportId, title, address, onBack, onClose, onRetry }: ReportDetailProps) {
   const isAuthenticated = useIsAuthenticated();
   const isRestoring = useIsRestoringSession();
   const location = useLocation();
@@ -109,44 +101,53 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onR
 
   if (!isAuthenticated) {
     return (
-      <div>
-        <BackButton onBack={onBack} />
-        <p className="mt-4 text-body-sm text-foreground-muted">리포트를 보려면 로그인이 필요해요.</p>
-        <Link to={buildLoginPath(location)} className="mt-2 inline-block text-body-sm text-primary underline">
-          로그인
-        </Link>
-      </div>
+      <>
+        <PanelBar onBack={onBack} backLabel="건물 정보" onClose={onClose} />
+        <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
+          <p className="text-body-sm text-foreground-muted">리포트를 보려면 로그인이 필요해요.</p>
+          <Link to={buildLoginPath(location)} className="mt-2 inline-block text-body-sm text-primary underline">
+            로그인
+          </Link>
+        </div>
+      </>
     );
   }
 
   if (isPending) {
     return (
-      <div>
-        <BackButton onBack={onBack} />
-        <p className="mt-4 text-body-sm text-foreground-muted">불러오는 중...</p>
-      </div>
+      <>
+        <PanelBar onBack={onBack} backLabel="건물 정보" onClose={onClose} />
+        <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
+          <p className="text-body-sm text-foreground-muted">불러오는 중...</p>
+        </div>
+      </>
     );
   }
 
   if (isError || !detail) {
     const notFound = error instanceof ApiError && (error.status === 404 || error.status === 403);
     return (
-      <div>
-        <BackButton onBack={onBack} />
-        <p className="mt-4 text-body-sm text-foreground-muted">
-          {notFound ? '리포트를 찾을 수 없어요.' : '리포트를 불러올 수 없어요.'}
-        </p>
-      </div>
+      <>
+        <PanelBar onBack={onBack} backLabel="건물 정보" onClose={onClose} />
+        <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
+          <p className="text-body-sm text-foreground-muted">
+            {notFound ? '리포트를 찾을 수 없어요.' : '리포트를 불러올 수 없어요.'}
+          </p>
+        </div>
+      </>
     );
   }
 
   return (
-    <div>
-      <div className="flex items-center justify-between">
-        <BackButton onBack={onBack} />
-        <Button variant="ghost" size="sm" onClick={() => setDeleteConfirming(true)}>
-          삭제
-        </Button>
+    <>
+      <PanelBar
+        onBack={onBack}
+        backLabel="건물 정보"
+        onDelete={() => setDeleteConfirming(true)}
+        deleteLabel="삭제"
+        onClose={onClose}
+      />
+      <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
         <Confirm
           open={deleteConfirming}
           onConfirm={() =>
@@ -167,73 +168,71 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onR
           pending={deleteMutation.isPending}
           error={deleteMutation.isError ? apiErrorMessage(deleteMutation.error) : null}
         />
-      </div>
 
-      <div className="mt-6">
         <ReportHeader title={title} address={address} detail={detail} />
-      </div>
 
-      {detail.status === 'generating' && (
-        <div className="mt-4">
-          <div className="jg-progress-bar-track h-0.5 w-full bg-surface-muted" aria-hidden="true">
-            <div className="jg-progress-bar-fill bg-primary" />
+        {detail.status === 'generating' && (
+          <div className="mt-4">
+            <div className="jg-progress-bar-track h-0.5 w-full bg-surface-muted" aria-hidden="true">
+              <div className="jg-progress-bar-fill bg-primary" />
+            </div>
+            <p className="mt-2 text-body-sm text-foreground-muted">
+              생성 중... ({formatElapsed(now - new Date(detail.created_at).getTime())})
+            </p>
+            <p className="mt-1 text-caption text-foreground-muted">로컬 모델이라 몇 분 걸릴 수 있어요.</p>
+            <p className="mt-1 text-caption text-foreground-muted">목록으로 돌아가도 생성은 계속돼요.</p>
           </div>
-          <p className="mt-2 text-body-sm text-foreground-muted">
-            생성 중... ({formatElapsed(now - new Date(detail.created_at).getTime())})
-          </p>
-          <p className="mt-1 text-caption text-foreground-muted">로컬 모델이라 몇 분 걸릴 수 있어요.</p>
-          <p className="mt-1 text-caption text-foreground-muted">목록으로 돌아가도 생성은 계속돼요.</p>
-        </div>
-      )}
+        )}
 
-      {detail.status === 'failed' && (
-        <div className="mt-6">
-          <StateMessage title="리포트를 만들지 못했어요" description={detail.error} onRetry={handleRetry} />
-          {retryMutation.isError && (
-            <p className="mt-2 text-label text-danger">{apiErrorMessage(retryMutation.error)}</p>
-          )}
-        </div>
-      )}
+        {detail.status === 'failed' && (
+          <div className="mt-6">
+            <StateMessage title="리포트를 만들지 못했어요" description={detail.error} onRetry={handleRetry} />
+            {retryMutation.isError && (
+              <p className="mt-2 text-label text-danger">{apiErrorMessage(retryMutation.error)}</p>
+            )}
+          </div>
+        )}
 
-      {detail.status === 'ready' && (
-        <div>
-          {detail.report_type === 'template'
-            ? <TemplateReportView result={detail.result} />
-            : <CustomReportView result={detail.result} />}
+        {detail.status === 'ready' && (
+          <div>
+            {detail.report_type === 'template'
+              ? <TemplateReportView result={detail.result} />
+              : <CustomReportView result={detail.result} />}
 
-          <dl className="mt-4 space-y-1 border-t border-border pt-3 text-caption text-foreground-muted">
-            <div className="flex justify-between">
-              <dt>반경</dt>
-              <dd>{detail.radius_m}m</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>위성 촬영 기간</dt>
-              <dd>{detail.data_as_of.satellite_period ?? '-'}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>실거래 동기화</dt>
-              <dd>{formatDateTime(detail.data_as_of.trade_synced_at)}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>모델</dt>
-              <dd>{detail.model}</dd>
-            </div>
-            <div className="flex justify-between">
-              <dt>만든 시각</dt>
-              <dd>{formatDateTime(detail.created_at)}</dd>
-            </div>
-          </dl>
-          <Disclaimer>
-            데이터 기준일{' '}
-            {detail.data_as_of.satellite_period === null
-              ? '위성 기준일 없음'
-              : formatPeriodMeta(detail.data_as_of.satellite_period, '위성')} ·{' '}
-            {detail.data_as_of.trade_synced_at === null
-              ? '실거래 기준일 없음'
-              : formatSyncMeta(detail.data_as_of.trade_synced_at, '실거래 동기화')}
-          </Disclaimer>
-        </div>
-      )}
-    </div>
+            <dl className="mt-4 space-y-1 border-t border-border pt-3 text-caption text-foreground-muted">
+              <div className="flex justify-between">
+                <dt>반경</dt>
+                <dd>{detail.radius_m}m</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>위성 촬영 기간</dt>
+                <dd>{detail.data_as_of.satellite_period ?? '-'}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>실거래 동기화</dt>
+                <dd>{formatDateTime(detail.data_as_of.trade_synced_at)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>모델</dt>
+                <dd>{detail.model}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>만든 시각</dt>
+                <dd>{formatDateTime(detail.created_at)}</dd>
+              </div>
+            </dl>
+            <Disclaimer>
+              데이터 기준일{' '}
+              {detail.data_as_of.satellite_period === null
+                ? '위성 기준일 없음'
+                : formatPeriodMeta(detail.data_as_of.satellite_period, '위성')} ·{' '}
+              {detail.data_as_of.trade_synced_at === null
+                ? '실거래 기준일 없음'
+                : formatSyncMeta(detail.data_as_of.trade_synced_at, '실거래 동기화')}
+            </Disclaimer>
+          </div>
+        )}
+      </div>
+    </>
   );
 }

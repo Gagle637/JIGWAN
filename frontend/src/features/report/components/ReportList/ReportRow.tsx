@@ -5,7 +5,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Confirm } from '@/components/ui/popup/Confirm';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { useDeleteReportMutation } from '@/features/report/queries';
-import { formatDateTime } from '@/lib/formatDateTime';
+import { formatDateTime } from '@/lib/formatDate';
 import type { ReportListItem, ReportStatus, ReportType } from '@/types/report';
 
 interface ReportRowProps {

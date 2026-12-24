@@ -25,9 +25,9 @@
 }
 
 .ol-zoom {
-  top: 0.5em;
+  top: var(--spacing-map-control-inset);
   left: auto;
-  right: var(--zoom-right-offset, 0.5em);
+  right: var(--spacing-map-control-inset);
   background: var(--color-surface);
   border: 1px solid var(--color-border-strong);
   border-radius: 0;

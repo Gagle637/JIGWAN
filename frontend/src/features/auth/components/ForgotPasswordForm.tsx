@@ -38,7 +38,7 @@ export function ForgotPasswordForm() {
           if (error instanceof ApiError && error.fields) {
             setFieldErrors(error.fields);
           } else {
-            setFormError(error instanceof Error ? error.message : '요청하지 못했어요. 잠시 후 다시 시도해주세요.');
+            setFormError(error instanceof Error ? error.message : '요청하지 못했어요. 잠시 후 다시 시도해 주세요.');
           }
         },
       },

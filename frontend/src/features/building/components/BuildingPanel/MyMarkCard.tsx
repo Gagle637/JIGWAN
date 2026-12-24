@@ -35,7 +35,7 @@ function toNullableTrimmed(value: string): string | null {
 
 function markErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
-  return '저장하지 못했어요. 잠시 후 다시 시도해주세요.';
+  return '저장하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 
 function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
@@ -70,81 +70,73 @@ function MyMarkCardFields({ buildingId, my }: MyMarkCardFieldsProps) {
     <InfoSection title="내 표시">
       {activeError && <p className="text-sm text-danger">{markErrorMessage(activeError)}</p>}
 
-      <label className="flex items-center gap-2 text-sm text-foreground">
-        <input
-          type="checkbox"
-          checked={my.is_favorite}
-          disabled={isSaving}
-          onChange={() => saveMark({ is_favorite: !my.is_favorite })}
-        />
-        즐겨찾기
-      </label>
+      {my.is_favorite && (
+        <>
+          <ColorSwatchPicker
+            colors={favoritePaletteColors}
+            value={my.color}
+            disabled={isSaving}
+            onChange={(color) => saveMark({ color })}
+          />
 
-      <div className="mt-2">
-        <ColorSwatchPicker
-          colors={favoritePaletteColors}
-          value={my.color}
-          disabled={isSaving}
-          onChange={(color) => saveMark({ color })}
-        />
-      </div>
+          <div className="mt-3">
+            <label className="mb-1 block text-sm text-foreground-muted" htmlFor="my-mark-label">
+              라벨
+            </label>
+            <Input
+              id="my-mark-label"
+              className="w-full"
+              value={labelDraft}
+              maxLength={labelMaxLength}
+              disabled={isSaving}
+              onChange={(event) => setLabelDraft(event.target.value)}
+            />
+          </div>
 
-      <div className="mt-3">
-        <label className="mb-1 block text-sm text-foreground-muted" htmlFor="my-mark-label">
-          라벨
-        </label>
-        <Input
-          id="my-mark-label"
-          className="w-full"
-          value={labelDraft}
-          maxLength={labelMaxLength}
-          disabled={isSaving}
-          onChange={(event) => setLabelDraft(event.target.value)}
-        />
-      </div>
+          <div className="mt-2">
+            <label className="mb-1 block text-sm text-foreground-muted" htmlFor="my-mark-memo">
+              메모
+            </label>
+            <Textarea
+              id="my-mark-memo"
+              className="w-full"
+              rows={3}
+              value={memoDraft}
+              maxLength={memoMaxLength}
+              disabled={isSaving}
+              onChange={(event) => setMemoDraft(event.target.value)}
+            />
+          </div>
 
-      <div className="mt-2">
-        <label className="mb-1 block text-sm text-foreground-muted" htmlFor="my-mark-memo">
-          메모
-        </label>
-        <Textarea
-          id="my-mark-memo"
-          className="w-full"
-          rows={3}
-          value={memoDraft}
-          maxLength={memoMaxLength}
-          disabled={isSaving}
-          onChange={(event) => setMemoDraft(event.target.value)}
-        />
-      </div>
+          <Button className="mt-2 w-full" size="sm" disabled={isSaving} onClick={handleSaveLabelMemo}>
+            저장
+          </Button>
 
-      <Button className="mt-2 w-full" size="sm" disabled={isSaving} onClick={handleSaveLabelMemo}>
-        저장
-      </Button>
-
-      <Button
-        variant="ghost"
-        size="sm"
-        className="mt-2 w-full"
-        disabled={isSaving}
-        onClick={() => setClearConfirming(true)}
-      >
-        표시 모두 지우기
-      </Button>
-      <Confirm
-        open={clearConfirming}
-        onConfirm={handleClearAll}
-        onCancel={() => {
-          setClearConfirming(false);
-          deleteMutation.reset();
-        }}
-        title="표시를 모두 지울까요?"
-        description="즐겨찾기·색·라벨·메모가 모두 지워져요."
-        confirmLabel="지우기"
-        variant="danger"
-        pending={deleteMutation.isPending}
-        error={deleteMutation.isError ? markErrorMessage(deleteMutation.error) : null}
-      />
+          <Button
+            variant="ghost"
+            size="sm"
+            className="mt-2 w-full"
+            disabled={isSaving}
+            onClick={() => setClearConfirming(true)}
+          >
+            표시 모두 지우기
+          </Button>
+          <Confirm
+            open={clearConfirming}
+            onConfirm={handleClearAll}
+            onCancel={() => {
+              setClearConfirming(false);
+              deleteMutation.reset();
+            }}
+            title="표시를 모두 지울까요?"
+            description="즐겨찾기·색·라벨·메모가 모두 지워져요."
+            confirmLabel="지우기"
+            variant="danger"
+            pending={deleteMutation.isPending}
+            error={deleteMutation.isError ? markErrorMessage(deleteMutation.error) : null}
+          />
+        </>
+      )}
     </InfoSection>
   );
 }

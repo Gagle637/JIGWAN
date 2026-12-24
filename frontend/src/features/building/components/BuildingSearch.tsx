@@ -17,16 +17,17 @@ function resultLabel(result: BuildingSearchResult): string {
 
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError && error.code === 'RATE_LIMITED') {
-    return '검색 요청이 많아요. 잠시 후 다시 시도해주세요.';
+    return '검색 요청이 많아요. 잠시 후 다시 시도해 주세요.';
   }
   return '검색 중 오류가 발생했어요.';
 }
 
 interface BuildingSearchProps {
   inputRef: RefObject<HTMLInputElement | null>;
+  isCompact?: boolean;
 }
 
-export function BuildingSearch({ inputRef }: BuildingSearchProps) {
+export function BuildingSearch({ inputRef, isCompact = false }: BuildingSearchProps) {
   const { select } = useBuildingSelection();
   const containerRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
@@ -114,7 +115,7 @@ export function BuildingSearch({ inputRef }: BuildingSearchProps) {
   const activeOptionId = activeIndex !== null ? `${listboxId}-option-${activeIndex}` : undefined;
 
   return (
-    <div ref={containerRef} className="absolute top-4 left-4 z-30 w-72">
+    <div ref={containerRef} className={cn('relative z-30', isCompact ? 'w-64' : 'w-80')}>
       <div className="relative">
         <input
           ref={inputRef}
@@ -129,7 +130,7 @@ export function BuildingSearch({ inputRef }: BuildingSearchProps) {
           onChange={handleChange}
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
-          className="h-12 w-full border border-border-strong bg-surface px-3 pr-8 text-body text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="h-11 w-full border border-border-strong bg-surface px-3 pr-8 text-body text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         />
         {inputValue.length > 0 && (
           <button

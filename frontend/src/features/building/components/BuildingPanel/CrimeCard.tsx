@@ -1,3 +1,4 @@
+import { Disclaimer } from '@/components/ui/Disclaimer';
 import { InfoSection } from '@/components/ui/InfoSection';
 import { formatArea, formatPercent } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
@@ -36,12 +37,12 @@ export function CrimeCard({ insight }: CrimeCardProps) {
         <dd className="text-right text-body tabular-nums">
           {crime.near_grad !== null ? `${crime.near_grad}등급` : '주의구간 미지정'}
         </dd>
-        <dt className="text-label text-foreground-muted">주의구역 면적</dt>
+        <dt className="text-label text-foreground-muted">주의구간 면적</dt>
         <dd className="text-right text-body tabular-nums">{formatArea(crime.flagged_area_m2)}</dd>
         <dt className="text-label text-foreground-muted">고등급 비중</dt>
         <dd className="text-right text-body tabular-nums">{formatPercent(crime.high_share_pct)}</dd>
       </dl>
-      {notice && <p className="mt-3 text-caption text-foreground-muted">{notice}</p>}
+      {notice && <Disclaimer variant="source">{notice}</Disclaimer>}
     </InfoSection>
   );
 }

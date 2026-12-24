@@ -9,13 +9,13 @@ export function validateSignupFields(
   const errors: Record<string, string[]> = {};
 
   if (!email) {
-    errors.email = ['이메일을 입력해주세요.'];
+    errors.email = ['이메일을 입력해 주세요.'];
   } else if (!emailPattern.test(email)) {
     errors.email = ['올바른 이메일 형식이 아닙니다.'];
   }
 
   if (!password) {
-    errors.password = ['비밀번호를 입력해주세요.'];
+    errors.password = ['비밀번호를 입력해 주세요.'];
   } else if (password.length < minPasswordLength) {
     errors.password = [`비밀번호는 ${minPasswordLength}자 이상이어야 합니다.`];
   }

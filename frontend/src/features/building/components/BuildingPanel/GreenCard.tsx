@@ -1,4 +1,5 @@
 import { InfoSection } from '@/components/ui/InfoSection';
+import { Tooltip } from '@/components/ui/Tooltip';
 import { formatPercent, formatSignedPercentPoint } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import { formatPeriodMeta } from '@/lib/formatDate';
@@ -28,7 +29,10 @@ export function GreenCard({ insight }: GreenCardProps) {
         <dd className="text-right text-body tabular-nums">{formatPercent(green.region_avg_pct)}</dd>
         <dt className="text-label text-foreground-muted">평균 대비</dt>
         <dd className="text-right text-body tabular-nums">{formatSignedPercentPoint(green.diff_pp)}</dd>
-        <dt className="text-label text-foreground-muted">유효 비율</dt>
+        <dt className="flex items-center gap-1 text-label text-foreground-muted">
+          구름 없는 화소 비율
+          <Tooltip content="구름에 가려 분석에서 뺀 화소를 뺀 나머지 비율이에요." />
+        </dt>
         <dd className="text-right text-body tabular-nums">{formatPercent(green.coverage_pct)}</dd>
       </dl>
       {green.series.length >= 2 && (

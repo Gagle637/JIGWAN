@@ -1,9 +1,8 @@
 import type { ReactNode, RefObject } from 'react';
-import { faXmark } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { ApiError } from '@/api/fetch';
 import { Disclaimer } from '@/components/ui/Disclaimer';
+import { PanelBar } from '@/components/ui/PanelBar';
 import { buildingPanelExpandedWidthCss, buildingPanelWidthCss } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
@@ -21,6 +20,7 @@ import { TradesCard } from './TradesCard';
 
 interface BuildingPanelProps {
   reportListSlot: ReactNode;
+  reportCreateSlot: ReactNode;
   reportDetailSlot: ReactNode;
   searchInputRef: RefObject<HTMLInputElement | null>;
 }
@@ -28,12 +28,17 @@ interface BuildingPanelProps {
 function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.code === 'BUILDING_NOT_FOUND') return '건물을 찾을 수 없어요.';
-    if (error.code === 'RATE_LIMITED') return '요청이 많아요. 잠시 후 다시 시도해주세요.';
+    if (error.code === 'RATE_LIMITED') return '요청이 많아요. 잠시 후 다시 시도해 주세요.';
   }
   return '건물 정보를 불러올 수 없어요.';
 }
 
-export function BuildingPanel({ reportListSlot, reportDetailSlot, searchInputRef }: BuildingPanelProps) {
+export function BuildingPanel({
+  reportListSlot,
+  reportCreateSlot,
+  reportDetailSlot,
+  searchInputRef,
+}: BuildingPanelProps) {
   const { buildingId, radius, setRadius, clear } = useBuildingSelection();
   const { data: insight, isPending, isFetching, isError, error, refetch } = useInsightQuery(
     buildingId,
@@ -49,23 +54,13 @@ export function BuildingPanel({ reportListSlot, reportDetailSlot, searchInputRef
 
   return (
     <aside
-      className="absolute top-4 right-4 bottom-4 flex flex-col border border-border-strong bg-surface"
+      className="absolute top-4 right-4 bottom-4 z-10 flex flex-col border border-border-strong bg-surface"
       style={{ width: reportDetailSlot ? buildingPanelExpandedWidthCss : buildingPanelWidthCss }}
     >
-      <button
-        type="button"
-        aria-label="건물 선택 해제"
-        onClick={handleClose}
-        className="absolute right-4 top-3 z-10 flex h-10 w-10 items-center justify-center bg-surface text-foreground-muted hover:text-foreground"
-      >
-        <FontAwesomeIcon icon={faXmark} className="h-4 w-4" />
-      </button>
-
-      <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
-        {reportDetailSlot}
-
-        {!reportDetailSlot && (
-          <>
+      {reportDetailSlot || (
+        <>
+          <PanelBar title="선택한 건물" onClose={handleClose} />
+          <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
             {isPending && !insight && <PanelSkeleton />}
             {isError && !insight && (
               <PanelStateMessage description={errorMessage(error)} onRetry={() => refetch()} />
@@ -87,9 +82,12 @@ export function BuildingPanel({ reportListSlot, reportDetailSlot, searchInputRef
                 <Disclaimer>기준일은 항목마다 달라요</Disclaimer>
               </>
             )}
-          </>
-        )}
-      </div>
+          </div>
+          {insight && reportCreateSlot && (
+            <div className="flex-shrink-0 border-t border-border p-4">{reportCreateSlot}</div>
+          )}
+        </>
+      )}
     </aside>
   );
 }

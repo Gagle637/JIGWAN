@@ -2,7 +2,6 @@ import { useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
-import { Button } from '@/components/ui/Button';
 import { FloatPanel } from '@/components/ui/FloatPanel';
 import { folderFilterExistsInTree } from '@/features/favorites/folderTree';
 import { useFoldersQuery } from '@/features/favorites/queries';
@@ -38,10 +37,10 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
 
   if (!isAuthenticated) {
     return (
-      <div className="absolute top-14 left-28 z-20">
+      <div className="relative z-20">
         <Link
           to={buildLoginPath(location)}
-          className="inline-block border border-border-strong bg-surface px-3 py-1.5 text-label text-foreground-muted hover:bg-surface-muted"
+          className="inline-flex h-11 items-center whitespace-nowrap border border-border-strong bg-surface px-4 text-label font-medium text-foreground hover:border-foreground"
         >
           내 건물
         </Link>
@@ -50,7 +49,7 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
   }
 
   return (
-    <div className="absolute top-14 left-28 z-20">
+    <div className="relative z-20">
       {isOpen && (
         <FloatPanel className="absolute top-full left-0 mt-2 max-h-[32rem] overflow-y-auto">
           <FolderTree tree={tree ?? []} />
@@ -66,14 +65,19 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
           )}
         </FloatPanel>
       )}
-      <Button
-        variant={isOpen ? 'primary' : 'ghost'}
-        size="sm"
-        className={cn(!isOpen && 'border border-border-strong bg-surface')}
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        className={cn(
+          'h-11 whitespace-nowrap border border-border-strong px-4 text-label font-medium',
+          isOpen
+            ? 'border-foreground bg-foreground text-surface'
+            : 'bg-surface text-foreground hover:border-foreground',
+        )}
         onClick={() => togglePanel('favorites')}
       >
         내 건물
-      </Button>
+      </button>
     </div>
   );
 }

@@ -11,6 +11,10 @@ function formatSeasonLabel(item: InsightGreenSeriesItem): string {
   return `${String(item.year).slice(-2)} ${seasonLabels[item.season]}`;
 }
 
+function isYearStart(series: InsightGreenSeriesItem[], index: number): boolean {
+  return index === 0 || series[index].year !== series[index - 1].year;
+}
+
 function parseYm(ym: string): { year: number; month: number } {
   const [year, month] = ym.split('-').map(Number);
   return { year, month };
@@ -30,10 +34,14 @@ function formatYmShortLabel(ym: string): string {
 export function buildGreenSeriesChartData(series: InsightGreenSeriesItem[]): {
   labels: string[];
   values: (number | null)[];
+  yearTicks: (string | null)[];
+  tooltipTitles: string[];
 } {
   return {
     labels: series.map(formatSeasonLabel),
     values: series.map((item) => item.ratio_pct),
+    yearTicks: series.map((item, index) => (isYearStart(series, index) ? String(item.year) : null)),
+    tooltipTitles: series.map((item) => `${item.year}년 ${seasonLabels[item.season]}`),
   };
 }
 

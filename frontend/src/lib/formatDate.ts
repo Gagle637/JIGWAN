@@ -35,3 +35,14 @@ export function formatSyncMeta(value: string | null, suffix = '동기화'): stri
   if (Number.isNaN(date.getTime())) return `${value} ${suffix}`;
   return `${date.getFullYear()}.${pad2(date.getMonth() + 1)}.${pad2(date.getDate())} ${suffix}`;
 }
+
+export function formatDateTime(value: string | null): string {
+  if (value === null) return emptyValue;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return emptyValue;
+  const hours24 = date.getHours();
+  const period = hours24 < 12 ? '오전' : '오후';
+  const hours12 = hours24 % 12 === 0 ? 12 : hours24 % 12;
+  return `${date.getFullYear()}.${pad2(date.getMonth() + 1)}.${pad2(date.getDate())} `
+    + `${period} ${pad2(hours12)}:${pad2(date.getMinutes())}`;
+}

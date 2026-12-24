@@ -62,7 +62,6 @@ export function PanelHead({ insight, radius, onRadiusChange }: PanelHeadProps) {
 
   return (
     <div>
-      <p className="text-label text-foreground-muted">선택한 건물</p>
       <h2 className="font-serif text-display text-foreground">
         {insight.building.name ?? insight.building.address ?? '선택한 건물'}
       </h2>

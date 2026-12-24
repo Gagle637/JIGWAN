@@ -13,7 +13,7 @@ interface GreenSeriesChartProps {
 const chartHeightPx = 160;
 
 export function GreenSeriesChart({ series }: GreenSeriesChartProps) {
-  const { labels, values } = buildGreenSeriesChartData(series);
+  const { labels, values, yearTicks, tooltipTitles } = buildGreenSeriesChartData(series);
   const lineColor = readThemeColor('--color-primary');
 
   return (
@@ -35,8 +35,14 @@ export function GreenSeriesChart({ series }: GreenSeriesChartProps) {
         options={{
           maintainAspectRatio: false,
           animation: false,
+          plugins: {
+            tooltip: { callbacks: { title: (items) => tooltipTitles[items[0].dataIndex] } },
+          },
           scales: {
-            x: { type: 'category', ticks: { maxRotation: 0, autoSkip: true, maxTicksLimit: 7 } },
+            x: {
+              type: 'category',
+              ticks: { maxRotation: 0, autoSkip: false, callback: (_value, index) => yearTicks[index] ?? '' },
+            },
             y: { type: 'linear', title: { display: true, text: '%' } },
           },
         }}

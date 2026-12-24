@@ -12,7 +12,7 @@ import { useAuthEmail } from '../useAuthSession';
 
 function deleteAccountErrorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
-  return '탈퇴하지 못했어요. 잠시 후 다시 시도해주세요.';
+  return '탈퇴하지 못했어요. 잠시 후 다시 시도해 주세요.';
 }
 
 export function MyPageContent() {

@@ -86,8 +86,8 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
 
         <div
           className={cn(
-            'flex flex-shrink-0 items-center gap-1 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
-            (isSelected || deleteConfirming) && 'opacity-100',
+            'hidden flex-shrink-0 items-center gap-1 group-hover:flex group-focus-within:flex',
+            (isSelected || deleteConfirming) && 'flex',
           )}
         >
           <button type="button" aria-label="이름 바꾸기" className={iconButtonClass} onClick={() => setIsEditingName(true)}>

@@ -2,7 +2,7 @@ import { EmptyValue } from '@/components/ui/EmptyValue';
 import { InfoSection } from '@/components/ui/InfoSection';
 import { formatArea, formatPercent, formatYears } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
-import { formatSyncMeta } from '@/lib/formatDate';
+import { formatDate, formatSyncMeta } from '@/lib/formatDate';
 import type { Insight } from '@/types/insight';
 
 import { MissingDataCard } from './MissingDataCard';
@@ -37,7 +37,7 @@ export function SpecCard({ insight }: SpecCardProps) {
         <dt className="text-label text-foreground-muted">사용승인일</dt>
         <dd className="text-right text-body tabular-nums">
           {spec.approval_date
-            ? `${spec.approval_date} (${formatYears(spec.age_years)})`
+            ? `${formatDate(spec.approval_date)} (${formatYears(spec.age_years)})`
             : <EmptyValue reason="건축물대장 미기재" />}
         </dd>
       </dl>

@@ -33,7 +33,7 @@ function greenFigure(insight: Insight): Figure {
     label: '녹지율',
     value: green.ratio_pct !== null ? green.ratio_pct.toFixed(1) : null,
     unit: '%',
-    note: `시·구 평균 대비 ${formatSignedPercentPoint(green.diff_pp)}`,
+    note: `시·구 ${formatSignedPercentPoint(green.diff_pp)}`,
     dateMeta: formatPeriodEndMeta(insight.as_of.satellite_period),
     emptyTitle: null,
   };
@@ -82,7 +82,7 @@ function crimeFigure(insight: Insight): Figure {
     label: '범죄 발생 밀도',
     value: String(crime.max_grad),
     unit: '/ 10',
-    note: '반경 안 최고 등급 · 최근 1년',
+    note: '반경 안 최고 등급',
     dateMeta: formatPeriodEndMeta(insight.as_of.crime_data_period),
     emptyTitle: null,
   };
@@ -103,7 +103,7 @@ function FigureCell({ figure }: { figure: Figure }) {
             <span className="flex items-end pb-1.5 text-body text-foreground-muted">{figure.emptyTitle}</span>
           )}
       <div className="flex h-full flex-col overflow-hidden text-label text-foreground-muted">
-        <span className="line-clamp-2 break-keep">{figure.note}</span>
+        <span className="truncate break-keep">{figure.note}</span>
         {figure.dateMeta && <span className="mt-auto text-caption">{figure.dateMeta}</span>}
       </div>
     </div>

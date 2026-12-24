@@ -65,7 +65,6 @@ def test_seed_map_layers_sets_max_zoom_15_for_sentinel_layers():
     assert green.max_zoom == 15
     assert "(10m 해상도)" in green.name
     assert before_after.max_zoom == 15
-    assert "(10m 해상도)" in before_after.name
 
 
 def test_seed_map_layers_defaults_radius_and_change_area_layers_to_visible():

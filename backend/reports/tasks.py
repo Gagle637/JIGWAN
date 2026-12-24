@@ -9,9 +9,9 @@ from .stale import fail_if_stale
 
 logger = logging.getLogger(__name__)
 
-VALIDATION_FAILED_MESSAGE = "형식에 맞는 리포트를 만들지 못했어요. 다시 시도해주세요."
-CONNECTION_FAILED_MESSAGE = "리포트 서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요."
-TIMEOUT_FAILED_MESSAGE = "응답이 너무 오래 걸려 중단됐어요. 잠시 후 다시 시도해주세요."
+VALIDATION_FAILED_MESSAGE = "형식에 맞는 리포트를 만들지 못했어요. 다시 시도해 주세요."
+CONNECTION_FAILED_MESSAGE = "리포트 서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요."
+TIMEOUT_FAILED_MESSAGE = "응답이 너무 오래 걸려 중단됐어요. 잠시 후 다시 시도해 주세요."
 
 
 def _save_failed_if_still_generating(report_id: int, user_message: str, detail: str) -> None:

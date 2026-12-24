@@ -1,4 +1,4 @@
-"""map_layer의 '범죄주의구간(전체)' 행을 찾는 작은 헬퍼(safety_sync가 타일 캐시를 비울 때 쓴다)."""
+"""map_layer의 '범죄 발생 밀도 등급' 행을 찾는 작은 헬퍼(safety_sync가 타일 캐시를 비울 때 쓴다)."""
 from layers.models import MapLayer
 
 CRIME_LAYER_SLUG = "crime_hotspot"

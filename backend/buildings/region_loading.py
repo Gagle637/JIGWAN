@@ -153,7 +153,7 @@ def load_regions(
         epsg = gdf.crs.to_epsg() if gdf.crs is not None else None
         if epsg is None:
             raise ValueError(
-                ".prj에서 좌표계(EPSG)를 못 읽었습니다 — --source-srid로 직접 지정해주세요."
+                ".prj에서 좌표계(EPSG)를 못 읽었습니다 — --source-srid로 직접 지정해 주세요."
             )
         resolved_srid = epsg
 
@@ -177,7 +177,7 @@ def load_regions(
     if not rows:
         raise ValueError(
             f"'{sido_prefix}'로 시작하는 {level} 행이 없습니다"
-            f"(코드 필드 '{code_field}' 값을 확인해주세요)."
+            f"(코드 필드 '{code_field}' 값을 확인해 주세요)."
         )
 
     result = sync_geotable(

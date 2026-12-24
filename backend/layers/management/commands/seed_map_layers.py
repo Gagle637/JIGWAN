@@ -104,7 +104,7 @@ LAYERS = [
     },
     {
         "slug": "change_area",
-        "name": "개발 변화 구역",
+        "name": "개발 징후 구역",
         "group": "개발",
         "kind": MapLayer.Kind.ANALYSIS,
         "order": 6,
@@ -122,7 +122,7 @@ LAYERS = [
     },
     {
         "slug": "before_after",
-        "name": "Before/After 위성 영상 (10m 해상도)",
+        "name": "위성 영상 비교(이전·이후)",
         "group": "개발",
         "kind": MapLayer.Kind.ANALYSIS,
         "order": 7,
@@ -150,7 +150,7 @@ LAYERS = [
     },
     {
         "slug": "crime_hotspot",
-        "name": "범죄주의구간(전체)",
+        "name": "범죄 발생 밀도 등급",
         "group": "안전",
         "kind": MapLayer.Kind.ANALYSIS,
         "order": 9,

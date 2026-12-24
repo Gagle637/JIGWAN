@@ -158,7 +158,7 @@ class ConfirmPasswordResetView(APIView):
             raise ValidationError({"token": [TOKEN_INVALID_MESSAGE]})
 
         if not new_password:
-            raise ValidationError({"new_password": ["새 비밀번호를 입력해주세요."]})
+            raise ValidationError({"new_password": ["새 비밀번호를 입력해 주세요."]})
         try:
             validate_password(new_password, user=user)
         except DjangoValidationError as exc:

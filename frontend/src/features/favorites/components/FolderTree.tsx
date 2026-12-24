@@ -21,7 +21,7 @@ export function FolderTree({ tree }: FolderTreeProps) {
       <button
         type="button"
         className={cn(
-          'block w-full px-2 py-1 text-left text-label',
+          'flex h-7 w-full items-center px-2 text-left text-label',
           selectedFolderFilter === 'all'
             ? 'bg-primary text-primary-foreground'
             : 'text-foreground hover:bg-surface-muted',
@@ -41,18 +41,20 @@ export function FolderTree({ tree }: FolderTreeProps) {
         <button
           type="button"
           className={cn(
-            'mt-1 block w-full px-2 py-1 text-left text-label',
+            'mt-1 flex h-7 w-full items-center gap-1 px-2 text-left text-label',
             selectedFolderFilter === 'unfiled'
               ? 'bg-primary text-primary-foreground'
               : 'text-foreground hover:bg-surface-muted',
           )}
           onClick={() => setSelectedFolderFilter('unfiled')}
         >
-          {unfiled.name} ({unfiled.building_count})
+          <span className="min-w-0 flex-1 truncate">{unfiled.name}</span>
+          <span className="flex-shrink-0 text-caption opacity-80">({unfiled.building_count})</span>
+          <span aria-hidden="true" className="h-6 w-6 flex-shrink-0" />
         </button>
       )}
 
-      <div className="mt-2">
+      <div className="mt-2 border-t border-border pt-1">
         <CreateFolderForm tree={tree} />
       </div>
     </div>

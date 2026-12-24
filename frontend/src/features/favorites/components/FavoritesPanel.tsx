@@ -40,7 +40,7 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
       <div className="relative z-20">
         <Link
           to={buildLoginPath(location)}
-          className="inline-flex h-11 items-center whitespace-nowrap border border-border-strong bg-surface px-3 text-label font-medium text-foreground hover:border-foreground"
+          className="inline-flex h-map-control items-center whitespace-nowrap border border-border-strong bg-surface px-3 text-label font-medium text-foreground hover:border-foreground"
         >
           내 건물
         </Link>
@@ -69,7 +69,7 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
         type="button"
         aria-expanded={isOpen}
         className={cn(
-          'h-11 whitespace-nowrap border border-border-strong px-3 text-label font-medium',
+          'h-map-control whitespace-nowrap border border-border-strong px-3 text-label font-medium',
           isOpen
             ? 'border-foreground bg-foreground text-surface'
             : 'bg-surface text-foreground hover:border-foreground',

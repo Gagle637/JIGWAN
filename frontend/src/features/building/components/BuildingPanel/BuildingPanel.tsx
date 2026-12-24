@@ -52,7 +52,7 @@ export function BuildingPanel({
 
   return (
     <aside
-      className="absolute top-4 right-4 bottom-4 z-40 flex flex-col border border-border-strong bg-surface"
+      className="absolute top-panel-inset right-panel-inset bottom-panel-inset z-40 flex flex-col border border-border-strong bg-surface"
       style={{ width: reportDetailSlot ? buildingPanelExpandedWidthCss : buildingPanelWidthCss }}
     >
       {reportDetailSlot || (

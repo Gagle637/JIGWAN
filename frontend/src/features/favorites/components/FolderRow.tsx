@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { faEye, faEyeSlash, faPalette, faPen, faRightLeft, faTrash } from '@fortawesome/free-solid-svg-icons';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import { faEllipsis, faEye, faEyeSlash, faPalette, faPen, faRightLeft, faTrash } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { ColorSwatchPicker } from '@/components/ui/ColorSwatchPicker';
+import { Menu } from '@/components/ui/Menu';
+import type { MenuItemConfig } from '@/components/ui/Menu';
 import { Confirm } from '@/components/ui/popup/Confirm';
 import { apiErrorMessage } from '@/features/favorites/apiErrorMessage';
 import { flattenFolderTree } from '@/features/favorites/folderTree';
@@ -17,8 +20,6 @@ interface FolderRowProps {
   depth: number;
   tree: FolderTreeNode[];
 }
-
-const iconButtonClass = 'p-1 text-foreground-muted hover:bg-surface-muted';
 
 export function FolderRow({ folder, depth, tree }: FolderRowProps) {
   const selectedFolderFilter = useFavoritesStore((state) => state.selectedFolderFilter);
@@ -35,6 +36,7 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
   const [isPickingColor, setIsPickingColor] = useState(false);
   const [isPickingParent, setIsPickingParent] = useState(false);
   const [deleteConfirming, setDeleteConfirming] = useState(false);
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null);
 
   const isSelected = selectedFolderFilter === folder.id;
   const error = updateMutation.error ?? deleteMutation.error;
@@ -48,14 +50,38 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
     setIsEditingName(false);
   }
 
+  function openMenuAtCursor(event: ReactMouseEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setMenuAnchor({ x: event.clientX, y: event.clientY });
+  }
+
+  function openMenuAtTrigger(event: ReactMouseEvent<HTMLButtonElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setMenuAnchor({ x: rect.left, y: rect.bottom });
+  }
+
+  const menuItems: MenuItemConfig[] = [
+    { key: 'rename', label: '이름 바꾸기', icon: faPen, onSelect: () => setIsEditingName(true) },
+    { key: 'color', label: '색 바꾸기', icon: faPalette, onSelect: () => setIsPickingColor(true) },
+    {
+      key: 'visibility',
+      label: folder.is_hidden ? '폴더 보이기' : '폴더 숨기기',
+      icon: folder.is_hidden ? faEyeSlash : faEye,
+      onSelect: () => updateMutation.mutate({ is_hidden: !folder.is_hidden }),
+    },
+    { key: 'move', label: '다른 폴더로 옮기기', icon: faRightLeft, onSelect: () => setIsPickingParent(true) },
+    { key: 'delete', label: '폴더 삭제', icon: faTrash, variant: 'danger', onSelect: () => setDeleteConfirming(true) },
+  ];
+
   return (
     <li>
       <div
         className={cn(
-          'group flex items-center gap-1 px-2 py-1',
+          'flex h-7 items-center gap-1 px-2',
           isSelected ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-surface-muted',
         )}
         style={{ paddingLeft: `${depth * 16 + 8}px` }}
+        onContextMenu={openMenuAtCursor}
       >
         {isEditingName
           ? (
@@ -84,44 +110,19 @@ export function FolderRow({ folder, depth, tree }: FolderRowProps) {
             )}
         <span className="flex-shrink-0 text-caption opacity-80">({folder.building_count})</span>
 
-        <div
-          className={cn(
-            'hidden flex-shrink-0 items-center gap-1 group-hover:flex group-focus-within:flex',
-            (isSelected || deleteConfirming) && 'flex',
-          )}
+        <button
+          type="button"
+          aria-label="폴더 메뉴 열기"
+          aria-haspopup="menu"
+          aria-expanded={menuAnchor !== null}
+          className="flex h-6 w-6 flex-shrink-0 items-center justify-center text-foreground-muted hover:bg-surface-muted"
+          onClick={openMenuAtTrigger}
         >
-          <button type="button" aria-label="이름 바꾸기" className={iconButtonClass} onClick={() => setIsEditingName(true)}>
-            <FontAwesomeIcon icon={faPen} className="h-3 w-3" />
-          </button>
-          <button type="button" aria-label="색 바꾸기" className={iconButtonClass} onClick={() => setIsPickingColor((prev) => !prev)}>
-            <FontAwesomeIcon icon={faPalette} className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label={folder.is_hidden ? '폴더 보이기' : '폴더 숨기기'}
-            className={iconButtonClass}
-            onClick={() => updateMutation.mutate({ is_hidden: !folder.is_hidden })}
-          >
-            <FontAwesomeIcon icon={folder.is_hidden ? faEyeSlash : faEye} className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="다른 폴더로 옮기기"
-            className={iconButtonClass}
-            onClick={() => setIsPickingParent((prev) => !prev)}
-          >
-            <FontAwesomeIcon icon={faRightLeft} className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            aria-label="폴더 삭제"
-            className={iconButtonClass}
-            onClick={() => setDeleteConfirming(true)}
-          >
-            <FontAwesomeIcon icon={faTrash} className="h-3 w-3" />
-          </button>
-        </div>
+          <FontAwesomeIcon icon={faEllipsis} className="h-3 w-3" />
+        </button>
       </div>
+
+      <Menu open={menuAnchor !== null} anchor={menuAnchor} items={menuItems} onClose={() => setMenuAnchor(null)} />
 
       <Confirm
         open={deleteConfirming}

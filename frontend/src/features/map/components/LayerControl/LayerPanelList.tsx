@@ -23,7 +23,7 @@ export function LayerPanelList() {
 
   return (
     <div className="w-full">
-      <h2 className="mb-2 text-title-sm font-serif">지도 레이어</h2>
+      <h2 className="mb-1 text-title-sm font-serif">지도 레이어</h2>
       {groups.map(([group, groupLayers]) => (
         <div key={group} className="mb-2 last:mb-0">
           <ul className="space-y-1">

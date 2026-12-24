@@ -130,7 +130,7 @@ export function BuildingSearch({ inputRef, isCompact = false }: BuildingSearchPr
           onChange={handleChange}
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
-          className="h-11 w-full border border-border-strong bg-surface px-3 pr-8 text-body text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className="h-map-control w-full border border-border-strong bg-surface px-3 pr-8 text-label text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
         />
         {inputValue.length > 0 && (
           <button

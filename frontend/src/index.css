@@ -78,7 +78,8 @@
 
   --spacing-map-control-inset: 16px;
   --spacing-panel-inset: 16px;
-  --height-panel-bar: 52px;
+  --height-panel-bar: 44px;
+  --height-map-control: 30px;
 
   --color-map-paper: var(--color-background);
   --color-map-radius-line: var(--color-foreground);

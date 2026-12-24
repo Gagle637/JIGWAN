@@ -37,7 +37,12 @@ export function CreateFolderForm({ tree }: CreateFolderFormProps) {
 
   if (!isOpen) {
     return (
-      <Button variant="ghost" size="sm" className="w-full" onClick={() => setIsOpen(true)}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="flex h-7 w-full items-center rounded-none px-2 text-left font-normal text-label"
+        onClick={() => setIsOpen(true)}
+      >
         <FontAwesomeIcon icon={faPlus} className="mr-1 h-3 w-3" />
         폴더 추가
       </Button>

@@ -4,7 +4,7 @@ import { GuestOnlyRoute } from '@/features/auth/GuestOnlyRoute';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { ForgotPasswordPage } from '@/pages/ForgotPasswordPage';
 import { LoginPage } from '@/pages/LoginPage';
-import { MapPage } from '@/pages/MapPage';
+import { MapPage } from '@/pages/MapPage/MapPage';
 import { MePage } from '@/pages/MePage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { SignupPage } from '@/pages/SignupPage';

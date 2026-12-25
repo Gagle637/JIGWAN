@@ -1,10 +1,13 @@
 import { formatSignedPercentPoint } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
+import { cn } from '@/lib/cn';
 import { formatPeriodEndMeta } from '@/lib/formatDate';
 import type { Insight } from '@/types/insight';
 
 interface KeyFiguresProps {
   insight: Insight;
+  size?: 'lg' | 'md';
+  peek?: boolean;
 }
 
 interface Figure {
@@ -87,13 +90,25 @@ function crimeFigure(insight: Insight): Figure {
   };
 }
 
-function FigureCell({ figure }: { figure: Figure }) {
+function FigureCell({ figure, size }: { figure: Figure; size: 'lg' | 'md' }) {
   return (
-    <div className="grid grid-rows-[18px_48px_54px] gap-2 px-4 py-6">
+    <div
+      className={cn(
+        'grid',
+        size === 'lg'
+          ? 'grid-rows-[18px_48px_54px] gap-2 px-4 py-6'
+          : 'grid-rows-[18px_36px_36px] gap-1.5 px-3 py-4 first:pl-5',
+      )}
+    >
       <span className="truncate text-label text-foreground-muted">{figure.label}</span>
       {figure.value !== null
         ? (
-            <span className="flex items-baseline gap-[3px] text-number-xl tabular-nums text-foreground">
+            <span
+              className={cn(
+                'flex items-baseline gap-[3px] tabular-nums text-foreground',
+                size === 'lg' ? 'text-number-xl' : 'text-number-md',
+              )}
+            >
               {figure.value}
               <span className="text-label font-medium text-foreground-muted">{figure.unit}</span>
             </span>
@@ -101,7 +116,12 @@ function FigureCell({ figure }: { figure: Figure }) {
         : (
             <span className="flex items-end pb-1.5 text-body text-foreground-muted">{figure.emptyTitle}</span>
           )}
-      <div className="flex h-full flex-col overflow-hidden text-label text-foreground-muted">
+      <div
+        className={cn(
+          'flex h-full flex-col overflow-hidden text-foreground-muted',
+          size === 'lg' ? 'text-label' : 'text-caption',
+        )}
+      >
         <span className="truncate break-keep">{figure.note}</span>
         {figure.dateMeta && <span className="mt-auto text-caption">{figure.dateMeta}</span>}
       </div>
@@ -109,18 +129,22 @@ function FigureCell({ figure }: { figure: Figure }) {
   );
 }
 
-export function KeyFigures({ insight }: KeyFiguresProps) {
+export function KeyFigures({ insight, size = 'lg', peek = false }: KeyFiguresProps) {
   const figures = [greenFigure(insight), changeFigure(insight), crimeFigure(insight)];
 
   return (
     <div
-      className="mt-10 -mx-4 grid grid-cols-3 border-t border-b border-border"
+      className={cn(
+        'grid grid-cols-3 border-t border-border',
+        size === 'lg' ? 'mt-10 -mx-4' : peek ? 'mt-3 -mx-5' : 'mt-5 -mx-5',
+        !peek && 'border-b',
+      )}
       role="list"
       aria-label={`반경 ${insight.radius_m}m 핵심 숫자`}
     >
       {figures.map((figure, index) => (
         <div key={figure.label} role="listitem" className={index > 0 ? 'border-l border-border' : undefined}>
-          <FigureCell figure={figure} />
+          <FigureCell figure={figure} size={size} />
         </div>
       ))}
     </div>

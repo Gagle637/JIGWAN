@@ -23,3 +23,12 @@ export function getPanPaddingWithPanel(): number[] {
 }
 
 export const panMaxZoomDefault = 17;
+
+// 1단계: 칩 줄이 없어 검색창(m-inset 12 + control-height 48 + m-inset 12)만 더한다.
+// 2단계에서 칩 줄 높이를 더한다.
+export const mobileTopInsetPx = 72;
+const mobileSideInsetPx = 16;
+
+export function getMobilePanPadding(sheetHeightPx: number, topInsetPx: number): number[] {
+  return [topInsetPx, mobileSideInsetPx, sheetHeightPx + mobileSideInsetPx, mobileSideInsetPx];
+}

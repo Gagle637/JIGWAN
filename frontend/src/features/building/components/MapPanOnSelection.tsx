@@ -6,7 +6,11 @@ import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
 import { useMapInstance } from '@/features/map/mapContext';
 
-export function MapPanOnSelection() {
+interface MapPanOnSelectionProps {
+  padding?: number[];
+}
+
+export function MapPanOnSelection({ padding }: MapPanOnSelectionProps) {
   const map = useMapInstance();
   const { buildingId, radius, wasSelectedByClick } = useBuildingSelection();
   const { data: insight } = useInsightQuery(buildingId, radius);
@@ -30,11 +34,11 @@ export function MapPanOnSelection() {
     });
     if (!geometry) return;
     map.getView().fit(geometry.getExtent(), {
-      padding: getPanPaddingWithPanel(),
+      padding: padding ?? getPanPaddingWithPanel(),
       maxZoom: panMaxZoomDefault,
       duration: 300,
     });
-  }, [map, insight, buildingId, wasSelectedByClick]);
+  }, [map, insight, buildingId, wasSelectedByClick, padding]);
 
   return null;
 }

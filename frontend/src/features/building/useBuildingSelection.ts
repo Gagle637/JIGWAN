@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 
 import { useSelectionOriginStore } from '@/stores/selectionOriginStore';
 import type { Radius } from '@/types/insight';
@@ -16,6 +16,7 @@ function parseBuildingId(value: string | null): number | null {
 
 export function useBuildingSelection() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const wasSelectedByClick = useSelectionOriginStore((state) => state.wasSelectedByClick);
   const setWasSelectedByClick = useSelectionOriginStore((state) => state.setWasSelectedByClick);
 
@@ -55,10 +56,12 @@ export function useBuildingSelection() {
           next.set('r', String(nextRadius));
           return next;
         },
-        { replace: true },
+        // state를 안 넘기면 react-router가 null로 덮어써, 모바일에서 시트를 전체로 편 채
+        // 반경을 바꾸면 location.state의 mobileSheetFull이 지워져 버린다 — 그대로 들고 간다.
+        { replace: true, state: location.state },
       );
     },
-    [setSearchParams],
+    [setSearchParams, location.state],
   );
 
   const clear = useCallback(() => {

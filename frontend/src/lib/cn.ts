@@ -14,12 +14,14 @@ const fontSizeTokens = [
   'title-sm',
   'number-xl',
   'number-lg',
+  'number-md',
   'body-lg',
   'body',
   'body-sm',
   'label',
   'button',
   'caption',
+  'notice-sm',
 ];
 
 const twMerge = extendTailwindMerge({

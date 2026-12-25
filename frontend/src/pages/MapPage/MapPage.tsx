@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
@@ -12,6 +12,7 @@ import { BuildingSearch } from '@/features/building/components/BuildingSearch';
 import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLayer';
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
+import { getMobilePanPadding, mobileTopInsetPx } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { FavoritesPanel } from '@/features/favorites/components/FavoritesPanel';
@@ -29,6 +30,9 @@ import { ReportGenerationTracker } from '@/features/report/components/ReportGene
 import { ReportList } from '@/features/report/components/ReportList/ReportList';
 import { useReportCreation } from '@/features/report/useReportCreation';
 import { useReportSelection } from '@/features/report/useReportSelection';
+import { useIsMobile } from '@/lib/useIsMobile';
+
+import { MobileMapOverlay } from './MobileMapOverlay';
 
 export function MapPage() {
   const { isError, refetch } = useLayersQuery();
@@ -39,6 +43,8 @@ export function MapPage() {
   const reportCreation = useReportCreation(buildingId, radius, isAuthenticated, openReport);
   const [, setSearchParams] = useSearchParams();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const isMobile = useIsMobile();
+  const [mobileSheetHeightPx, setMobileSheetHeightPx] = useState(0);
 
   function handleCloseBuildingPanel() {
     clear();
@@ -119,17 +125,34 @@ export function MapPage() {
       <MyBuildingsLayer />
       <BeforeAfterSwipeLayer />
       <BeforeAfterSwipeControl />
-      <MapPanOnSelection />
-      <BuildingPanel
-        reportListSlot={reportListSlot}
-        reportDetailSlot={reportDetailSlot}
-        searchInputRef={searchInputRef}
-      />
-      <div className="absolute top-map-control-inset left-map-control-inset z-30 flex items-start gap-2">
-        <BuildingSearch inputRef={searchInputRef} isCompact={reportId !== null} />
-        <LayerControl />
-        <FavoritesPanel onSelectBuilding={select} />
-      </div>
+      {isMobile
+        ? (
+            <MapPanOnSelection padding={getMobilePanPadding(mobileSheetHeightPx, mobileTopInsetPx)} />
+          )
+        : <MapPanOnSelection />}
+      {isMobile
+        ? (
+            <MobileMapOverlay
+              searchInputRef={searchInputRef}
+              reportListSlot={reportListSlot}
+              onSelectBuilding={select}
+              onSheetHeightChange={setMobileSheetHeightPx}
+            />
+          )
+        : (
+            <>
+              <BuildingPanel
+                reportListSlot={reportListSlot}
+                reportDetailSlot={reportDetailSlot}
+                searchInputRef={searchInputRef}
+              />
+              <div className="absolute top-map-control-inset left-map-control-inset z-30 flex items-start gap-2">
+                <BuildingSearch inputRef={searchInputRef} isCompact={reportId !== null} />
+                <LayerControl />
+                <FavoritesPanel onSelectBuilding={select} />
+              </div>
+            </>
+          )}
       <CrimeLegendOverlay currentCrimeGrade={insight?.crime?.near_grad ?? null} />
       <ReportGenerationTracker onOpen={handleOpenTrackedReport} />
       {isError && (

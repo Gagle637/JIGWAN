@@ -2,7 +2,6 @@
 @import "./styles/loader.css";
 @import "./styles/openlayers.css";
 @import "./styles/fonts.css";
-@import "./styles/progressBar.css";
 @import "./styles/skeleton.css";
 
 @theme {
@@ -99,6 +98,35 @@
   --dancheong-report: 24px;
   --dancheong-report-lift: 7px;
   --dancheong-report-tuck: 5px;
+
+  --spacing-m-inset: 12px;
+  --height-m-chip: 32px;
+  --size-m-map-btn: 52px;
+  --height-m-sheet-handle: 24px;
+  --height-m-sheet-peek: 224px;
+  --height-m-sheet-half: 50dvh;
+  --height-m-sheet-full: 100dvh;
+  --height-m-figure-note: 36px;
+
+  --text-number-md: 32px;
+  --text-number-md--line-height: 36px;
+  --text-number-md--font-weight: 500;
+  --text-number-md--letter-spacing: -0.02em;
+  --text-notice-sm: 11px;
+  --text-notice-sm--line-height: 15px;
+
+  --opacity-scrim: 0.32;
+
+  --spacing-panel-padding: 32px;
+  --size-state-icon: 64px;
+  --container-state-desc: 320px;
+}
+
+/* --theme 안에 두면 text-shadow-halo 클래스를 리터럴로 안 쓰는 한(지도 출처 표기는 OL이
+   그리는 DOM이라 className을 줄 수 없다) 빌드에서 통째로 빠진다 — theme 바깥에 그냥 선언 */
+:root {
+  --text-shadow-halo:
+    0 0 1px var(--color-surface), 0 0 2px var(--color-surface), 0 0 3px var(--color-surface);
 }
 
 @layer base {

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Tabs } from '@/components/ui/Tabs';
 import { mergeMark } from '@/features/building/mergeMark';
 import { useSaveMarkMutation } from '@/features/building/queries';
+import { cn } from '@/lib/cn';
 import { buildLoginPath } from '@/lib/loginRedirect';
 import type { Insight, Radius } from '@/types/insight';
 
@@ -14,6 +15,7 @@ interface PanelHeadProps {
   insight: Insight;
   radius: Radius;
   onRadiusChange: (radius: Radius) => void;
+  nameSize?: 'display' | 'title-lg';
 }
 
 const radiusTabs = [
@@ -57,19 +59,27 @@ function FavoriteButton({ insight }: { insight: Insight }) {
   );
 }
 
-export function PanelHead({ insight, radius, onRadiusChange }: PanelHeadProps) {
+export function PanelHeadDetails({ insight, radius, onRadiusChange }: PanelHeadProps) {
   const address = addressLine(insight);
 
   return (
-    <div>
-      <h2 className="font-serif text-display text-foreground">
-        {insight.building.name ?? insight.building.address ?? '선택한 건물'}
-      </h2>
+    <>
       {address && <p className="mt-2 text-body-sm text-foreground-muted">{address}</p>}
       <div className="mt-6 flex items-center justify-between">
         <Tabs items={radiusTabs} value={radius} onChange={onRadiusChange} aria-label="분석 반경" />
         <FavoriteButton insight={insight} />
       </div>
+    </>
+  );
+}
+
+export function PanelHead({ insight, radius, onRadiusChange, nameSize = 'display' }: PanelHeadProps) {
+  return (
+    <div>
+      <h2 className={cn('font-serif text-foreground', nameSize === 'display' ? 'text-display' : 'text-title-lg')}>
+        {insight.building.name ?? insight.building.address ?? '선택한 건물'}
+      </h2>
+      <PanelHeadDetails insight={insight} radius={radius} onRadiusChange={onRadiusChange} />
     </div>
   );
 }

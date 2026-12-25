@@ -25,9 +25,10 @@ function errorMessage(error: unknown): string {
 interface BuildingSearchProps {
   inputRef: RefObject<HTMLInputElement | null>;
   isCompact?: boolean;
+  fullWidth?: boolean;
 }
 
-export function BuildingSearch({ inputRef, isCompact = false }: BuildingSearchProps) {
+export function BuildingSearch({ inputRef, isCompact = false, fullWidth = false }: BuildingSearchProps) {
   const { select } = useBuildingSelection();
   const containerRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
@@ -115,7 +116,7 @@ export function BuildingSearch({ inputRef, isCompact = false }: BuildingSearchPr
   const activeOptionId = activeIndex !== null ? `${listboxId}-option-${activeIndex}` : undefined;
 
   return (
-    <div ref={containerRef} className={cn('relative z-30', isCompact ? 'w-64' : 'w-80')}>
+    <div ref={containerRef} className={cn('relative z-30', fullWidth ? 'w-full' : isCompact ? 'w-64' : 'w-80')}>
       <div className="relative">
         <input
           ref={inputRef}

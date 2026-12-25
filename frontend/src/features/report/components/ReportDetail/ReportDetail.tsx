@@ -105,7 +105,7 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
     return (
       <>
         <PanelBar onBack={onBack} backLabel="건물 정보" onClose={onClose} />
-        <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
+        <div className="flex-1 overflow-y-auto p-panel-padding">
           <p className="text-body-sm text-foreground-muted">리포트를 보려면 로그인이 필요해요.</p>
           <Link to={buildLoginPath(location)} className="mt-2 inline-block text-body-sm text-primary underline">
             로그인
@@ -119,7 +119,7 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
     return (
       <>
         <PanelBar onBack={onBack} backLabel="건물 정보" onClose={onClose} />
-        <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
+        <div className="flex-1 overflow-y-auto p-panel-padding">
           <p className="text-body-sm text-foreground-muted">불러오는 중...</p>
         </div>
       </>
@@ -131,7 +131,7 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
     return (
       <>
         <PanelBar onBack={onBack} backLabel="건물 정보" onClose={onClose} />
-        <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
+        <div className="flex-1 overflow-y-auto p-panel-padding">
           <p className="text-body-sm text-foreground-muted">
             {notFound ? '리포트를 찾을 수 없어요.' : '리포트를 불러올 수 없어요.'}
           </p>
@@ -149,7 +149,10 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
         deleteLabel="삭제"
         onClose={onClose}
       />
-      <div className="flex flex-1 flex-col overflow-y-auto px-10 pt-10 pb-8">
+      <div
+        className="flex flex-1 flex-col overflow-y-auto p-panel-padding"
+        aria-busy={detail.status === 'generating'}
+      >
         <Confirm
           open={deleteConfirming}
           onConfirm={() =>
@@ -174,33 +177,30 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
         <ReportHeader title={title} address={address} detail={detail} />
 
         {detail.status === 'generating' && (
-          <div className="mt-4">
-            <div className="jg-progress-bar-track h-0.5 w-full bg-surface-muted" aria-hidden="true">
-              <div className="jg-progress-bar-fill bg-primary" />
-            </div>
-            <p className="mt-2 text-body-sm text-foreground-muted">
-              생성 중... ({formatElapsed(now - new Date(detail.created_at).getTime())})
-            </p>
-            <p className="mt-1 text-caption text-foreground-muted">로컬 모델이라 몇 분 걸릴 수 있어요.</p>
-            <p className="mt-1 text-caption text-foreground-muted">목록으로 돌아가도 생성은 계속돼요.</p>
-          </div>
+          <StateMessage
+            variant="busy"
+            title="리포트를 쓰고 있어요"
+            description="로컬 모델이라 몇 분 걸릴 수 있어요. 목록으로 돌아가도 생성은 계속돼요."
+            elapsedLabel={`지난 시간 ${formatElapsed(now - new Date(detail.created_at).getTime())}`}
+            onBack={onBack}
+            backLabel="건물 정보로 돌아가기"
+          />
         )}
 
         {detail.status === 'failed' && (
-          <div className="flex flex-1 items-center py-12">
-            <div>
-              <StateMessage
-                title="리포트를 만들지 못했어요"
-                description={detail.error}
-                onRetry={handleRetry}
-                onBack={onBack}
-                backLabel="건물 정보로 돌아가기"
-              />
-              {retryMutation.isError && (
-                <p className="mt-2 text-label text-danger">{apiErrorMessage(retryMutation.error)}</p>
-              )}
-            </div>
-          </div>
+          <>
+            <StateMessage
+              variant="error"
+              title="리포트를 만들지 못했어요"
+              description={detail.error}
+              onRetry={handleRetry}
+              onBack={onBack}
+              backLabel="건물 정보로 돌아가기"
+            />
+            {retryMutation.isError && (
+              <p className="mt-2 text-center text-label text-danger">{apiErrorMessage(retryMutation.error)}</p>
+            )}
+          </>
         )}
 
         {detail.status === 'ready' && (

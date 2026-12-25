@@ -300,7 +300,7 @@ MVP는 대전 전역을 결과 하나로 저장하므로 기간당 보통 한 �
 
 `register_synced_at`은 건축물대장 동기화가 MVP 범위 밖이라 항상 `null`이다. `trades`는 매매만 집계하고(반경은 `radius`와 무관하게 500m 고정), 전월세는 저장만 한다. 기간은 직전 달까지 24개월(Asia/Seoul 기준)이고, 이번 달은 신고가 덜 들어와 뺀다. from\_ym·to\_ym에 그 기간을 담아 프론트가 날짜를 따로 계산하지 않게 한다.
 
-trade\_synced\_at은 index\_run 중 job이 trade\_sync(일배치) 또는 trade\_backfill(수동 백필)이고 성공한 실행 가운데 가장 늦게 끝난 시각이다. 백필도 늘 이번 달부터 거꾸로 채우므로 두 job의 끝난 시각은 같은 뜻이고, insight 캐시 키도 이 값을 쓴다. change.areas는 면적이 큰 상위 3개 구역(지도 표시용)이고, nearest\_distance\_m·nearest\_area\_m2는 반경 안 전체 구역 중 건물에서 가장 가까운 구역의 거리·면적이다(구역이 없으면 null). area\_count는 반경 안 개발 징후 구역 전체 개수다. as\_of.building\_source\_date는 건물 데이터(GIS건물통합정보) 원본 파일의 기준일(Building.source\_date)이고, 화면의 건물 스펙 단은 이 값을 '건물 데이터 YYYY.MM 기준'으로 보여 준다(건축물대장 동기화 시각인 register\_synced\_at과는 다른 값).
+trade\_synced\_at은 index\_run 중 job이 trade\_sync(일배치) 또는 trade\_backfill(수동 백필)이고 성공한 실행 가운데 가장 늦게 끝난 시각이다. 백필도 늘 이번 달부터 거꾸로 채우므로 두 job의 끝난 시각은 같은 뜻이고, insight 캐시 키도 이 값을 쓴다. change.areas는 면적이 큰 상위 3개 구역(지도 표시용)이고, nearest\_distance\_m·nearest\_area\_m2는 반경 안 전체 구역 중 건물에서 가장 가까운 구역의 거리·면적이다(구역이 없으면 null). area\_count는 반경 안 개발 징후 구역 전체 개수다. as\_of.building\_source\_date는 건물 데이터(GIS건물통합정보) 원본 파일의 기준일(Building.source\_date)이고, 화면의 건물 정보 단은 이 값을 '건물 데이터 YYYY.MM 기준'으로 보여 준다(건축물대장 동기화 시각인 register\_synced\_at과는 다른 값).
 
 `radius_geometry`는 계산에 쓴 반경 도형(건물 외곽선 기준 버퍼, EPSG:4326, 좌표 소수 6자리)이다. 프론트는 반경을 직접 그리지 않고 이 도형을 쓴다. 위성 결과가 없어도 항상 들어 있고, 리포트 입력에서는 뺀다(7-2).
 
@@ -539,7 +539,7 @@ v3에서는 모델이 `{{키 경로}}` 자리 표시가 들어간 문장을 내�
 
 | 항목 | 기본 템플릿 | 맞춤 리포트 |
 | --- | --- | --- |
-| 입력 | 반경 결과 JSON | 반경 결과 JSON 전체(녹지 시계열, 변화 구역, 실거래 월별 추이, 범죄 지표, 건물 스펙) + 사용자 프롬프트(500자 이내). LLM이 질문에 맞는 항목을 골라 해석 |
+| 입력 | 반경 결과 JSON | 반경 결과 JSON 전체(녹지 시계열, 변화 구역, 실거래 월별 추이, 범죄 지표, 건물 정보) + 사용자 프롬프트(500자 이내). LLM이 질문에 맞는 항목을 골라 해석 |
 | 출력 스키마 | 7-3(`summary_3lines`, `living_view`, `investment_view`, `risks`, `evidence`) | `title`(60자), `answer`(1,500자), `evidence[]`, `limitations[]` |
 | 버전 기록 | `template_version` | `prompt_version` + 프롬프트 원문 |
 | 없는 데이터를 물으면 | 해당 없음 | `limitations`에 ‘제공 데이터로 답할 수 없음’을 적고 추측하지 않음. (v5) 일부 주제만 없으면 있는 값으로 답하고 없는 주제만 ‘제공된 데이터에는 <주제> 정보가 없어요’로 적는다. ‘정보 없음’은 쓸 입력값이 하나도 없을 때만. 질문형 답변에는 조각 최소 1개 요구와 자동 보충을 적용하지 않는다 |

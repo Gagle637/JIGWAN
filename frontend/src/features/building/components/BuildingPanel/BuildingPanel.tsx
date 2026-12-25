@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from 'react';
 import { ApiError } from '@/api/fetch';
 import { Disclaimer } from '@/components/ui/Disclaimer';
 import { PanelBar } from '@/components/ui/PanelBar';
+import { StateMessage } from '@/components/ui/StateMessage';
 import { buildingPanelExpandedWidthCss, buildingPanelWidthCss } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
@@ -14,7 +15,6 @@ import { KeyFigures } from './KeyFigures';
 import { MyMarkCard } from './MyMarkCard';
 import { PanelHead } from './PanelHead';
 import { PanelSkeleton } from './PanelSkeleton';
-import { PanelStateMessage } from './PanelStateMessage';
 import { SpecCard } from './SpecCard';
 import { TradesCard } from './TradesCard';
 
@@ -30,6 +30,10 @@ function errorMessage(error: unknown): string {
     if (error.code === 'RATE_LIMITED') return '요청이 많아요. 잠시 후 다시 시도해 주세요.';
   }
   return '건물 정보를 불러올 수 없어요.';
+}
+
+function isRetryable(error: unknown): boolean {
+  return !(error instanceof ApiError && error.code === 'BUILDING_NOT_FOUND');
 }
 
 export function BuildingPanel({
@@ -61,7 +65,11 @@ export function BuildingPanel({
           <div className="flex-1 overflow-y-auto px-10 pt-10 pb-8">
             {isPending && !insight && <PanelSkeleton />}
             {isError && !insight && (
-              <PanelStateMessage description={errorMessage(error)} onRetry={() => refetch()} />
+              <StateMessage
+                title="정보를 불러오지 못했어요"
+                description={errorMessage(error)}
+                onRetry={isRetryable(error) ? () => refetch() : undefined}
+              />
             )}
             {insight && (
               <>

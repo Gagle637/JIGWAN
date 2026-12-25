@@ -7,7 +7,8 @@
         "satellite_period": "2026-06-01/2026-08-31",
         "trade_synced_at": "2026-10-16T04:12:00+09:00",
         "register_synced_at": null,
-        "crime_data_period": "2023-07/2024-06"
+        "crime_data_period": "2023-07/2024-06",
+        "building_source_date": "2026-10-06"
       },
       "green": {
         "ratio_pct": 23.4,
@@ -23,7 +24,10 @@
       },
       "change": {
         "total_area_m2": 0.0,
+        "area_count": 0,
         "areas": [],
+        "nearest_distance_m": null,
+        "nearest_area_m2": null,
         "tiles": {"after": "/tiles/{z}/{x}/{y}?url=demo", "before": {"1y": "/tiles/{z}/{x}/{y}?url=demo"}, "default_compare": "1y"}
       },
       "spec": {
@@ -85,7 +89,8 @@
         "satellite_period": "2026-06-01/2026-08-31",
         "trade_synced_at": "2026-10-16T04:12:00+09:00",
         "register_synced_at": null,
-        "crime_data_period": "2023-07/2024-06"
+        "crime_data_period": "2023-07/2024-06",
+        "building_source_date": "2026-10-06"
       },
       "green": {
         "ratio_pct": 14.2,
@@ -101,10 +106,13 @@
       },
       "change": {
         "total_area_m2": 41200.0,
+        "area_count": 2,
         "areas": [
           {"id": 551, "area_m2": 18300.0, "distance_m": 320.0, "period": "1y", "geometry": {"type": "Polygon", "coordinates": []}},
           {"id": 552, "area_m2": 9800.0, "distance_m": 410.0, "period": "2y", "geometry": {"type": "Polygon", "coordinates": []}}
         ],
+        "nearest_distance_m": 320.0,
+        "nearest_area_m2": 18300.0,
         "tiles": {"after": "/tiles/{z}/{x}/{y}?url=demo", "before": {"1y": "/tiles/{z}/{x}/{y}?url=demo", "2y": "/tiles/{z}/{x}/{y}?url=demo"}, "default_compare": "1y"}
       },
       "spec": {
@@ -170,7 +178,8 @@
         "satellite_period": "2026-06-01/2026-08-31",
         "trade_synced_at": "2026-10-16T04:12:00+09:00",
         "register_synced_at": null,
-        "crime_data_period": "2023-07/2024-06"
+        "crime_data_period": "2023-07/2024-06",
+        "building_source_date": "2026-10-06"
       },
       "green": {
         "ratio_pct": 19.0,
@@ -183,7 +192,10 @@
       },
       "change": {
         "total_area_m2": 0.0,
+        "area_count": 0,
         "areas": [],
+        "nearest_distance_m": null,
+        "nearest_area_m2": null,
         "tiles": {"after": "/tiles/{z}/{x}/{y}?url=demo", "before": {}, "default_compare": null}
       },
       "spec": {
@@ -239,7 +251,8 @@
         "satellite_period": "2026-06-01/2026-08-31",
         "trade_synced_at": "2026-10-16T04:12:00+09:00",
         "register_synced_at": null,
-        "crime_data_period": null
+        "crime_data_period": null,
+        "building_source_date": "2026-10-06"
       },
       "green": {
         "ratio_pct": 11.0,
@@ -297,7 +310,8 @@
         "satellite_period": null,
         "trade_synced_at": "2026-10-16T04:12:00+09:00",
         "register_synced_at": null,
-        "crime_data_period": "2023-07/2024-06"
+        "crime_data_period": "2023-07/2024-06",
+        "building_source_date": "2026-10-06"
       },
       "green": null,
       "change": null,

@@ -7,15 +7,16 @@ import { FootnoteRef } from './FootnoteRef';
 interface CustomReportViewProps {
   result: CustomReportResult;
   dataAsOf: ReportDataAsOf;
+  userPrompt: string;
 }
 
-export function CustomReportView({ result, dataAsOf }: CustomReportViewProps) {
+export function CustomReportView({ result, dataAsOf, userPrompt }: CustomReportViewProps) {
   const { numberFor, footnotes } = buildFootnotes([result.evidence], dataAsOf);
 
   return (
     <div>
       <section>
-        <h4 className="mt-10 mb-3 font-serif text-title-md text-foreground">{result.title}</h4>
+        <h4 className="mt-10 mb-3 line-clamp-2 font-serif text-title-md text-foreground">{userPrompt}</h4>
         <p className="whitespace-pre-line text-body-lg text-foreground">
           {result.answer}
           <FootnoteRef number={numberFor(0)} />

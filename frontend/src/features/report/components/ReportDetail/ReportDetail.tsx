@@ -207,7 +207,13 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
           <div>
             {detail.report_type === 'template'
               ? <TemplateReportView result={detail.result} dataAsOf={detail.data_as_of} />
-              : <CustomReportView result={detail.result} dataAsOf={detail.data_as_of} />}
+              : (
+                  <CustomReportView
+                    result={detail.result}
+                    dataAsOf={detail.data_as_of}
+                    userPrompt={detail.user_prompt ?? ''}
+                  />
+                )}
 
             <details className="group mt-8 border-t border-border">
               <summary className="flex cursor-pointer list-none items-center gap-2 py-4 text-label font-medium text-foreground-muted [&::-webkit-details-marker]:hidden">

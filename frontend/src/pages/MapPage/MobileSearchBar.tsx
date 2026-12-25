@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { CSSProperties, RefObject } from 'react';
 import { faUser } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link, useLocation } from 'react-router-dom';
@@ -13,6 +13,15 @@ interface MobileSearchBarProps {
   searchInputRef: RefObject<HTMLInputElement | null>;
 }
 
+const searchResultsClassName = 'absolute -inset-x-px top-full mt-1 w-auto overflow-y-auto p-2';
+// 검색 바(m-inset + control-height) 아래로 내려온 만큼을 100dvh에서 빼고, 시트가 떠 있으면
+// 그 위 가장자리(--m-sheet-offset)를, 없으면 최소 m-inset을 바닥 여백으로 남긴다 — 그 값과
+// 50dvh 중 작은 쪽으로 제한해 결과가 많아도 화면을 거의 다 덮지 않게 한다.
+const searchResultsStyle: CSSProperties = {
+  maxHeight:
+    'min(50dvh, calc(100dvh - var(--spacing-m-inset) - var(--spacing-control-height) - 4px - max(var(--m-sheet-offset, 0px), var(--spacing-m-inset))))',
+};
+
 export function MobileSearchBar({ searchInputRef }: MobileSearchBarProps) {
   const location = useLocation();
   const isAuthenticated = useIsAuthenticated();
@@ -26,7 +35,7 @@ export function MobileSearchBar({ searchInputRef }: MobileSearchBarProps) {
   }
 
   return (
-    <div className="flex h-control-height items-center border border-border-strong bg-surface">
+    <div className="relative flex h-control-height items-center border border-border-strong bg-surface">
       <Link
         to="/"
         aria-label="지관 처음 화면"
@@ -37,7 +46,12 @@ export function MobileSearchBar({ searchInputRef }: MobileSearchBarProps) {
       >
         <img src={sealHeader} alt="" className="size-seal-min" />
       </Link>
-      <BuildingSearch inputRef={searchInputRef} fullWidth />
+      <BuildingSearch
+        inputRef={searchInputRef}
+        fullWidth
+        resultsClassName={searchResultsClassName}
+        resultsStyle={searchResultsStyle}
+      />
       <Link
         to={isAuthenticated ? '/me' : buildLoginPath(location)}
         aria-label={isAuthenticated ? '마이페이지' : '로그인'}

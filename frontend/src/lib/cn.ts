@@ -24,8 +24,32 @@ const fontSizeTokens = [
   'notice-sm',
 ];
 
+// index.css @theme의 --width-*·--height-*·--size-*·--spacing-* 커스텀 크기 토큰 이름.
+// tailwind-merge의 w/h/size(및 p·m·gap·inset 등) 그룹은 자체 width/height/size 테마 키가
+// 없고 전부 spacing만 봐서, 여기 없으면 같은 성격의 다른 클래스(w-auto 등)와 병합되지 않고
+// CSS 소스 순서로 승부가 갈린다.
+const sizeTokens = [
+  'float-panel',
+  'map-control-inset',
+  'panel-inset',
+  'panel-bar',
+  'map-control',
+  'm-inset',
+  'control-height',
+  'seal-min',
+  'm-chip',
+  'm-map-btn',
+  'm-sheet-handle',
+  'm-figure-note',
+  'panel-padding',
+  'state-icon',
+];
+
+// max-w-*는 container 테마 키도 보므로(--container-* 네임스페이스), 거기로 등록.
+const containerTokens = ['state-desc'];
+
 const twMerge = extendTailwindMerge({
-  extend: { theme: { text: fontSizeTokens } },
+  extend: { theme: { text: fontSizeTokens, spacing: sizeTokens, container: containerTokens } },
 });
 
 export function cn(...inputs: ClassValue[]): string {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ChangeEvent, KeyboardEvent, RefObject } from 'react';
+import type { ChangeEvent, CSSProperties, KeyboardEvent, RefObject } from 'react';
 
 import { ApiError } from '@/api/fetch';
 import { FloatPanel } from '@/components/ui/FloatPanel';
@@ -26,9 +26,19 @@ interface BuildingSearchProps {
   inputRef: RefObject<HTMLInputElement | null>;
   isCompact?: boolean;
   fullWidth?: boolean;
+  // 있으면 결과 목록을 보통 흐름이 아니라 가장 가까운 position 조상 기준 absolute로 띄운다 —
+  // 그 조상을 정하는 건 호출하는 쪽의 몫이라 여기서 레이아웃을 모른다.
+  resultsClassName?: string;
+  resultsStyle?: CSSProperties;
 }
 
-export function BuildingSearch({ inputRef, isCompact = false, fullWidth = false }: BuildingSearchProps) {
+export function BuildingSearch({
+  inputRef,
+  isCompact = false,
+  fullWidth = false,
+  resultsClassName,
+  resultsStyle,
+}: BuildingSearchProps) {
   const { select } = useBuildingSelection();
   const containerRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
@@ -116,7 +126,14 @@ export function BuildingSearch({ inputRef, isCompact = false, fullWidth = false 
   const activeOptionId = activeIndex !== null ? `${listboxId}-option-${activeIndex}` : undefined;
 
   return (
-    <div ref={containerRef} className={cn('relative z-30', fullWidth ? 'w-full' : isCompact ? 'w-64' : 'w-80')}>
+    <div
+      ref={containerRef}
+      className={cn(
+        'z-30',
+        resultsClassName === undefined && 'relative',
+        fullWidth ? 'w-full' : isCompact ? 'w-64' : 'w-80',
+      )}
+    >
       <div className="relative">
         <input
           ref={inputRef}
@@ -151,7 +168,10 @@ export function BuildingSearch({ inputRef, isCompact = false, fullWidth = false 
         )}
       </div>
       {isListVisible && (
-        <FloatPanel className="mt-1 w-full max-h-72 overflow-y-auto p-2">
+        <FloatPanel
+          className={resultsClassName ?? 'mt-1 w-full max-h-72 overflow-y-auto p-2'}
+          style={resultsStyle}
+        >
           <ul id={listboxId} role="listbox">
             {isFetching && <li className="px-2 py-1.5 text-label text-foreground-muted">검색 중...</li>}
             {!isFetching && isError && (

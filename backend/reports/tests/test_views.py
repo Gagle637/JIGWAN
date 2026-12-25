@@ -312,7 +312,52 @@ def test_get_report_detail_ready_includes_result_and_data_as_of():
 
     assert body["status"] == "ready"
     assert body["data_as_of"]["satellite_period"] == "2026-06-01/2026-08-31"
+    # 예전 리포트의 input_snapshot엔 crime_data_period·trades.from_ym·to_ym·
+    # building_source_date가 없다 — 각주가 깨지지 않게 None으로 빠져야 한다.
+    assert body["data_as_of"]["crime_data_period"] is None
+    assert body["data_as_of"]["trades_from_ym"] is None
+    assert body["data_as_of"]["trades_to_ym"] is None
+    assert body["data_as_of"]["building_source_date"] is None
     assert body["result"]["living_view"] == "x"
+
+
+def test_get_report_detail_data_as_of_includes_crime_trades_and_building_source_date():
+    user = _make_user()
+    building = _make_building(building_key="RVBAS", gis_bldg_id="RVBAS", pnu="3011010300101530049")
+    report = Report.objects.create(
+        user=user,
+        building=building,
+        radius_m=500,
+        report_type=Report.ReportType.TEMPLATE,
+        template_version="v5",
+        input_snapshot={
+            "as_of": {
+                "satellite_period": "2026-06-01/2026-08-31",
+                "trade_synced_at": "2026-10-16T04:12:00+09:00",
+                "crime_data_period": "2025-01/2025-12",
+                "building_source_date": "2026-10-06",
+            },
+            "trades": {"from_ym": "2024-12", "to_ym": "2026-11"},
+        },
+        model="gpt-oss-20b",
+        payload={
+            "summary_3lines": ["a", "b", "c"],
+            "living_view": "x",
+            "investment_view": "y",
+            "risks": [],
+            "evidence": [],
+        },
+        status=Report.Status.READY,
+    )
+    client = _authed(user)
+
+    response = client.get(f"/api/reports/{report.id}")
+    body = response.json()
+
+    assert body["data_as_of"]["crime_data_period"] == "2025-01/2025-12"
+    assert body["data_as_of"]["trades_from_ym"] == "2024-12"
+    assert body["data_as_of"]["trades_to_ym"] == "2026-11"
+    assert body["data_as_of"]["building_source_date"] == "2026-10-06"
 
 
 def test_get_report_detail_v3_result_excludes_raw_template():

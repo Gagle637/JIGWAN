@@ -38,6 +38,10 @@ export interface CustomReportResult {
 export interface ReportDataAsOf {
   satellite_period: string | null;
   trade_synced_at: string | null;
+  crime_data_period: string | null;
+  trades_from_ym: string | null;
+  trades_to_ym: string | null;
+  building_source_date: string | null;
 }
 
 interface ReportDetailCommon {

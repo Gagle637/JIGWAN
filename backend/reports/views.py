@@ -74,12 +74,17 @@ def _serialize_detail(report: Report) -> dict:
     }
     if report.status == Report.Status.READY:
         as_of = report.input_snapshot.get("as_of") or {}
+        trades = report.input_snapshot.get("trades") or {}
         body["model"] = report.model
         body["template_version"] = report.template_version
         body["prompt_version"] = report.prompt_version
         body["data_as_of"] = {
             "satellite_period": as_of.get("satellite_period"),
             "trade_synced_at": as_of.get("trade_synced_at"),
+            "crime_data_period": as_of.get("crime_data_period"),
+            "trades_from_ym": trades.get("from_ym"),
+            "trades_to_ym": trades.get("to_ym"),
+            "building_source_date": as_of.get("building_source_date"),
         }
         body["result"] = _result_for(report)
     elif report.status == Report.Status.FAILED:

@@ -1,15 +1,16 @@
 import { buildFootnotes } from '@/features/report/buildFootnotes';
-import type { CustomReportResult } from '@/types/report';
+import type { CustomReportResult, ReportDataAsOf } from '@/types/report';
 
 import { FootnoteList } from './FootnoteList';
 import { FootnoteRef } from './FootnoteRef';
 
 interface CustomReportViewProps {
   result: CustomReportResult;
+  dataAsOf: ReportDataAsOf;
 }
 
-export function CustomReportView({ result }: CustomReportViewProps) {
-  const { numberFor, footnotes } = buildFootnotes([result.evidence]);
+export function CustomReportView({ result, dataAsOf }: CustomReportViewProps) {
+  const { numberFor, footnotes } = buildFootnotes([result.evidence], dataAsOf);
 
   return (
     <div>

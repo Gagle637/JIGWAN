@@ -1,25 +1,26 @@
 import { buildFootnotes } from '@/features/report/buildFootnotes';
-import type { TemplateReportResult } from '@/types/report';
+import type { ReportDataAsOf, TemplateReportResult } from '@/types/report';
 
 import { FootnoteList } from './FootnoteList';
 import { FootnoteRef } from './FootnoteRef';
 
 interface TemplateReportViewProps {
   result: TemplateReportResult;
+  dataAsOf: ReportDataAsOf;
 }
 
 function evidenceFor(result: TemplateReportResult, section: string, index: number) {
   return result.evidence.filter((item) => item.section === section && item.index === index);
 }
 
-export function TemplateReportView({ result }: TemplateReportViewProps) {
+export function TemplateReportView({ result, dataAsOf }: TemplateReportViewProps) {
   const groups = [
     ...result.summary_3lines.map((_, index) => evidenceFor(result, 'summary', index)),
     ...(result.living_view ? [evidenceFor(result, 'living', 0)] : []),
     ...(result.investment_view ? [evidenceFor(result, 'investment', 0)] : []),
     ...result.risks.map((_, index) => evidenceFor(result, 'risks', index)),
   ];
-  const { numberFor, footnotes } = buildFootnotes(groups);
+  const { numberFor, footnotes } = buildFootnotes(groups, dataAsOf);
   let groupIndex = 0;
 
   return (

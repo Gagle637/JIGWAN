@@ -19,7 +19,7 @@ export function RootLayout() {
   const hideHeader = isMobile && location.pathname === '/';
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className="flex h-dvh flex-col">
       {!hideHeader && (
         <header className="relative z-40">
           <div className="flex h-[60px] items-center justify-between bg-surface px-5">

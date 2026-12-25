@@ -8,9 +8,10 @@ import { useMapInstance } from '@/features/map/mapContext';
 
 interface MapPanOnSelectionProps {
   padding?: number[];
+  suspendRefit?: boolean;
 }
 
-export function MapPanOnSelection({ padding }: MapPanOnSelectionProps) {
+export function MapPanOnSelection({ padding, suspendRefit = false }: MapPanOnSelectionProps) {
   const map = useMapInstance();
   const { buildingId, radius, wasSelectedByClick } = useBuildingSelection();
   const { data: insight } = useInsightQuery(buildingId, radius);
@@ -24,9 +25,13 @@ export function MapPanOnSelection({ padding }: MapPanOnSelectionProps) {
 
   useEffect(() => {
     if (!map || !insight || buildingId === null) return;
-    if (pannedBuildingIdRef.current === buildingId) return;
-    pannedBuildingIdRef.current = buildingId;
-    if (wasSelectedByClick) return;
+    const isNewSelection = pannedBuildingIdRef.current !== buildingId;
+    if (isNewSelection) {
+      pannedBuildingIdRef.current = buildingId;
+      if (wasSelectedByClick) return;
+    } else if (suspendRefit) {
+      return;
+    }
 
     const geometry = geoJsonFormat.readGeometry(insight.radius_geometry, {
       dataProjection: 'EPSG:4326',
@@ -38,7 +43,7 @@ export function MapPanOnSelection({ padding }: MapPanOnSelectionProps) {
       maxZoom: panMaxZoomDefault,
       duration: 300,
     });
-  }, [map, insight, buildingId, wasSelectedByClick, padding]);
+  }, [map, insight, buildingId, wasSelectedByClick, padding, suspendRefit]);
 
   return null;
 }

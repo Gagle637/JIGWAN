@@ -1,7 +1,15 @@
 .ol-attribution {
   right: auto;
   left: 0.5em;
+  bottom: calc(0.5em + var(--m-sheet-offset, 0px));
   border: 0;
+}
+
+.ol-attribution.ol-uncollapsible {
+  right: auto;
+  left: 0.5em;
+  bottom: calc(0.5em + var(--m-sheet-offset, 0px));
+  border-radius: 0;
 }
 
 .ol-attribution:not(.ol-collapsed) {

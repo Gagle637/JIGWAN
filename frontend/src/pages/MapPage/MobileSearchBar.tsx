@@ -1,4 +1,6 @@
 import type { RefObject } from 'react';
+import { faUser } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link, useLocation } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
@@ -15,15 +17,15 @@ export function MobileSearchBar({ searchInputRef }: MobileSearchBarProps) {
   const isAuthenticated = useIsAuthenticated();
 
   return (
-    <div className="flex h-control-height items-center gap-2">
-      <img src={sealHeader} alt="지관" className="h-8 w-auto flex-none" />
+    <div className="flex h-control-height items-center border border-border-strong bg-surface">
+      <img src={sealHeader} alt="지관" className="ml-[7px] mr-1.5 size-seal-min flex-none" />
       <BuildingSearch inputRef={searchInputRef} fullWidth />
       <Link
         to={isAuthenticated ? '/me' : buildLoginPath(location)}
         aria-label={isAuthenticated ? '마이페이지' : '로그인'}
-        className="grid h-12 w-12 flex-none place-content-center border border-border-strong bg-surface text-label font-medium text-foreground-muted hover:text-foreground"
+        className="grid h-full w-control-height flex-none place-content-center border-l border-border text-foreground"
       >
-        {isAuthenticated ? '내' : '로그인'}
+        <FontAwesomeIcon icon={faUser} className="h-[18px] w-[18px]" aria-hidden="true" />
       </Link>
     </div>
   );

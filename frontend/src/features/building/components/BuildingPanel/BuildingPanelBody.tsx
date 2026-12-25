@@ -10,7 +10,7 @@ import { CrimeCard } from './CrimeCard';
 import { GreenCard } from './GreenCard';
 import { KeyFigures } from './KeyFigures';
 import { MyMarkCard } from './MyMarkCard';
-import { PanelHead } from './PanelHead';
+import { PanelHead, PanelHeadDetails } from './PanelHead';
 import { PanelSkeleton } from './PanelSkeleton';
 import { SpecCard } from './SpecCard';
 import { TradesCard } from './TradesCard';
@@ -27,6 +27,7 @@ interface BuildingPanelBodyProps {
   reportListSlot: ReactNode;
   keyFiguresSize?: 'lg' | 'md';
   compact?: boolean;
+  hideName?: boolean;
 }
 
 function errorMessage(error: unknown): string {
@@ -53,6 +54,7 @@ export function BuildingPanelBody({
   reportListSlot,
   keyFiguresSize = 'lg',
   compact = false,
+  hideName = false,
 }: BuildingPanelBodyProps) {
   return (
     <>
@@ -68,7 +70,9 @@ export function BuildingPanelBody({
       )}
       {insight && (
         <>
-          <PanelHead insight={insight} radius={radius} onRadiusChange={onRadiusChange} />
+          {hideName
+            ? <PanelHeadDetails insight={insight} radius={radius} onRadiusChange={onRadiusChange} />
+            : <PanelHead insight={insight} radius={radius} onRadiusChange={onRadiusChange} />}
           {isFetching && !isPending && (
             <p className="mt-2 text-label text-foreground-muted">갱신 중...</p>
           )}

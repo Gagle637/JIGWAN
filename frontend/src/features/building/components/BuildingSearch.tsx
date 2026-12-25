@@ -131,7 +131,12 @@ export function BuildingSearch({ inputRef, isCompact = false, fullWidth = false 
           onChange={handleChange}
           onFocus={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
-          className="h-map-control w-full border border-border-strong bg-surface px-3 pr-8 text-label text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+          className={cn(
+            'w-full pr-8 text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+            fullWidth
+              ? 'h-full border-0 bg-transparent pl-1 text-[15px] leading-5'
+              : 'h-map-control border border-border-strong bg-surface px-3 text-label',
+          )}
         />
         {inputValue.length > 0 && (
           <button

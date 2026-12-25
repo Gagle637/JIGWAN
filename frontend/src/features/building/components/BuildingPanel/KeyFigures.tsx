@@ -7,7 +7,6 @@ import type { Insight } from '@/types/insight';
 interface KeyFiguresProps {
   insight: Insight;
   size?: 'lg' | 'md';
-  peek?: boolean;
 }
 
 interface Figure {
@@ -129,15 +128,14 @@ function FigureCell({ figure, size }: { figure: Figure; size: 'lg' | 'md' }) {
   );
 }
 
-export function KeyFigures({ insight, size = 'lg', peek = false }: KeyFiguresProps) {
+export function KeyFigures({ insight, size = 'lg' }: KeyFiguresProps) {
   const figures = [greenFigure(insight), changeFigure(insight), crimeFigure(insight)];
 
   return (
     <div
       className={cn(
-        'grid grid-cols-3 border-t border-border',
-        size === 'lg' ? 'mt-10 -mx-4' : peek ? 'mt-3 -mx-5' : 'mt-5 -mx-5',
-        !peek && 'border-b',
+        'grid grid-cols-3 border-t border-b border-border',
+        size === 'lg' ? 'mt-10 -mx-4' : 'mt-5 -mx-5',
       )}
       role="list"
       aria-label={`반경 ${insight.radius_m}m 핵심 숫자`}

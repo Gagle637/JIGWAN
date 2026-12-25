@@ -1,26 +1,24 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/cn';
 
-import { useSheetDrag } from './useSheetDrag';
+import { useSwipeGesture } from './useSwipeGesture';
+import type { SwipeDirection } from './useSwipeGesture';
 
-export type SheetSnapPoint = 'peek' | 'half' | 'full';
+export type SheetSnapPoint = 'half' | 'full';
 
 interface BottomSheetProps {
   snapPoint: SheetSnapPoint;
   onSnapPointChange: (point: SheetSnapPoint) => void;
   onClose: () => void;
+  closeRequested?: boolean;
   onHeightChange?: (heightPx: number) => void;
-  headerSlot?: ReactNode;
+  headerSlot: ReactNode;
   children: ReactNode;
 }
 
-const snapOrder: SheetSnapPoint[] = ['peek', 'half', 'full'];
-const snapLabel: Record<SheetSnapPoint, string> = { peek: '살짝 보임', half: '절반', full: '전체' };
-const peekCloseThresholdPx = 112;
-const velocityThresholdPxPerMs = 0.5;
-const settleFractionThreshold = 0.25;
+const closeAnimationMs = 240;
 
 function usePrefersReducedMotion(): boolean {
   const [prefers, setPrefers] = useState(
@@ -35,10 +33,19 @@ function usePrefersReducedMotion(): boolean {
   return prefers;
 }
 
+function visibleHeightPx(point: SheetSnapPoint, viewportHeightPx: number): number {
+  return point === 'half' ? viewportHeightPx * 0.5 : viewportHeightPx;
+}
+
+function stepOffsetPx(point: SheetSnapPoint, viewportHeightPx: number): number {
+  return Math.max(0, viewportHeightPx - visibleHeightPx(point, viewportHeightPx));
+}
+
 export function BottomSheet({
   snapPoint,
   onSnapPointChange,
   onClose,
+  closeRequested,
   onHeightChange,
   headerSlot,
   children,
@@ -46,103 +53,131 @@ export function BottomSheet({
   const sheetRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLButtonElement>(null);
-  const [dragOffsetPx, setDragOffsetPx] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const skipNextTransitionRef = useRef(false);
+  const closeTimeoutRef = useRef<number | null>(null);
+  const [isSlideClosing, setIsSlideClosing] = useState(false);
+  const [viewportHeightPx, setViewportHeightPx] = useState(0);
+  const [contentHeightPx, setContentHeightPx] = useState(0);
   const prefersReducedMotion = usePrefersReducedMotion();
 
-  useEffect(() => {
-    if (!sheetRef.current || !onHeightChange) return;
+  // 시트가 들어 있는 지도 영역 자체의 실제 높이를 잰다 — window.innerHeight나 시트 자신의
+  // CSS 높이(h-dvh 등)는 주소창이 접히고 펴지는 타이밍에 이 영역의 실제 크기와 어긋날 수 있다.
+  useLayoutEffect(() => {
+    const container = sheetRef.current?.parentElement;
+    if (!container) return undefined;
+    setViewportHeightPx(container.getBoundingClientRect().height);
     const observer = new ResizeObserver(([entry]) => {
-      if (entry) onHeightChange(entry.contentRect.height);
+      if (!entry) return;
+      setViewportHeightPx((prev) => {
+        if (prev !== 0 && entry.contentRect.height !== prev) skipNextTransitionRef.current = true;
+        return entry.contentRect.height;
+      });
     });
-    observer.observe(sheetRef.current);
+    observer.observe(container);
     return () => observer.disconnect();
-  }, [onHeightChange]);
+  }, []);
 
-  function settle(deltaY: number, velocityPxPerMs: number) {
-    setIsDragging(false);
-    setDragOffsetPx(0);
-    const currentIndex = snapOrder.indexOf(snapPoint);
-    const movingDown = deltaY > 0;
+  useEffect(() => {
+    skipNextTransitionRef.current = false;
+  }, [viewportHeightPx]);
 
-    if (snapPoint === 'peek' && movingDown
-      && (deltaY > peekCloseThresholdPx || velocityPxPerMs > velocityThresholdPxPerMs)) {
+  useLayoutEffect(() => {
+    const handleHeightPx = handleRef.current?.getBoundingClientRect().height ?? 0;
+    const headerHeightPx = headerRef.current?.getBoundingClientRect().height ?? 0;
+    setContentHeightPx(Math.max(0, visibleHeightPx(snapPoint, viewportHeightPx) - handleHeightPx - headerHeightPx));
+  }, [snapPoint, viewportHeightPx]);
+
+  useEffect(() => {
+    onHeightChange?.(visibleHeightPx(snapPoint, viewportHeightPx));
+  }, [snapPoint, viewportHeightPx, onHeightChange]);
+
+  useEffect(() => () => {
+    if (closeTimeoutRef.current !== null) window.clearTimeout(closeTimeoutRef.current);
+  }, []);
+
+  const startClosing = useCallback(() => {
+    if (isSlideClosing) return;
+    if (prefersReducedMotion) {
       onClose();
       return;
     }
+    setIsSlideClosing(true);
+    closeTimeoutRef.current = window.setTimeout(onClose, closeAnimationMs);
+  }, [isSlideClosing, prefersReducedMotion, onClose]);
 
-    const sheetHeightPx = sheetRef.current?.getBoundingClientRect().height ?? 0;
-    const crossesByVelocity = Math.abs(velocityPxPerMs) > velocityThresholdPxPerMs;
-    const crossesByDistance = sheetHeightPx > 0 && Math.abs(deltaY) > sheetHeightPx * settleFractionThreshold;
-    if (!crossesByVelocity && !crossesByDistance) return;
+  useEffect(() => {
+    if (closeRequested) startClosing();
+  }, [closeRequested, startClosing]);
 
-    const nextIndex = movingDown ? currentIndex - 1 : currentIndex + 1;
-    if (nextIndex < 0) {
-      onClose();
+  function handleSwipe(direction: SwipeDirection) {
+    if (direction === 'up') {
+      if (snapPoint === 'half') onSnapPointChange('full');
       return;
     }
-    const clampedIndex = Math.min(snapOrder.length - 1, Math.max(0, nextIndex));
-    if (snapOrder[clampedIndex] !== snapPoint) onSnapPointChange(snapOrder[clampedIndex]);
+    if (snapPoint === 'full') onSnapPointChange('half');
+    else startClosing();
   }
 
-  useSheetDrag(handleRef, {
-    onDragMove: (deltaY) => {
-      setIsDragging(true);
-      setDragOffsetPx(deltaY);
+  useSwipeGesture(handleRef, {
+    onSwipeStart: () => {
+      if (isSlideClosing) return false;
     },
-    onDragEnd: settle,
+    onSwipe: handleSwipe,
   });
 
-  useSheetDrag(sheetRef, {
-    onDragStart: () => {
-      if (snapPoint === 'full' && (contentRef.current?.scrollTop ?? 0) > 0) return false;
+  useSwipeGesture(headerRef, {
+    onSwipeStart: () => {
+      if (isSlideClosing) return false;
     },
-    onDragMove: (deltaY) => {
-      setIsDragging(true);
-      setDragOffsetPx(deltaY);
+    onSwipe: handleSwipe,
+  });
+
+  useSwipeGesture(contentRef, {
+    onSwipeStart: () => {
+      if (isSlideClosing) return false;
+      if (snapPoint !== 'full') return false;
+      if ((contentRef.current?.scrollTop ?? 0) > 0) return false;
     },
-    onDragEnd: settle,
+    onSwipe: (direction) => {
+      if (direction === 'down') onSnapPointChange('half');
+    },
   });
 
   function handlePressHandle() {
-    // README: "peek → 절반 → 전체 → 절반" — peek·절반에서는 다음 단계로, 전체에서는 절반으로
-    // (순환이 아니다. 전체에서 눌러도 peek로 가지 않는다).
-    if (snapPoint === 'peek') onSnapPointChange('half');
-    else if (snapPoint === 'half') onSnapPointChange('full');
-    else onSnapPointChange('half');
+    onSnapPointChange(snapPoint === 'half' ? 'full' : 'half');
   }
+
+  const offsetPx = isSlideClosing ? viewportHeightPx : stepOffsetPx(snapPoint, viewportHeightPx);
 
   return (
     <div
       ref={sheetRef}
       className={cn(
-        'absolute inset-x-0 bottom-0 z-30 flex flex-col bg-surface',
-        snapPoint === 'peek' && 'h-m-sheet-peek',
-        snapPoint === 'half' && 'h-m-sheet-half',
-        snapPoint === 'full' && 'h-m-sheet-full',
+        'absolute inset-x-0 bottom-0 z-30 flex h-full flex-col bg-surface',
         snapPoint !== 'full' && 'border-t border-border-strong',
-        !isDragging && !prefersReducedMotion && 'transition-[height] duration-[240ms] ease-out',
+        !prefersReducedMotion && !skipNextTransitionRef.current
+        && 'transition-transform duration-[240ms] ease-out',
       )}
-      style={{
-        transform: dragOffsetPx ? `translateY(${dragOffsetPx}px)` : undefined,
-      }}
+      style={{ transform: `translateY(${offsetPx}px)` }}
     >
       <button
         ref={handleRef}
         type="button"
-        aria-label={`시트 높이: ${snapLabel[snapPoint]}`}
+        aria-label={`시트 높이: ${snapPoint === 'half' ? '절반' : '전체'}`}
         className="flex h-m-sheet-handle flex-none touch-none items-center justify-center"
         onClick={handlePressHandle}
       >
         <span className="h-1 w-9 rounded-sm bg-border-strong" aria-hidden="true" />
       </button>
-      {headerSlot}
+      <div ref={headerRef} className="touch-none">{headerSlot}</div>
       <div
         ref={contentRef}
         className={cn(
-          'flex min-h-0 flex-1 flex-col px-5 pb-6',
-          snapPoint === 'full' ? 'overflow-y-auto pt-6' : 'overflow-hidden',
+          'flex flex-none touch-pan-y flex-col overflow-y-auto overscroll-contain px-5 pb-6',
+          snapPoint === 'full' && 'pt-6',
         )}
+        style={{ height: contentHeightPx }}
       >
         {children}
       </div>

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
 import { ErrorState } from '@/components/ui/ErrorState';
@@ -30,6 +30,7 @@ import { ReportGenerationTracker } from '@/features/report/components/ReportGene
 import { ReportList } from '@/features/report/components/ReportList/ReportList';
 import { useReportCreation } from '@/features/report/useReportCreation';
 import { useReportSelection } from '@/features/report/useReportSelection';
+import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useIsMobile } from '@/lib/useIsMobile';
 
 import { MobileMapOverlay } from './MobileMapOverlay';
@@ -42,9 +43,23 @@ export function MapPage() {
   const isAuthenticated = useIsAuthenticated();
   const reportCreation = useReportCreation(buildingId, radius, isAuthenticated, openReport);
   const [, setSearchParams] = useSearchParams();
+  const location = useLocation();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const [mobileSheetHeightPx, setMobileSheetHeightPx] = useState(0);
+  const isMobileSheetFull = readMobileLocationState(location.state).mobileSheetFull === true;
+  const mobilePanPadding = useMemo(
+    () => getMobilePanPadding(mobileSheetHeightPx, mobileTopInsetPx),
+    [mobileSheetHeightPx],
+  );
+
+  useEffect(() => {
+    if (!isMobile) return undefined;
+    document.documentElement.style.setProperty('--m-sheet-offset', `${mobileSheetHeightPx}px`);
+    return () => {
+      document.documentElement.style.removeProperty('--m-sheet-offset');
+    };
+  }, [isMobile, mobileSheetHeightPx]);
 
   function handleCloseBuildingPanel() {
     clear();
@@ -126,9 +141,7 @@ export function MapPage() {
       <BeforeAfterSwipeLayer />
       <BeforeAfterSwipeControl />
       {isMobile
-        ? (
-            <MapPanOnSelection padding={getMobilePanPadding(mobileSheetHeightPx, mobileTopInsetPx)} />
-          )
+        ? <MapPanOnSelection padding={mobilePanPadding} suspendRefit={isMobileSheetFull} />
         : <MapPanOnSelection />}
       {isMobile
         ? (

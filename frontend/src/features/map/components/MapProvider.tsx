@@ -47,7 +47,7 @@ export function MapProvider({ children }: MapProviderProps) {
   }, []);
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full overscroll-none">
       <div ref={targetRef} className="h-full w-full" />
       <mapContext.Provider value={map}>{children}</mapContext.Provider>
     </div>

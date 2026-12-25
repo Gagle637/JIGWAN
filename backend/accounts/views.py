@@ -11,8 +11,12 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.serializers import TokenRefreshSerializer
+from rest_framework_simplejwt.settings import api_settings as jwt_api_settings
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.utils import datetime_from_epoch
+from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
 
 from favorites.models import FavoriteFolder, UserBuilding
 
@@ -36,6 +40,28 @@ def _blacklist_all_refresh_tokens(user):
         BlacklistedToken.objects.get_or_create(token=outstanding)
 
 
+class TrackedTokenRefreshSerializer(TokenRefreshSerializer):
+    """회전으로 새로 나온 리프레시 토큰을 OutstandingToken에 기록한다. SimpleJWT의 회전은
+    기존 토큰 객체의 jti·exp·iat만 바꿀 뿐 for_user()를 다시 부르지 않아, 기본 동작으로는
+    회전된 토큰이 OutstandingToken에 안 남는다 — _blacklist_all_refresh_tokens(비밀번호
+    재설정)가 OutstandingToken을 순회하므로 그대로 두면 회전된 최신 토큰을 놓친다."""
+
+    def validate(self, attrs):
+        data = super().validate(attrs)
+        if "refresh" in data:
+            refresh = self.token_class(data["refresh"])
+            OutstandingToken.objects.get_or_create(
+                jti=refresh[jwt_api_settings.JTI_CLAIM],
+                defaults={
+                    "user_id": refresh[jwt_api_settings.USER_ID_CLAIM],
+                    "token": str(refresh),
+                    "created_at": refresh.current_time,
+                    "expires_at": datetime_from_epoch(refresh["exp"]),
+                },
+            )
+        return data
+
+
 class LoginView(TokenObtainPairView):
     """POST /api/auth/login — SimpleJWT 뷰 그대로, DEFAULT_PERMISSION_CLASSES가
     IsAuthenticated로 바뀌었어도 로그인 전에 막히지 않게 AllowAny로 명시한다."""
@@ -49,6 +75,26 @@ class RefreshView(TokenRefreshView):
 
     permission_classes = [AllowAny]
     authentication_classes = []
+    serializer_class = TrackedTokenRefreshSerializer
+
+
+class LogoutView(TokenBlacklistView):
+    """POST /api/auth/logout — spec 9-1: 리프레시 토큰을 블랙리스트에 넣는다. 액세스
+    토큰이 만료됐어도 로그아웃할 수 있어야 하므로 AllowAny. TokenBlacklistView는 만료·
+    위조 토큰이면 TokenError를 401로 바꿔 올리는데, spec은 이 경우도 204를 요구하므로
+    여기서 TokenError를 삼킨다. refresh 필드 자체가 없는 경우는 일반 ValidationError라
+    여기서 안 잡히고 DRF가 그대로 400으로 처리한다."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+
+    def post(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError:
+            pass
+        return Response(status=204)
 
 
 class RegisterView(APIView):

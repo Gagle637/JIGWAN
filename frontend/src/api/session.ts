@@ -94,10 +94,6 @@ export function getRefreshToken(): string | null {
   return useSessionStore.getState().refreshToken;
 }
 
-export function applyAccessToken(access: string): void {
-  accessToken = access;
-}
-
 export function applyTokens(access: string, refresh: string): void {
   accessToken = access;
   useSessionStore.getState().setRefreshToken(refresh);
@@ -108,13 +104,16 @@ export function applyEmail(email: string): void {
 }
 
 export function clearSession(): void {
-  accessToken = null;
   useSessionStore.getState().setRefreshToken(null);
   useSessionStore.getState().setEmail(null);
 }
 
 export function finishRestoring(): void {
   useSessionStore.getState().finishRestoring();
+}
+
+export function rehydrateSession(): Promise<void> {
+  return useSessionStore.persist.rehydrate();
 }
 
 type LoggedOutListener = () => void;
@@ -126,13 +125,21 @@ useSessionStore.subscribe((state) => {
   const justLoggedOut = previousRefreshTokenForLogout !== null && state.refreshToken === null;
   previousRefreshTokenForLogout = state.refreshToken;
   if (justLoggedOut) {
+    accessToken = null;
     for (const listener of loggedOutListeners) listener();
   }
 });
 
-// "방금 로그아웃됨"(버튼 로그아웃·refresh 실패 둘 다 refreshToken이 null로 바뀐다) 판정을
-// 여기 한 곳에만 둔다 — features/auth·favorites가 각자 따로 구현하면 판정이 어긋날 수 있다.
+// "방금 로그아웃됨"(버튼 로그아웃·refresh 실패·다른 탭의 로그아웃 반영 셋 다 refreshToken이
+// null로 바뀐다) 판정을 여기 한 곳에만 둔다 — features/auth·favorites가 각자 따로 구현하면
+// 판정이 어긋날 수 있다.
 export function onLoggedOut(listener: LoggedOutListener): () => void {
   loggedOutListeners.add(listener);
   return () => loggedOutListeners.delete(listener);
 }
+
+// rehydrate()는 쓰기를 안 일으켜 핑퐁 없이 다른 탭의 회전·로그아웃을 반영한다.
+window.addEventListener('storage', (event) => {
+  if (event.key !== storageKey) return;
+  void rehydrateSession();
+});

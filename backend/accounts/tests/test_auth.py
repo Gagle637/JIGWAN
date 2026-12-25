@@ -1,4 +1,7 @@
 import pytest
+from django.contrib.auth.tokens import default_token_generator
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -158,6 +161,75 @@ def test_refresh_returns_new_access_token():
 
     assert response.status_code == 200
     assert "access" in response.json()
+
+
+def test_refresh_rotates_and_invalidates_old_token():
+    User.objects.create_user(email="rotate@example.com", password="correct-horse-battery")
+    client = APIClient()
+    login = client.post(
+        "/api/auth/login",
+        {"email": "rotate@example.com", "password": "correct-horse-battery"},
+        format="json",
+    )
+    refresh1 = login.json()["refresh"]
+
+    rotated = client.post("/api/auth/refresh", {"refresh": refresh1}, format="json")
+
+    assert rotated.status_code == 200
+    refresh2 = rotated.json()["refresh"]
+    assert refresh2 != refresh1
+
+    reuse = client.post("/api/auth/refresh", {"refresh": refresh1}, format="json")
+    assert reuse.status_code == 401
+
+
+def test_pre_rotation_refresh_token_still_works():
+    """배포 전에 발급된(아직 한 번도 회전 안 된) 리프레시 토큰도 회전 설정을 켠 뒤
+    첫 갱신에서 정상 동작해야 한다 — 토큰 생성·검증 방식 자체는 안 바뀌고 갱신 성공
+    시의 부수효과(블랙리스트+새 토큰 발급)만 추가됐기 때문이다."""
+    User.objects.create_user(email="pre-rotation@example.com", password="correct-horse-battery")
+    client = APIClient()
+    login = client.post(
+        "/api/auth/login",
+        {"email": "pre-rotation@example.com", "password": "correct-horse-battery"},
+        format="json",
+    )
+    refresh = login.json()["refresh"]
+
+    response = client.post("/api/auth/refresh", {"refresh": refresh}, format="json")
+
+    assert response.status_code == 200
+    assert "access" in response.json()
+    assert "refresh" in response.json()
+
+
+def test_rotated_refresh_token_is_blacklisted_by_password_reset():
+    """회전된 최신 refresh가 OutstandingToken에 안 남으면 비밀번호 재설정이 이 토큰을
+    놓친다(회귀 테스트) — 로그인 → 갱신(회전) → 비밀번호 재설정 → 회전된 최신 refresh로
+    갱신하면 반드시 401이어야 한다."""
+    user = User.objects.create_user(email="rotate-reset@example.com", password="correct-horse-battery")
+    client = APIClient()
+    login = client.post(
+        "/api/auth/login",
+        {"email": "rotate-reset@example.com", "password": "correct-horse-battery"},
+        format="json",
+    )
+    refresh1 = login.json()["refresh"]
+
+    rotated = client.post("/api/auth/refresh", {"refresh": refresh1}, format="json")
+    refresh2 = rotated.json()["refresh"]
+
+    uid = urlsafe_base64_encode(force_bytes(user.pk))
+    token = default_token_generator.make_token(user)
+    confirm = client.post(
+        "/api/auth/password-reset/confirm",
+        {"uid": uid, "token": token, "new_password": "new-correct-horse-battery"},
+        format="json",
+    )
+    assert confirm.status_code == 204
+
+    retry = client.post("/api/auth/refresh", {"refresh": refresh2}, format="json")
+    assert retry.status_code == 401
 
 
 def test_get_me_requires_auth():

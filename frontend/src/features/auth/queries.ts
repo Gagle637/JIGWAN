@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { apiFetch } from '@/api/fetch';
-import { applyEmail, applyTokens, clearSession } from '@/api/session';
+import { applyEmail, applyTokens, clearSession, getRefreshToken } from '@/api/session';
 import type {
   LoginRequest,
   LoginResponse,
@@ -34,7 +34,14 @@ export function useLoginMutation() {
 }
 
 export function useLogout() {
-  return () => clearSession();
+  return () => {
+    const refreshToken = getRefreshToken();
+    clearSession();
+    if (refreshToken) {
+      void apiFetch<void>('/api/auth/logout', { method: 'POST', json: { refresh: refreshToken } })
+        .catch(() => undefined);
+    }
+  };
 }
 
 export function useDeleteAccountMutation() {

@@ -7,7 +7,10 @@ from django.core.mail import send_mail
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 
+from core.jobs import TrackedTask, tracked_job
+
 from .models import User
+from .retention import flush_expired_refresh_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -42,3 +45,12 @@ def send_password_reset_email(email: str) -> None:
         recipient_list=[user.email],
     )
     logger.info("password reset mail sent user_id=%s", user.id)
+
+
+@shared_task(bind=True, base=TrackedTask, max_retries=3)
+@tracked_job(job_name="flush_expired_refresh_tokens", lock_ttl_seconds=3600)
+def flush_expired_refresh_tokens_task(self, region_code="global"):
+    """spec 5-1·9-1: 만료된 리프레시 토큰 기록 정리, 주 1회(Beat, cpu 큐). 지역별 작업이
+    아니다 — region_code는 실제 지역이 아니라 이 전역 잡의 잠금/index_run 식별자일
+    뿐이다(core.tasks.cleanup_index_runs_task와 같은 패턴)."""
+    return {"deleted": flush_expired_refresh_tokens()}

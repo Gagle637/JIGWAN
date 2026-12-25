@@ -1,12 +1,13 @@
 import type { MeResponse, RefreshResponse } from '@/types/auth';
 
 import {
-  applyAccessToken,
   applyEmail,
+  applyTokens,
   clearSession,
   finishRestoring,
   getAccessToken,
   getRefreshToken,
+  rehydrateSession,
 } from './session';
 
 interface ApiErrorBody {
@@ -36,31 +37,44 @@ export class ApiError extends Error {
   }
 }
 
-// 이 경로들은 401이 와도 갱신을 시도하지 않는다 — login/register는 자격 증명 자체가 틀린
-// 것이고, refresh는 갱신 요청 그 자신이라 재귀적으로 또 갱신을 시도하면 무한 루프가 된다.
-const authExcludedPaths = ['/api/auth/login', '/api/auth/register', '/api/auth/refresh'];
+// 이 경로들은 401이 와도 갱신을 시도하지 않는다(refresh·logout은 재귀 호출이 되어버린다).
+const authExcludedPaths = [
+  '/api/auth/login',
+  '/api/auth/register',
+  '/api/auth/refresh',
+  '/api/auth/logout',
+];
 
 function isAuthExcludedPath(path: string): boolean {
   return authExcludedPaths.some((excluded) => path.startsWith(excluded));
 }
+
+const refreshLockName = 'jigwan-token-refresh';
 
 let refreshInFlight: Promise<string | null> | null = null;
 
 async function refreshAccessToken(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
-    const refreshToken = getRefreshToken();
-    if (!refreshToken) return null;
-    try {
-      const { access } = await apiFetch<RefreshResponse>('/api/auth/refresh', {
-        method: 'POST',
-        json: { refresh: refreshToken },
-      });
-      applyAccessToken(access);
-      return access;
-    } catch {
-      return null;
+    const runRefresh = async (): Promise<string | null> => {
+      await rehydrateSession();
+      const refreshToken = getRefreshToken();
+      if (!refreshToken) return null;
+      try {
+        const { access, refresh } = await apiFetch<RefreshResponse>('/api/auth/refresh', {
+          method: 'POST',
+          json: { refresh: refreshToken },
+        });
+        applyTokens(access, refresh);
+        return access;
+      } catch {
+        return null;
+      }
+    };
+    if (navigator.locks?.request) {
+      return navigator.locks.request(refreshLockName, runRefresh);
     }
+    return runRefresh();
   })();
   try {
     return await refreshInFlight;

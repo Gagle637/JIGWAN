@@ -164,6 +164,8 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=14),
     "SIGNING_KEY": env("JWT_SIGNING_KEY"),
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
 }
 
 # --- 비밀번호 재설정(spec '비밀번호 재설정') ---
@@ -211,6 +213,7 @@ CELERY_TASK_ROUTES = {
     # 정리(보관 기한) 잡 — 외부 호출 없는 로컬 DB·파일 정리라 cpu 큐(감사 결과 반영).
     "core.tasks.cleanup_index_runs_task": {"queue": "cpu"},
     "satellite.tasks.cleanup_scene_cogs_task": {"queue": "cpu"},
+    "accounts.tasks.flush_expired_refresh_tokens_task": {"queue": "cpu"},
 }
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
 

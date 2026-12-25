@@ -23,10 +23,10 @@ export function RootLayout() {
       {!hideHeader && (
         <header className="relative z-40">
           <div className="flex h-[60px] items-center justify-between bg-surface px-5">
-            <div className="flex items-center gap-2">
-              <img src={sealHeader} alt="지관 낙관" className="h-9 w-auto" />
+            <Link to="/" aria-label="지관 처음 화면" className="flex items-center gap-2">
+              <img src={sealHeader} alt="" className="h-9 w-auto" />
               <span className="font-brush text-2xl text-foreground">지관</span>
-            </div>
+            </Link>
             {isAuthenticated
               ? (
                   <Link

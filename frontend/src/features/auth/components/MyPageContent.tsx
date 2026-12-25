@@ -47,15 +47,14 @@ export function MyPageContent() {
       <InfoSection>
         <p className="text-label text-foreground-muted">이메일</p>
         <p className="mb-4 text-body-sm text-foreground">{email ?? '-'}</p>
-        <Button variant="ghost" onClick={handleLogout}>
-          로그아웃
-        </Button>
-      </InfoSection>
-
-      <InfoSection>
-        <Button variant="ghost" className="text-danger" onClick={() => setConfirmingDelete(true)}>
-          회원 탈퇴
-        </Button>
+        <div className="flex items-center justify-between">
+          <Button variant="ghost" onClick={handleLogout}>
+            로그아웃
+          </Button>
+          <Button variant="ghost" className="text-danger" onClick={() => setConfirmingDelete(true)}>
+            회원 탈퇴
+          </Button>
+        </div>
         <Confirm
           open={confirmingDelete}
           onConfirm={handleDelete}

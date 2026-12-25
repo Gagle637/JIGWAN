@@ -18,7 +18,9 @@ export function MobileSearchBar({ searchInputRef }: MobileSearchBarProps) {
 
   return (
     <div className="flex h-control-height items-center border border-border-strong bg-surface">
-      <img src={sealHeader} alt="지관" className="ml-[7px] mr-1.5 size-seal-min flex-none" />
+      <Link to="/" aria-label="지관 처음 화면" className="ml-[7px] mr-1.5 flex-none">
+        <img src={sealHeader} alt="" className="size-seal-min" />
+      </Link>
       <BuildingSearch inputRef={searchInputRef} fullWidth />
       <Link
         to={isAuthenticated ? '/me' : buildLoginPath(location)}

@@ -336,12 +336,14 @@ GET /api/reports/9912
   "report_id": 9912, "building_id": 18273, "radius_m": 500,
   "report_type": "custom", "user_prompt": "아이 둘 키우는 ...", "template_version": null, "prompt_version": "v1",
   "status": "ready", "model": "gpt-oss:20b", "created_at": "2026-10-16T14:02:11+09:00",
-  "data_as_of": {"satellite_period": "2026-06-01/2026-08-31", "trade_synced_at": "2026-10-16T04:12:00+09:00"},
+  "data_as_of": {"satellite_period": "2026-06-01/2026-08-31", "trade_synced_at": "2026-10-16T04:12:00+09:00", "crime_data_period": "2025-01/2025-12", "trades_from_ym": "2024-10", "trades_to_ym": "2026-09", "building_source_date": "2026-10-06"},
   "result": {"title": "...", "answer": "...", "evidence": [{"index": 0, "keys": ["green.ratio_pct"]}], "limitations": ["통학 거리는 제공 데이터에 없음"]}
 }
 ```
 
 목록(`GET /api/buildings/{id}/reports`)은 리포트마다 `id`, `report_type`, `user_prompt`, `status`, `created_at`을 준다. 상세 응답에도 `user_prompt`가 들어 있고(template이면 `null`), 실패한 리포트는 `result` 대신 `error`에 실패 사유가 들어간다.
+
+완료된 리포트의 data\_as\_of는 생성 당시 입력에서 읽는다: 위성 기간(satellite\_period), 실거래 동기화 시각(trade\_synced\_at), 범죄 데이터 기간(crime\_data\_period), 실거래 집계 기간(trades\_from\_ym·trades\_to\_ym), 건물 데이터 기준일(building\_source\_date). 예전 리포트에 없는 값은 null이다. 화면의 각주는 근거 키를 출처별로 묶어 '라벨들 — 출처, 기간'으로 보여 주고, 묶음 사이는 ‘ · '로 잇는다(출처: green 위성영상 녹지 분석, change 위성영상 변화 탐지, trades 국토교통부 실거래가, crime 생활안전지도, spec GIS건물통합정보. 조회 조건 키는 빼고, 기간이 없으면 출처만).
 
 | 항목 | 규칙 |
 | --- | --- |

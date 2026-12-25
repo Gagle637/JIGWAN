@@ -978,12 +978,32 @@ _FACT_FRAGMENT_OVERLAP_FIELDS: dict[str, tuple[str, ...]] = {
 }
 
 
+def _drop_sentences_covered_by_keys(sentences: list[str], covered_keys: set[str]) -> list[str]:
+    """sentences 중 interp 토큰이 있는 문장은 그대로 두고(interp 조각은 지우지 않는다),
+    interp 토큰이 없는("직접 쓴") 문장만 본다 — 그 문장의 real 자리 표시 키가 모두
+    covered_keys에 들어 있으면 지운다(이미 다른 곳에서 같은 값을 말했으므로 중복). 자리
+    표시가 하나도 없는 문장(예: "정보 없음")이나, covered_keys 밖의 키가 하나라도 있는
+    문장은 남긴다. _text_without_facts_covered_by_fragments(같은 필드의 interp 조각과
+    비교)·_text_without_facts_covered_by_summary(summary_3lines와 비교)가 공유한다."""
+    kept = []
+    for sentence in sentences:
+        stripped = sentence.strip()
+        if not stripped:
+            continue
+        keys = extract_keys(stripped)
+        if any(key.startswith("interp.") for key in keys):
+            kept.append(stripped)
+            continue
+        if keys and all(key in covered_keys for key in keys):
+            continue
+        kept.append(stripped)
+    return kept
+
+
 def _text_without_facts_covered_by_fragments(text: str, fragments: dict) -> str | None:
-    """text 안에서 interp 토큰이 있는 문장은 그대로 두고, interp 토큰이 없는("직접 쓴")
-    문장만 본다 — 그 문장의 real 자리 표시 키가 모두, 같은 text 안에서 쓰인 interp 조각들의
-    "keys" 합집합에 들어 있으면 지운다(조각이 이미 그 값을 포함해 말하므로 중복). 자리
-    표시가 하나도 없는 문장(예: "정보 없음")이나, 조각 밖의 키가 하나라도 있는 문장은
-    남긴다. 다 지워지면 None(필드가 통째로 빔).
+    """text 안에서 interp 토큰이 없는("직접 쓴") 문장의 real 자리 표시 키가 모두, 같은
+    text 안에서 쓰인 interp 조각들의 "keys" 합집합에 들어 있으면 지운다(조각이 이미 그
+    값을 포함해 말하므로 중복). 다 지워지면 None(필드가 통째로 빔).
 
     split_sentences(일반판) 대신 split_sentences_with_interp_boundary를 쓴다(사용자 지시
     2026-12-21 1번, 7차 — 81527 사례) — 모델이 "{{interp.X}} 그다음 직접 쓴 사실 문장."처럼
@@ -1003,21 +1023,54 @@ def _text_without_facts_covered_by_fragments(text: str, fragments: dict) -> str 
     for name in used_fragment_names:
         covered_keys |= set(fragments.get(name, {}).get("keys") or [])
 
-    kept = []
-    for sentence in sentences:
-        stripped = sentence.strip()
-        if not stripped:
-            continue
-        keys = extract_keys(stripped)
-        if any(key.startswith("interp.") for key in keys):
-            kept.append(stripped)
-            continue
-        if keys and all(key in covered_keys for key in keys):
-            continue
-        kept.append(stripped)
+    kept = _drop_sentences_covered_by_keys(sentences, covered_keys)
     if not kept:
         return None
     return " ".join(kept)
+
+
+# v5 템플릿 전용(사용자 지시 2026-12-25 1번) — drop_facts_covered_by_summary가 지울지
+# 판단할 필드만. 질문형(custom)은 summary_3lines 자체가 없어 범위 밖이라 뺀다.
+_FACTS_COVERED_BY_SUMMARY_FIELDS: dict[str, tuple[str, ...]] = {
+    "template": ("living_view", "investment_view"),
+}
+
+
+def _text_without_facts_covered_by_summary(text: str, summary_keys: set[str]) -> str | None:
+    """생활·투자 관점의 "직접 쓴" 사실 문장 중 자리 표시 키가 모두 summary_3lines에 이미
+    나온 키(summary_keys)면 지운다 — summary가 이미 그 값을 말했으므로 중복이다. interp
+    조각이 있는 문장은 손대지 않는다(_drop_sentences_covered_by_keys와 같은 보존 규칙).
+    다 지워지면 None(필드가 통째로 빔)."""
+    sentences = split_sentences_with_interp_boundary(text)
+    kept = _drop_sentences_covered_by_keys(sentences, summary_keys)
+    if not kept:
+        return None
+    return " ".join(kept)
+
+
+def drop_facts_covered_by_summary(payload: dict, report_type: str) -> dict:
+    """생활·투자 관점(living_view·investment_view)에서, interp 조각이 아닌 직접 쓴 사실
+    문장의 자리 표시 키가 모두 summary_3lines에 이미 나온 키면 지운다(v5 템플릿 전용,
+    사용자 지시 2026-12-25 1번) — 질문형(custom)·v3·v4에는 적용하지 않는다(호출하는 쪽
+    finalize_report_payload가 version == "v5"일 때만 부르고, report_type별 허용 필드는
+    이 함수의 _FACTS_COVERED_BY_SUMMARY_FIELDS가 custom을 아예 빼 둬 이중으로 막는다).
+    drop_facts_covered_by_fragments 다음, render_text보다 먼저 호출해야 한다(아직
+    {{...}} 토큰이 남아 있어야 extract_keys로 summary_3lines·living_view·investment_view
+    양쪽의 키를 뽑을 수 있다)."""
+    fields = _FACTS_COVERED_BY_SUMMARY_FIELDS.get(report_type, ())
+    if not fields:
+        return payload
+
+    summary_keys: set[str] = set()
+    for line in payload.get("summary_3lines") or []:
+        summary_keys.update(extract_keys(line or ""))
+
+    cleaned = dict(payload)
+    for field in fields:
+        value = cleaned.get(field) or ""
+        pruned = _text_without_facts_covered_by_summary(value, summary_keys)
+        cleaned[field] = pruned if pruned is not None else "정보 없음"
+    return cleaned
 
 
 def _text_without_redundant_fragments(text: str, fragments: dict) -> str | None:
@@ -1157,13 +1210,27 @@ def finalize_report_payload(
     usages로 같은 interp 조각의 중복 사용을 지우고, drop_redundant_interp_fragments로
     같은 필드 안 서로 다른 조각끼리 값이 겹치면(keys 부분집합) 더 좁은 쪽을 지우고(사용자
     지시 2026-12-24 1번), drop_facts_covered_by_fragments로 조각이 이미 말하는 값을
-    직접 또 쓴 사실 문장을 지운다(v3·v4엔 interp 자체가 없어 셋 다 해당 없음)."""
+    직접 또 쓴 사실 문장을 지우고, 마지막으로 drop_facts_covered_by_summary로 summary_
+    3lines가 이미 말한 값을 직접 또 쓴 사실 문장을 지운다(v5 템플릿 전용, 사용자 지시
+    2026-12-25 1번 — 질문형은 summary_3lines가 없어 자동으로 빠진다. v3·v4엔 interp
+    자체가 없어 앞의 셋은 해당 없고, 이 넷째 규칙도 v5에서만 부른다).
+
+    넷의 순서: 조각 재사용 제거(드물지만 먼저 치워야 뒤 단계의 "같은 조각 또 씀" 오판을
+    막는다) → 같은 필드 안 조각끼리 중복(부분집합) 제거 → 조각이 말하는 값과 겹치는
+    사실 문장 제거(같은 필드, 조각 기준) → summary_3lines와 겹치는 사실 문장 제거
+    (필드를 넘나듦, summary 기준). 사실 문장 쪽 둘(마지막 둘)은 서로 다른, 둘 다 고정된
+    참조 집합(조각의 keys·summary_3lines의 키)만 보고 지울지 정하고 서로의 참조를 바꾸지
+    않아 순서를 바꿔도 결과가 같다 — 그래도 "조각 기준 정리 다음 summary 기준 정리"로
+    고정해 둔다(둘 다 "사실 문장이 ○○가 이미 말한 값과 겹치면 지운다"는 같은 종류라
+    한 묶음으로 묶어 두는 편이 읽기 쉽다. test_finalize_report_payload_v5_drops_fact_
+    covered_by_summary_after_fragment_in_pipeline로 고정)."""
     if version in ("v4", "v5"):
         payload = drop_repeated_sentences(payload, report_type)
     if version == "v5":
         payload = drop_duplicate_interp_usages(payload, report_type)
         payload = drop_redundant_interp_fragments(payload, report_type, input_snapshot)
         payload = drop_facts_covered_by_fragments(payload, report_type, input_snapshot)
+        payload = drop_facts_covered_by_summary(payload, report_type)
 
     if report_type == "template":
         summary_lines = list(payload["summary_3lines"])

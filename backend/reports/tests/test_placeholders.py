@@ -748,6 +748,178 @@ def test_finalize_report_payload_v4_does_not_drop_duplicate_interp():
     assert result["investment_view"] == "정보 없음"
 
 
+# ---- v5 템플릿 전용(사용자 지시 2026-12-25 1번) — 생활·투자 관점의 직접 쓴 사실 문장이
+# summary_3lines에 이미 나온 키만 가지면 지운다 ----
+
+
+def test_drop_facts_covered_by_summary_drops_fully_covered_direct_sentence():
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}예요.", "요약 2.", "요약 3."],
+        "living_view": "녹지율은 {{green.ratio_pct}}로 낮은 편이에요. {{interp.green_vs_region}}",
+        "investment_view": "정보 없음",
+    }
+
+    result = placeholders.drop_facts_covered_by_summary(payload, "template")
+
+    assert result["living_view"] == "{{interp.green_vs_region}}"
+
+
+def test_drop_facts_covered_by_summary_keeps_sentence_with_key_outside_summary():
+    """요약이 말하지 않는 키가 하나라도 있으면 그 문장은 남긴다."""
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}예요.", "요약 2.", "요약 3."],
+        "living_view": "용적률은 {{spec.far_pct}}예요.",
+        "investment_view": "정보 없음",
+    }
+
+    result = placeholders.drop_facts_covered_by_summary(payload, "template")
+
+    assert result["living_view"] == "용적률은 {{spec.far_pct}}예요."
+
+
+def test_drop_facts_covered_by_summary_keeps_interp_fragment_sentence():
+    """interp 조각은 지우지 않는다 — 그 조각의 keys가 summary에 전부 있어도 남긴다."""
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}예요.", "요약 2.", "요약 3."],
+        "living_view": "{{interp.green_vs_region}}",
+        "investment_view": "정보 없음",
+    }
+
+    result = placeholders.drop_facts_covered_by_summary(payload, "template")
+
+    assert result["living_view"] == "{{interp.green_vs_region}}"
+
+
+def test_drop_facts_covered_by_summary_keeps_sentence_without_any_placeholder():
+    payload = {
+        "summary_3lines": ["요약 1.", "요약 2.", "요약 3."],
+        "living_view": "정보 없음",
+        "investment_view": "정보 없음",
+    }
+
+    result = placeholders.drop_facts_covered_by_summary(payload, "template")
+
+    assert result["living_view"] == "정보 없음"
+
+
+def test_drop_facts_covered_by_summary_fills_info_none_when_field_empty():
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}예요.", "요약 2.", "요약 3."],
+        "living_view": "녹지율은 {{green.ratio_pct}}예요.",
+        "investment_view": "정보 없음",
+    }
+
+    result = placeholders.drop_facts_covered_by_summary(payload, "template")
+
+    assert result["living_view"] == "정보 없음"
+
+
+def test_drop_facts_covered_by_summary_does_not_touch_summary_3lines():
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}예요.", "b", "c"],
+        "living_view": "녹지율은 {{green.ratio_pct}}예요.",
+        "investment_view": "정보 없음",
+    }
+
+    result = placeholders.drop_facts_covered_by_summary(payload, "template")
+
+    assert result["summary_3lines"] == ["녹지율은 {{green.ratio_pct}}예요.", "b", "c"]
+
+
+def test_drop_facts_covered_by_summary_is_noop_for_custom():
+    """질문형(custom)은 summary_3lines 자체가 없어 범위 밖이다 — answer를 그대로 둔다."""
+    payload = {"title": "t", "answer": "녹지율은 {{green.ratio_pct}}예요.", "limitations": []}
+
+    result = placeholders.drop_facts_covered_by_summary(payload, "custom")
+
+    assert result["answer"] == "녹지율은 {{green.ratio_pct}}예요."
+
+
+def test_finalize_report_payload_v5_drops_fact_covered_by_summary_before_rendering():
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}예요.", "요약 2.", "요약 3."],
+        "living_view": "녹지율은 {{green.ratio_pct}}로 낮은 편이에요. {{interp.green_vs_region}}",
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        },
+        "green": {"ratio_pct": 23.4},
+    }
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template", version="v5")
+
+    assert result["living_view"] == "녹지율이 23.4%로 낮은 편이에요."
+    assert result["raw_template"]["living_view"] == "{{interp.green_vs_region}}"
+
+
+def test_finalize_report_payload_v4_does_not_drop_fact_covered_by_summary():
+    """v4엔 summary 기준 중복 제거가 걸리지 않는다 — 요약과 겹치는 직접 쓴 사실 문장도
+    그대로 남는다(drop_repeated_sentences만 거치고, 그 교정은 "같은 문장 그대로 반복"만
+    잡아 서로 다른 문장으로 쓴 이 경우는 안 걸린다)."""
+    payload = {
+        "summary_3lines": ["녹지율은 {{green.ratio_pct}}예요.", "요약 2.", "요약 3."],
+        "living_view": "녹지율은 {{green.ratio_pct}}로 낮은 편이에요.",
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+    input_snapshot = {"green": {"ratio_pct": 23.4}}
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template", version="v4")
+
+    assert result["living_view"] == "녹지율은 23.4%로 낮은 편이에요."
+
+
+def test_finalize_report_payload_v5_does_not_drop_fact_covered_by_summary_for_custom():
+    """질문형(custom)은 v5라도 summary 기준 규칙이 적용되지 않는다(summary_3lines 자체가
+    없다)."""
+    payload = {"title": "t", "answer": "녹지율은 {{green.ratio_pct}}예요.", "limitations": []}
+    input_snapshot = {"green": {"ratio_pct": 23.4}}
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "custom", version="v5")
+
+    assert result["answer"] == "녹지율은 23.4%예요."
+
+
+def test_finalize_report_payload_v5_drops_fact_covered_by_summary_after_fragment_in_pipeline():
+    """finalize_report_payload의 v5 파이프라인 순서를 고정한다: drop_facts_covered_by_
+    fragments(조각 기준)가 먼저 돌고, drop_facts_covered_by_summary(summary 기준)가
+    나중에 돈다. 문장 하나가 두 규칙 중 어느 하나에만 걸려도(조각 기준으로는 안 지워지고
+    summary 기준으로만 지워지는 경우) 최종 결과에서 지워져야, 두 번째 규칙이 실제로
+    호출됐다는 뜻이다."""
+    payload = {
+        "summary_3lines": ["용적률은 {{spec.far_pct}}예요.", "요약 2.", "요약 3."],
+        "living_view": (
+            "녹지율은 {{green.ratio_pct}}로 낮은 편이에요. {{interp.green_vs_region}} "
+            "이 반경의 용적률도 {{spec.far_pct}}로 같아요."
+        ),
+        "investment_view": "정보 없음",
+        "risks": [],
+    }
+    input_snapshot = {
+        "interp": {
+            "green_vs_region": {
+                "text": "녹지율이 {{green.ratio_pct}}로 낮은 편이에요.",
+                "keys": ["green.ratio_pct"],
+            }
+        },
+        "green": {"ratio_pct": 23.4},
+        "spec": {"far_pct": 86.5},
+    }
+
+    result = placeholders.finalize_report_payload(payload, input_snapshot, "template", version="v5")
+
+    # "녹지율은 ..." 문장은 drop_facts_covered_by_fragments가 지우고(조각이 이미 말함),
+    # "이 반경의 용적률도 ..." 문장은 그 규칙엔 안 걸리지만(조각 keys 밖) drop_facts_
+    # covered_by_summary가 지운다(요약이 이미 말함) — 둘 다 지워지면 남는 건 조각 토큰뿐이다.
+    assert result["living_view"] == "녹지율이 23.4%로 낮은 편이에요."
+
+
 # ---- v5(design/plans/report-v5.md §7-1-1, 사용자 지시 2026-12-19) — <<INTERP_CATALOG>>
 # 자리에 넣을 "이 건물에서 켜진 조각만" 목록 ----
 

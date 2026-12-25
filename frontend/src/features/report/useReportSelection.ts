@@ -1,6 +1,8 @@
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { useMobileFloatingPanelClose } from '@/stores/useMobileFloatingPanelClose';
+
 interface OpenReportOptions {
   replace?: boolean;
 }
@@ -13,6 +15,7 @@ function parseReportId(value: string | null): number | null {
 
 export function useReportSelection() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { absorb } = useMobileFloatingPanelClose();
   const reportId = parseReportId(searchParams.get('report'));
 
   const openReport = useCallback(
@@ -23,10 +26,10 @@ export function useReportSelection() {
           next.set('report', String(id));
           return next;
         },
-        { replace: options?.replace ?? false },
+        absorb({}, { forceReplace: options?.replace ?? false }),
       );
     },
-    [setSearchParams],
+    [absorb, setSearchParams],
   );
 
   const closeReport = useCallback(() => {
@@ -36,9 +39,9 @@ export function useReportSelection() {
         next.delete('report');
         return next;
       },
-      { replace: true },
+      absorb({}, { forceReplace: true }),
     );
-  }, [setSearchParams]);
+  }, [absorb, setSearchParams]);
 
   return { reportId, openReport, closeReport };
 }

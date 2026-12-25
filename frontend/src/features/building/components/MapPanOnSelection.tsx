@@ -9,17 +9,22 @@ import { useMapInstance } from '@/features/map/mapContext';
 interface MapPanOnSelectionProps {
   padding?: number[];
   suspendRefit?: boolean;
+  isPaddingReady?: boolean;
 }
 
 function fitKeyOf(buildingId: number, radius: number, padding: number[]): string {
   return `${buildingId}:${radius}:${padding.join(',')}`;
 }
 
-export function MapPanOnSelection({ padding, suspendRefit = false }: MapPanOnSelectionProps) {
+export function MapPanOnSelection({ padding, suspendRefit = false, isPaddingReady = true }: MapPanOnSelectionProps) {
   const map = useMapInstance();
   const { buildingId, radius, wasSelectedByClick } = useBuildingSelection();
   const { data: insight } = useInsightQuery(buildingId, radius);
   const settledBuildingIdRef = useRef<number | null>(null);
+  // 클릭으로 고른 건물인지 — 그 반경이 그대로인 한, padding이 바뀌어도(시트 높이 변화 등)
+  // 다시 맞추지 않는다(명세 12-4: 지도 클릭 선택은 다시 맞추지 않음).
+  const settledByClickRef = useRef(false);
+  const settledRadiusRef = useRef<number | null>(null);
   // 마지막으로 실제 다시 맞춘 조건(건물·반경·padding)을 기억해, 그 조건이 그대로인 채
   // insight만 다시 오면(즐겨찾기 토글, 세션 복원 등) 다시 맞추지 않는다.
   const lastFittedKeyRef = useRef<string | null>(null);
@@ -27,6 +32,8 @@ export function MapPanOnSelection({ padding, suspendRefit = false }: MapPanOnSel
   useEffect(() => {
     if (buildingId === null) {
       settledBuildingIdRef.current = null;
+      settledByClickRef.current = false;
+      settledRadiusRef.current = null;
       lastFittedKeyRef.current = null;
     }
   }, [buildingId]);
@@ -38,17 +45,28 @@ export function MapPanOnSelection({ padding, suspendRefit = false }: MapPanOnSel
     const isNewSelection = settledBuildingIdRef.current !== buildingId;
 
     if (isNewSelection) {
-      settledBuildingIdRef.current = buildingId;
       if (wasSelectedByClick) {
+        settledBuildingIdRef.current = buildingId;
+        settledByClickRef.current = true;
+        settledRadiusRef.current = radius;
         lastFittedKeyRef.current = key;
         return;
       }
+      // 아직 시트 높이가 padding에 반영되기 전이면 settledBuildingIdRef를 커밋하지 않는다 —
+      // 그래야 padding이 준비된 다음 렌더에서도 여전히 새 선택으로 보여 그때 한 번만 맞춘다.
+      if (!isPaddingReady) return;
+      settledBuildingIdRef.current = buildingId;
+      settledByClickRef.current = false;
+    } else if (settledByClickRef.current && radius === settledRadiusRef.current) {
+      lastFittedKeyRef.current = key;
+      return;
     } else if (suspendRefit) {
       return;
     } else if (key === lastFittedKeyRef.current) {
       return;
     }
 
+    settledRadiusRef.current = radius;
     lastFittedKeyRef.current = key;
     const geometry = geoJsonFormat.readGeometry(insight.radius_geometry, {
       dataProjection: 'EPSG:4326',
@@ -60,7 +78,7 @@ export function MapPanOnSelection({ padding, suspendRefit = false }: MapPanOnSel
       maxZoom: panMaxZoomDefault,
       duration: 300,
     });
-  }, [map, insight, buildingId, radius, wasSelectedByClick, padding, suspendRefit]);
+  }, [map, insight, buildingId, radius, wasSelectedByClick, padding, suspendRefit, isPaddingReady]);
 
   return null;
 }

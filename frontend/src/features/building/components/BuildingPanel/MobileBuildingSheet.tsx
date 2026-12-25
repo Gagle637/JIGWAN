@@ -8,13 +8,15 @@ import { BottomSheet } from '@/components/ui/BottomSheet/BottomSheet';
 import type { SheetSnapPoint } from '@/components/ui/BottomSheet/BottomSheet';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
-import { pushMobileLocationState, readMobileLocationState } from '@/lib/mobileLocationState';
+import { readMobileLocationState } from '@/lib/mobileLocationState';
+import { useMobileFloatingPanelClose } from '@/stores/useMobileFloatingPanelClose';
 
 import { BuildingPanelBody } from './BuildingPanelBody';
 
 interface MobileBuildingSheetProps {
   reportListSlot: ReactNode;
-  onHeightChange?: (heightPx: number) => void;
+  onHeightChange?: (heightPx: number, snapPoint: SheetSnapPoint) => void;
+  onVisibleHeightChange?: (heightPx: number) => void;
 }
 
 function SheetHeader({ name }: { name: string }) {
@@ -41,7 +43,11 @@ function SheetNameRow({ name, onClose }: { name: string; onClose: () => void }) 
   );
 }
 
-export function MobileBuildingSheet({ reportListSlot, onHeightChange }: MobileBuildingSheetProps) {
+export function MobileBuildingSheet({
+  reportListSlot,
+  onHeightChange,
+  onVisibleHeightChange,
+}: MobileBuildingSheetProps) {
   const { buildingId, radius, setRadius, clear } = useBuildingSelection();
   const { data: insight, isPending, isFetching, isError, error, refetch } = useInsightQuery(
     buildingId,
@@ -50,16 +56,14 @@ export function MobileBuildingSheet({ reportListSlot, onHeightChange }: MobileBu
   const location = useLocation();
   const navigate = useNavigate();
   const navigationType = useNavigationType();
+  const { absorb } = useMobileFloatingPanelClose();
   const mobileState = readMobileLocationState(location.state);
   const hasStackedFlag = Boolean(mobileState.mobileSheetFull || mobileState.mobileFloating);
   const prevRef = useRef({ buildingId, radius, hasStackedFlag });
-  // 누른 시점의 buildingId를 기억해, 닫히는 도중(또는 닫힌 뒤) 다른 건물을 고르면 새
-  // BottomSheet가 처음부터 닫힌 채로 뜨지 않게 한다 — bool 하나로 두면 버튼을 누른 뒤
-  // buildingId가 바뀌어도 그 값이 그대로 남아 새 시트의 첫 렌더에 그대로 전달된다.
+  // 닫히는 도중 다른 건물을 고르면 새 시트가 처음부터 닫힌 채로 뜨지 않게 기억해 둔다.
   const [closeRequestedForId, setCloseRequestedForId] = useState<number | null>(null);
 
-  // 닫힌 뒤(buildingId가 null인 동안) 지워 둔다 — 안 지우면 같은 건물을 다시 고를 때
-  // closeRequestedForId가 그 새 buildingId와 우연히 같아져 또 바로 닫혀 버린다.
+  // 닫힌 뒤 지워야 같은 건물을 다시 고를 때 또 바로 안 닫힌다.
   useEffect(() => {
     if (buildingId === null) setCloseRequestedForId(null);
   }, [buildingId]);
@@ -68,9 +72,7 @@ export function MobileBuildingSheet({ reportListSlot, onHeightChange }: MobileBu
     const prev = prevRef.current;
     prevRef.current = { buildingId, radius, hasStackedFlag };
 
-    // 전체(또는 3단계의 레이어·내 건물 시트)를 닫는 뒤로 가기(×·쓸기·브라우저 뒤로 가기 전부
-    // navigate(-1) 계열의 POP)가 같은 건물 안에서 일어났다면, 그사이 반경을 바꿨어도 그 값을
-    // 지킨다 — 뒤로 가기로 더 이전 엔트리에 얼어붙은 반경으로 되돌아가지 않게.
+    // 뒤로 가기로 같은 건물의 전체 펼침·패널이 닫혔다면 그사이 바꾼 반경을 지킨다.
     const justCollapsedOwnLayer
       = navigationType === 'POP'
         && buildingId === prev.buildingId
@@ -89,7 +91,8 @@ export function MobileBuildingSheet({ reportListSlot, onHeightChange }: MobileBu
 
   function handleSnapPointChange(next: SheetSnapPoint) {
     if (next === 'full') {
-      pushMobileLocationState(navigate, location, { mobileSheetFull: true });
+      const nav = absorb({ mobileSheetFull: true });
+      navigate(location.pathname + location.search, { replace: nav.replace, state: nav.state });
       return;
     }
     if (isFull) navigate(-1);
@@ -101,12 +104,13 @@ export function MobileBuildingSheet({ reportListSlot, onHeightChange }: MobileBu
 
   return (
     <BottomSheet
-      key={buildingId}
+      contentKey={buildingId}
       snapPoint={snapPoint}
       onSnapPointChange={handleSnapPointChange}
       onClose={clear}
       closeRequested={closeRequestedForId === buildingId}
       onHeightChange={onHeightChange}
+      onVisibleHeightChange={onVisibleHeightChange}
       headerSlot={
         snapPoint === 'full'
           ? <SheetHeader name={name} />

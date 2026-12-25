@@ -25,8 +25,10 @@ export function pushMobileLocationState(
   navigate: NavigateFunction,
   location: Location,
   patch: MobileLocationState,
+  options?: { replace?: boolean },
 ) {
   navigate(location.pathname + location.search, {
+    replace: options?.replace ?? false,
     state: { ...readMobileLocationState(location.state), ...patch },
   });
 }

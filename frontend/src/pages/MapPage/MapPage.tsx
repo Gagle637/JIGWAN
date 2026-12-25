@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
+import type { SheetSnapPoint } from '@/components/ui/BottomSheet/BottomSheet';
 import { ErrorState } from '@/components/ui/ErrorState';
 import { BeforeAfterSwipeControl } from '@/features/building/components/BeforeAfterSwipeControl';
 import { BeforeAfterSwipeLayer } from '@/features/building/components/BeforeAfterSwipeLayer';
@@ -47,19 +48,36 @@ export function MapPage() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const isMobile = useIsMobile();
   const [mobileSheetHeightPx, setMobileSheetHeightPx] = useState(0);
+  // mobileSheetHeightPx(패딩용)와 달리 닫히는 동안·닫힌 뒤에는 0으로 돌아가야 해서 따로 둔다.
+  const [mobileSheetVisibleHeightPx, setMobileSheetVisibleHeightPx] = useState(0);
+  // location.state의 mobileSheetFull은 즉시 바뀌지만 padding은 시트가 다시 재보고해야 바뀐다 —
+  // 그 사이(전체→절반 전환 중) 다시 맞추기를 늦춰 전체 기준 padding으로 잘못 fit하는 것을 막는다.
+  const [mobileSheetReportedFull, setMobileSheetReportedFull] = useState(false);
   const isMobileSheetFull = readMobileLocationState(location.state).mobileSheetFull === true;
   const mobilePanPadding = useMemo(
     () => getMobilePanPadding(mobileSheetHeightPx, mobileTopInsetPx),
     [mobileSheetHeightPx],
   );
 
+  function handleSheetHeightChange(heightPx: number, snapPoint: SheetSnapPoint) {
+    setMobileSheetHeightPx(heightPx);
+    setMobileSheetReportedFull(snapPoint === 'full');
+  }
+
+  useEffect(() => {
+    if (buildingId === null) {
+      setMobileSheetHeightPx(0);
+      setMobileSheetReportedFull(false);
+    }
+  }, [buildingId]);
+
   useEffect(() => {
     if (!isMobile) return undefined;
-    document.documentElement.style.setProperty('--m-sheet-offset', `${mobileSheetHeightPx}px`);
+    document.documentElement.style.setProperty('--m-sheet-offset', `${mobileSheetVisibleHeightPx}px`);
     return () => {
       document.documentElement.style.removeProperty('--m-sheet-offset');
     };
-  }, [isMobile, mobileSheetHeightPx]);
+  }, [isMobile, mobileSheetVisibleHeightPx]);
 
   function handleCloseBuildingPanel() {
     clear();
@@ -141,7 +159,13 @@ export function MapPage() {
       <BeforeAfterSwipeLayer />
       <BeforeAfterSwipeControl />
       {isMobile
-        ? <MapPanOnSelection padding={mobilePanPadding} suspendRefit={isMobileSheetFull} />
+        ? (
+            <MapPanOnSelection
+              padding={mobilePanPadding}
+              suspendRefit={isMobileSheetFull || mobileSheetReportedFull}
+              isPaddingReady={mobileSheetHeightPx > 0}
+            />
+          )
         : <MapPanOnSelection />}
       {isMobile
         ? (
@@ -149,7 +173,8 @@ export function MapPage() {
               searchInputRef={searchInputRef}
               reportListSlot={reportListSlot}
               onSelectBuilding={select}
-              onSheetHeightChange={setMobileSheetHeightPx}
+              onSheetHeightChange={handleSheetHeightChange}
+              onSheetVisibleHeightChange={setMobileSheetVisibleHeightPx}
             />
           )
         : (

@@ -12,6 +12,13 @@
   border-radius: 0;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  .ol-attribution,
+  .ol-attribution.ol-uncollapsible {
+    transition: bottom 240ms ease-out;
+  }
+}
+
 .ol-attribution:not(.ol-collapsed) {
   background: transparent;
 }

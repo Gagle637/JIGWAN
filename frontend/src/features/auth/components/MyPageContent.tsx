@@ -41,17 +41,31 @@ export function MyPageContent() {
   }
 
   return (
-    <div className="mx-auto mt-10 w-full max-w-sm border border-border bg-surface px-10 pt-10 pb-8">
-      <h2 className="font-serif text-title-lg text-foreground">마이페이지</h2>
+    <div className="mx-auto w-full px-5 pt-2 md:mt-10 md:max-w-sm md:border md:border-border md:bg-surface md:px-10 md:pt-10 md:pb-8">
+      <h2 className="hidden font-serif text-title-lg text-foreground md:block">마이페이지</h2>
 
-      <InfoSection>
-        <p className="text-label text-foreground-muted">이메일</p>
-        <p className="mb-4 text-body-sm text-foreground">{email ?? '-'}</p>
-        <div className="flex items-center justify-between">
-          <Button variant="ghost" onClick={handleLogout}>
+      <InfoSection className="border-b-0 py-6 md:border-b md:py-8">
+        <h3 className="mb-4 font-serif text-title-md text-foreground md:hidden">계정</h3>
+        <div className="flex items-center justify-between gap-3 md:block">
+          <p className="flex-none text-label text-foreground-muted">이메일</p>
+          <p className="min-w-0 flex-1 text-right text-body-sm break-words text-foreground md:mb-4 md:w-auto md:flex-none md:text-left md:break-normal">
+            {email ?? '-'}
+          </p>
+        </div>
+        <div className="my-6 border-t border-border md:hidden" />
+        <div className="grid grid-cols-2 gap-2 md:flex md:items-center md:justify-between md:gap-0">
+          <Button
+            variant="ghost"
+            className="w-full border border-border-strong md:w-auto md:border-0"
+            onClick={handleLogout}
+          >
             로그아웃
           </Button>
-          <Button variant="ghost" className="text-danger" onClick={() => setConfirmingDelete(true)}>
+          <Button
+            variant="ghost"
+            className="w-full border border-border-strong text-danger md:w-auto md:border-0"
+            onClick={() => setConfirmingDelete(true)}
+          >
             회원 탈퇴
           </Button>
         </div>

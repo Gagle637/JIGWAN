@@ -56,62 +56,59 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <AuthScreenLayout>
-      <div className="w-full max-w-[400px] border border-border bg-surface/92 px-10 pt-10 pb-8">
-        <h2 className="font-serif text-title-lg text-foreground">비밀번호 재설정</h2>
-        {isTokenInvalid
-          ? (
-              <div className="mt-6 space-y-3">
-                <p className="text-sm text-danger">
-                  링크가 만료되었거나 이미 사용했어요. 다시 요청해 주세요.
-                </p>
-                <Link to="/forgot-password" className="text-sm text-primary hover:underline">
-                  재설정 다시 요청하기
-                </Link>
+    <AuthScreenLayout title="비밀번호 재설정" switchLinkLabel="로그인으로 돌아가기" switchLinkTo="/login">
+      {isTokenInvalid
+        ? (
+            <div className="mt-6 space-y-3">
+              <p className="text-sm text-danger">
+                링크가 만료되었거나 이미 사용했어요. 다시 요청해 주세요.
+              </p>
+              <Link to="/forgot-password" className="text-sm text-primary hover:underline">
+                재설정 다시 요청하기
+              </Link>
+            </div>
+          )
+        : (
+            <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
+              <div>
+                <label className="mb-1 block text-label text-foreground-muted" htmlFor="reset-new-password">
+                  새 비밀번호
+                </label>
+                <Input
+                  id="reset-new-password"
+                  type="password"
+                  className="h-[52px] w-full"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                />
+                {fieldErrors.new_password?.map((message) => (
+                  <p key={message} className="mt-1 text-xs text-danger">
+                    {message}
+                  </p>
+                ))}
               </div>
-            )
-          : (
-              <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-                <div>
-                  <label className="mb-1 block text-label text-foreground-muted" htmlFor="reset-new-password">
-                    새 비밀번호
-                  </label>
-                  <Input
-                    id="reset-new-password"
-                    type="password"
-                    className="h-[52px] w-full"
-                    value={newPassword}
-                    onChange={(event) => setNewPassword(event.target.value)}
-                  />
-                  {fieldErrors.new_password?.map((message) => (
-                    <p key={message} className="mt-1 text-xs text-danger">
-                      {message}
-                    </p>
-                  ))}
-                </div>
-                <div>
-                  <label className="mb-1 block text-label text-foreground-muted" htmlFor="reset-confirm-password">
-                    새 비밀번호 확인
-                  </label>
-                  <Input
-                    id="reset-confirm-password"
-                    type="password"
-                    className="h-[52px] w-full"
-                    value={confirmPassword}
-                    onChange={(event) => setConfirmPassword(event.target.value)}
-                  />
-                  {fieldErrors.confirm_password?.map((message) => (
-                    <p key={message} className="mt-1 text-xs text-danger">
-                      {message}
-                    </p>
-                  ))}
-                </div>
-                <Button type="submit" className="h-[52px] w-full" disabled={confirmMutation.isPending}>
-                  비밀번호 바꾸기
-                </Button>
-              </form>
-            )}
-      </div>
+              <div>
+                <label className="mb-1 block text-label text-foreground-muted" htmlFor="reset-confirm-password">
+                  새 비밀번호 확인
+                </label>
+                <Input
+                  id="reset-confirm-password"
+                  type="password"
+                  className="h-[52px] w-full"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                />
+                {fieldErrors.confirm_password?.map((message) => (
+                  <p key={message} className="mt-1 text-xs text-danger">
+                    {message}
+                  </p>
+                ))}
+              </div>
+              <Button type="submit" className="h-[52px] w-full" disabled={confirmMutation.isPending}>
+                비밀번호 바꾸기
+              </Button>
+            </form>
+          )}
     </AuthScreenLayout>
   );
 }

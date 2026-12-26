@@ -56,6 +56,7 @@ export function MobileSearchBar({ searchInputRef }: MobileSearchBarProps) {
         to={isAuthenticated ? '/me' : buildLoginPath(location)}
         aria-label={isAuthenticated ? '마이페이지' : '로그인'}
         replace={openPanel !== null}
+        state={isAuthenticated ? { from: location.pathname + location.search } : undefined}
         onClick={handleNavigateAway}
         data-m-panel-self-close
         className="grid h-full w-control-height flex-none place-content-center border-l border-border text-foreground"

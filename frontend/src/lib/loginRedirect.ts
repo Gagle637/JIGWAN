@@ -13,3 +13,16 @@ export function buildLoginPath(location: LoginPathLocation): string {
   const redirect = sanitizeRedirectTarget(`${location.pathname}${location.search}`);
   return `/login?redirect=${encodeURIComponent(redirect)}`;
 }
+
+export function withRedirect(path: string, redirectParam: string | null): string {
+  if (!redirectParam) return path;
+  const redirect = sanitizeRedirectTarget(redirectParam);
+  if (redirect === '/') return path;
+  return `${path}?redirect=${encodeURIComponent(redirect)}`;
+}
+
+export function mapReturnPath(redirectParam: string | null): string {
+  const target = sanitizeRedirectTarget(redirectParam);
+  const pathname = target.split('?')[0];
+  return pathname === '/' ? target : '/';
+}

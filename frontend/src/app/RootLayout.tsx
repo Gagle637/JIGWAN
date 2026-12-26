@@ -102,7 +102,7 @@ export function RootLayout() {
           )}
         </header>
       )}
-      <main className="flex-1 overflow-hidden">
+      <main className="min-h-0 flex-1 overflow-clip">
         <Outlet />
       </main>
       <Toast />

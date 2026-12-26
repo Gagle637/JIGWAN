@@ -14,12 +14,8 @@ const connectedGeoJsonSlugs: string[] = [
 
 export function layerAvailability(
   layer: MapLayer,
-  isCoveredBySwipe: boolean = false,
   isAuthenticated: boolean = true,
 ): LayerAvailability {
-  if (layer.slug === layerSlugs.beforeAfter && isCoveredBySwipe) {
-    return { enabled: false, reason: '건물 패널의 개발 징후에서 비교 중' };
-  }
   if (layer.slug === layerSlugs.myBuildings && !isAuthenticated) {
     return { enabled: false, reason: '로그인이 필요합니다.' };
   }

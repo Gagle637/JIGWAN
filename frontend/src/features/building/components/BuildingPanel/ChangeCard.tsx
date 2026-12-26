@@ -1,3 +1,5 @@
+import { faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { visibleHeightPx } from '@/components/ui/BottomSheet/sheetGeometry';
@@ -13,12 +15,16 @@ import {
   panMaxZoomDefault,
 } from '@/features/building/panelLayout';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
+import { layerSlugs } from '@/features/map/layerSlugs';
 import { useMapInstance } from '@/features/map/mapContext';
+import { useLayersQuery } from '@/features/map/queries';
 import { formatPeriodMeta } from '@/lib/formatDate';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useIsMobile } from '@/lib/useIsMobile';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
+import { useLayerPanelStore, useLayerVisible } from '@/stores/layerPanelStore';
 import type { ChangeComparePeriod, Insight, InsightChangeArea } from '@/types/insight';
+import type { MapLayer } from '@/types/layer';
 
 import { MissingDataCard } from './MissingDataCard';
 
@@ -31,6 +37,10 @@ const periodLabels: Record<ChangeComparePeriod, string> = {
   '2y': '최근 2년',
   '3y': '최근 3년',
 };
+
+function selectBeforeAfterLayerDef(layers: MapLayer[]) {
+  return layers.find((layer) => layer.slug === layerSlugs.beforeAfter);
+}
 
 function availablePeriods(
   before: Partial<Record<ChangeComparePeriod, string>>,
@@ -48,6 +58,9 @@ export function ChangeCard({ insight }: ChangeCardProps) {
   const openSwipe = useBeforeAfterSwipeStore((state) => state.open);
   const closeSwipe = useBeforeAfterSwipeStore((state) => state.close);
   const setComparePeriod = useBeforeAfterSwipeStore((state) => state.setComparePeriod);
+  const { data: beforeAfterLayerDef } = useLayersQuery(selectBeforeAfterLayerDef);
+  const beforeAfterLayerVisible = useLayerVisible(layerSlugs.beforeAfter, beforeAfterLayerDef?.default_visible ?? false);
+  const setLayerVisible = useLayerPanelStore((state) => state.setVisible);
 
   const sectionMessage = getSectionMessage(insight.status, 'change', insight.missing);
 
@@ -87,6 +100,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
   function handleToggleSwipe() {
     if (isSwipeOpen) {
       closeSwipe();
+      setLayerVisible(layerSlugs.beforeAfter, useBeforeAfterSwipeStore.getState().layerVisibleBeforeOpen);
       return;
     }
     if (!map) return;
@@ -96,7 +110,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
 
     if (isMobile) {
       collapseSheetIfFull();
-      openSwipe(nextPeriod, 50);
+      openSwipe(nextPeriod, 50, beforeAfterLayerVisible);
       return;
     }
 
@@ -106,7 +120,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
     const startPositionPct
       = containerWidthPx > 0 ? (visibleWidthPx / 2 / containerWidthPx) * 100 : 50;
 
-    openSwipe(nextPeriod, startPositionPct);
+    openSwipe(nextPeriod, startPositionPct, beforeAfterLayerVisible);
   }
 
   return (
@@ -131,15 +145,25 @@ export function ChangeCard({ insight }: ChangeCardProps) {
       )}
       {canSwipe && (
         <div className="mt-3 border-t border-border pt-3">
-          <Button variant={isSwipeOpen ? 'primary' : 'ghost'} size="sm" onClick={handleToggleSwipe}>
-            {isSwipeOpen ? '위성 영상 비교 끄기' : '위성 영상 비교'}
+          <Button
+            variant={isSwipeOpen ? 'primary' : 'secondary'}
+            className="h-11 w-full"
+            onClick={handleToggleSwipe}
+          >
+            {!isSwipeOpen && (
+              <span className="mr-1.5 inline-flex items-center gap-0.5" aria-hidden="true">
+                <FontAwesomeIcon icon={faChevronLeft} className="h-3 w-3" />
+                <FontAwesomeIcon icon={faChevronRight} className="h-3 w-3" />
+              </span>
+            )}
+            {isSwipeOpen ? '위성 영상 비교 끄기' : '이전·이후 위성 영상 비교'}
           </Button>
           {isSwipeOpen && (
             <div className="mt-2 flex gap-1">
               {periods.map((period) => (
                 <Button
                   key={period}
-                  variant={comparePeriod === period ? 'primary' : 'ghost'}
+                  variant={comparePeriod === period ? 'primary' : 'secondary'}
                   size="sm"
                   onClick={() => setComparePeriod(period)}
                 >

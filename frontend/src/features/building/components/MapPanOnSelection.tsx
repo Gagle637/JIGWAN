@@ -19,7 +19,7 @@ function fitKeyOf(buildingId: number, radius: number, padding: number[]): string
 export function MapPanOnSelection({ padding, suspendRefit = false, isPaddingReady = true }: MapPanOnSelectionProps) {
   const map = useMapInstance();
   const { buildingId, radius, wasSelectedByClick } = useBuildingSelection();
-  const { data: insight } = useInsightQuery(buildingId, radius);
+  const { data: insight, isPlaceholderData } = useInsightQuery(buildingId, radius);
   const settledBuildingIdRef = useRef<number | null>(null);
   // 클릭으로 고른 건물인지 — 그 반경이 그대로인 한, padding이 바뀌어도(시트 높이 변화 등)
   // 다시 맞추지 않는다(명세 12-4: 지도 클릭 선택은 다시 맞추지 않음).
@@ -40,6 +40,10 @@ export function MapPanOnSelection({ padding, suspendRefit = false, isPaddingRead
 
   useEffect(() => {
     if (!map || !insight || buildingId === null) return;
+    // 반경을 막 바꾼 직후에는 insight가 이전 반경의 placeholderData를 잠깐 돌려준다 — 그
+    // 임시 도형으로 fit하거나 키를 기록하면, 진짜 반경 데이터가 와도 키가 같아 보여 fit을
+    // 건너뛴다. 진짜 데이터가 올 때까지 기다린다.
+    if (isPlaceholderData) return;
     const effectivePadding = padding ?? getPanPaddingWithPanel();
     const key = fitKeyOf(buildingId, radius, effectivePadding);
     const isNewSelection = settledBuildingIdRef.current !== buildingId;
@@ -78,7 +82,7 @@ export function MapPanOnSelection({ padding, suspendRefit = false, isPaddingRead
       maxZoom: panMaxZoomDefault,
       duration: 300,
     });
-  }, [map, insight, buildingId, radius, wasSelectedByClick, padding, suspendRefit, isPaddingReady]);
+  }, [map, insight, buildingId, radius, wasSelectedByClick, padding, suspendRefit, isPaddingReady, isPlaceholderData]);
 
   return null;
 }

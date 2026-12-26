@@ -122,7 +122,7 @@ LAYERS = [
     },
     {
         "slug": "before_after",
-        "name": "위성 영상 비교(이전·이후)",
+        "name": "위성 영상",
         "group": "개발",
         "kind": MapLayer.Kind.ANALYSIS,
         "order": 7,

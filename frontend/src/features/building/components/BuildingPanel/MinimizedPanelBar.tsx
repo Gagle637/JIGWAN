@@ -1,6 +1,9 @@
 import type { RefObject } from 'react';
-import { faChevronDown, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faChevronDown, faLocationDot, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+
+const iconButtonClassName
+  = 'grid h-7 w-7 flex-none place-content-center rounded-sm text-foreground-muted hover:bg-surface-muted hover:text-foreground disabled:text-foreground-disabled disabled:hover:bg-transparent disabled:hover:text-foreground-disabled';
 
 interface MinimizedPanelBarProps {
   hidden: boolean;
@@ -8,6 +11,8 @@ interface MinimizedPanelBarProps {
   address: string | null;
   onExpand: () => void;
   onClose: () => void;
+  onLocate: () => void;
+  locateDisabled: boolean;
   expandButtonRef: RefObject<HTMLButtonElement | null>;
 }
 
@@ -28,13 +33,15 @@ export function MinimizedPanelBar({
   address,
   onExpand,
   onClose,
+  onLocate,
+  locateDisabled,
   expandButtonRef,
 }: MinimizedPanelBarProps) {
   const displayName = name ?? (address ? shortenAddress(address) : '선택한 건물');
   const displayTitle = name ? undefined : (address ?? undefined);
 
   return (
-    <div hidden={hidden} className="flex h-panel-bar flex-none items-center gap-2 bg-surface py-0 pr-3 pl-4">
+    <div hidden={hidden} className="flex h-full flex-none items-center gap-2 bg-surface pr-1 pl-4">
       <button
         type="button"
         title={displayTitle}
@@ -43,24 +50,36 @@ export function MinimizedPanelBar({
       >
         {displayName}
       </button>
-      <button
-        type="button"
-        ref={expandButtonRef}
-        aria-label="패널 펼치기"
-        aria-expanded={false}
-        className="grid h-9 w-9 flex-none place-content-center rounded-sm text-foreground-muted hover:bg-surface-muted hover:text-foreground"
-        onClick={onExpand}
-      >
-        <FontAwesomeIcon icon={faChevronDown} className="h-4 w-4" aria-hidden="true" />
-      </button>
-      <button
-        type="button"
-        aria-label="닫기"
-        className="grid h-9 w-9 flex-none place-content-center rounded-sm text-foreground-muted hover:bg-surface-muted hover:text-foreground"
-        onClick={onClose}
-      >
-        <FontAwesomeIcon icon={faXmark} className="h-4 w-4" aria-hidden="true" />
-      </button>
+      <div className="flex flex-none items-center gap-0.5">
+        <button
+          type="button"
+          aria-label="건물 위치로 이동"
+          title="건물 위치로 이동"
+          disabled={locateDisabled}
+          className={iconButtonClassName}
+          onClick={onLocate}
+        >
+          <FontAwesomeIcon icon={faLocationDot} className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          ref={expandButtonRef}
+          aria-label="패널 펼치기"
+          aria-expanded={false}
+          className={iconButtonClassName}
+          onClick={onExpand}
+        >
+          <FontAwesomeIcon icon={faChevronDown} className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          aria-label="닫기"
+          className={iconButtonClassName}
+          onClick={onClose}
+        >
+          <FontAwesomeIcon icon={faXmark} className="h-3.5 w-3.5" aria-hidden="true" />
+        </button>
+      </div>
     </div>
   );
 }

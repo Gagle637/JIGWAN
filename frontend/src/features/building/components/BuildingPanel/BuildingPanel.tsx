@@ -1,6 +1,7 @@
 import type { ReactNode, RefObject } from 'react';
 
 import { PanelBar } from '@/components/ui/PanelBar';
+import { fitMapToRadiusGeometry } from '@/features/building/fitMapToRadius';
 import {
   buildingPanelExpandedWidthCss,
   buildingPanelWidthCss,
@@ -8,6 +9,7 @@ import {
 } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { useMapInstance } from '@/features/map/mapContext';
 import { cn } from '@/lib/cn';
 
 import { BuildingPanelBody } from './BuildingPanelBody';
@@ -34,6 +36,7 @@ export function BuildingPanel({
   minimizeButtonRef,
   expandButtonRef,
 }: BuildingPanelProps) {
+  const map = useMapInstance();
   const { buildingId, radius, setRadius, clear } = useBuildingSelection();
   const { data: insight, isPending, isFetching, isError, error, refetch } = useInsightQuery(
     buildingId,
@@ -47,11 +50,16 @@ export function BuildingPanel({
     searchInputRef.current?.focus();
   }
 
+  function handleLocate() {
+    if (!map || !insight) return;
+    fitMapToRadiusGeometry(map, insight.radius_geometry, { isMinimized });
+  }
+
   return (
     <aside
       className={cn(
         'absolute top-panel-inset right-panel-inset z-40 flex flex-col border border-border-strong bg-surface',
-        !isMinimized && 'bottom-panel-inset',
+        isMinimized ? 'h-map-control' : 'bottom-panel-inset',
       )}
       style={{
         width: isMinimized
@@ -67,6 +75,8 @@ export function BuildingPanel({
         address={insight?.building.address ?? null}
         onExpand={onExpand}
         onClose={handleClose}
+        onLocate={handleLocate}
+        locateDisabled={!insight}
         expandButtonRef={expandButtonRef}
       />
       <div hidden={isMinimized} className="flex min-h-0 flex-1 flex-col">
@@ -77,6 +87,8 @@ export function BuildingPanel({
               onMinimize={onMinimize}
               minimizeButtonRef={minimizeButtonRef}
               onClose={handleClose}
+              onLocate={handleLocate}
+              locateDisabled={!insight}
             />
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-panel-padding">
               <BuildingPanelBody

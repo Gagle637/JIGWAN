@@ -1,13 +1,9 @@
 import { useEffect, useRef } from 'react';
 
-import {
-  getPanPaddingWithoutPanel,
-  getPanPaddingWithPanel,
-  panMaxZoomDefault,
-} from '@/features/building/panelLayout';
+import { fitMapToRadiusGeometry } from '@/features/building/fitMapToRadius';
+import { getPanPaddingWithPanel } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
-import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
 import { useMapInstance } from '@/features/map/mapContext';
 
 interface MapPanOnSelectionProps {
@@ -85,18 +81,7 @@ export function MapPanOnSelection({
 
     settledRadiusRef.current = radius;
     lastFittedKeyRef.current = key;
-    const geometry = geoJsonFormat.readGeometry(insight.radius_geometry, {
-      dataProjection: 'EPSG:4326',
-      featureProjection: 'EPSG:3857',
-    });
-    if (!geometry) return;
-    const fitPadding = padding
-      ?? (isMinimizedRef.current ? getPanPaddingWithoutPanel() : getPanPaddingWithPanel());
-    map.getView().fit(geometry.getExtent(), {
-      padding: fitPadding,
-      maxZoom: panMaxZoomDefault,
-      duration: 300,
-    });
+    fitMapToRadiusGeometry(map, insight.radius_geometry, { padding, isMinimized: isMinimizedRef.current });
   }, [map, insight, buildingId, radius, wasSelectedByClick, padding, suspendRefit, isPaddingReady, isPlaceholderData]);
 
   return null;

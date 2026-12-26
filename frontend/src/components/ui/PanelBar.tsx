@@ -1,6 +1,9 @@
 import type { RefObject } from 'react';
-import { faArrowLeft, faMinus, faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faArrowLeft, faLocationDot, faMinus, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+
+const locateButtonClassName
+  = 'grid h-9 w-9 place-content-center rounded-sm text-foreground-muted hover:bg-surface-muted hover:text-foreground disabled:text-foreground-disabled disabled:hover:bg-transparent disabled:hover:text-foreground-disabled';
 
 interface PanelBarProps {
   title?: string;
@@ -8,6 +11,8 @@ interface PanelBarProps {
   backLabel?: string;
   onDelete?: () => void;
   deleteLabel?: string;
+  onLocate?: () => void;
+  locateDisabled?: boolean;
   onMinimize?: () => void;
   minimizeButtonRef?: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
@@ -19,6 +24,8 @@ export function PanelBar({
   backLabel,
   onDelete,
   deleteLabel,
+  onLocate,
+  locateDisabled,
   onMinimize,
   minimizeButtonRef,
   onClose,
@@ -44,6 +51,18 @@ export function PanelBar({
             onClick={onDelete}
           >
             {deleteLabel}
+          </button>
+        )}
+        {onLocate && (
+          <button
+            type="button"
+            aria-label="건물 위치로 이동"
+            title="건물 위치로 이동"
+            disabled={locateDisabled}
+            className={locateButtonClassName}
+            onClick={onLocate}
+          >
+            <FontAwesomeIcon icon={faLocationDot} className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
         {onMinimize && (

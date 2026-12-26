@@ -13,6 +13,7 @@ import { useLayersQuery } from '@/features/map/queries';
 import { useOlLayer } from '@/features/map/useOlLayer';
 import { useIsMobile } from '@/lib/useIsMobile';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
+import { useBuildingPanelStore } from '@/stores/buildingPanelStore';
 import { useLayerVisible } from '@/stores/layerPanelStore';
 import type { MapLayer, MapLayerRegion } from '@/types/layer';
 
@@ -26,6 +27,7 @@ export function BeforeAfterSwipeLayer() {
   const map = useMapInstance();
   const isMobile = useIsMobile();
   const { buildingId } = useBuildingSelection();
+  const isMinimized = useBuildingPanelStore((state) => state.isMinimized);
   const { data: layerDef } = useLayersQuery(selectBeforeAfterLayerDef);
   const isVisible = useLayerVisible(layerSlugs.beforeAfter, layerDef?.default_visible ?? false);
   const selectedYear = useBeforeAfterSwipeStore((state) => state.selectedYear);
@@ -47,7 +49,7 @@ export function BeforeAfterSwipeLayer() {
     }
     if (positionPct === null) {
       const containerWidthPx = map?.getSize()?.[0] ?? 0;
-      const visibleWidthPx = isMobile || buildingId === null
+      const visibleWidthPx = isMobile || buildingId === null || isMinimized
         ? containerWidthPx
         : Math.max(containerWidthPx - getBuildingPanelWidthPx(), 0);
       setPositionPct(containerWidthPx > 0 ? (visibleWidthPx / 2 / containerWidthPx) * 100 : 50);
@@ -58,7 +60,18 @@ export function BeforeAfterSwipeLayer() {
     ) {
       setSelectedYear(referenceRegion.compare[0]?.year ?? null);
     }
-  }, [isVisible, referenceRegion, selectedYear, positionPct, map, isMobile, buildingId, setSelectedYear, setPositionPct]);
+  }, [
+    isVisible,
+    referenceRegion,
+    selectedYear,
+    positionPct,
+    map,
+    isMobile,
+    buildingId,
+    isMinimized,
+    setSelectedYear,
+    setPositionPct,
+  ]);
 
   const afterLayers = useMemo(
     () =>

@@ -1,6 +1,10 @@
 import { useEffect, useRef } from 'react';
 
-import { getPanPaddingWithPanel, panMaxZoomDefault } from '@/features/building/panelLayout';
+import {
+  getPanPaddingWithoutPanel,
+  getPanPaddingWithPanel,
+  panMaxZoomDefault,
+} from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
@@ -10,17 +14,26 @@ interface MapPanOnSelectionProps {
   padding?: number[];
   suspendRefit?: boolean;
   isPaddingReady?: boolean;
+  isMinimized?: boolean;
 }
 
 function fitKeyOf(buildingId: number, radius: number, padding: number[]): string {
   return `${buildingId}:${radius}:${padding.join(',')}`;
 }
 
-export function MapPanOnSelection({ padding, suspendRefit = false, isPaddingReady = true }: MapPanOnSelectionProps) {
+export function MapPanOnSelection({
+  padding,
+  suspendRefit = false,
+  isPaddingReady = true,
+  isMinimized = false,
+}: MapPanOnSelectionProps) {
   const map = useMapInstance();
   const { buildingId, radius, wasSelectedByClick } = useBuildingSelection();
   const { data: insight, isPlaceholderData } = useInsightQuery(buildingId, radius);
   const settledBuildingIdRef = useRef<number | null>(null);
+  // 접기·펼치기만으로 다시 맞추지 않도록 isMinimized는 deps에 안 넣고 ref로 읽는다.
+  const isMinimizedRef = useRef(isMinimized);
+  isMinimizedRef.current = isMinimized;
   // 클릭으로 고른 건물인지 — 그 반경이 그대로인 한, padding이 바뀌어도(시트 높이 변화 등)
   // 다시 맞추지 않는다(명세 12-4: 지도 클릭 선택은 다시 맞추지 않음).
   const settledByClickRef = useRef(false);
@@ -77,8 +90,10 @@ export function MapPanOnSelection({ padding, suspendRefit = false, isPaddingRead
       featureProjection: 'EPSG:3857',
     });
     if (!geometry) return;
+    const fitPadding = padding
+      ?? (isMinimizedRef.current ? getPanPaddingWithoutPanel() : getPanPaddingWithPanel());
     map.getView().fit(geometry.getExtent(), {
-      padding: effectivePadding,
+      padding: fitPadding,
       maxZoom: panMaxZoomDefault,
       duration: 300,
     });

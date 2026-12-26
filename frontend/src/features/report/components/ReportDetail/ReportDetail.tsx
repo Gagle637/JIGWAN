@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { RefObject } from 'react';
 import { faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link, useLocation } from 'react-router-dom';
@@ -27,6 +28,8 @@ interface ReportDetailProps {
   onBack: () => void;
   onClose: () => void;
   onRetry: (newReportId: number) => void;
+  onMinimize: () => void;
+  minimizeButtonRef: RefObject<HTMLButtonElement | null>;
 }
 
 function useNowTick(enabled: boolean): number {
@@ -74,7 +77,17 @@ function ReportHeader({ title, address, detail }: { title: string; address: stri
   );
 }
 
-export function ReportDetail({ buildingId, reportId, title, address, onBack, onClose, onRetry }: ReportDetailProps) {
+export function ReportDetail({
+  buildingId,
+  reportId,
+  title,
+  address,
+  onBack,
+  onClose,
+  onRetry,
+  onMinimize,
+  minimizeButtonRef,
+}: ReportDetailProps) {
   const isAuthenticated = useIsAuthenticated();
   const isRestoring = useIsRestoringSession();
   const location = useLocation();
@@ -104,8 +117,14 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
   if (!isAuthenticated) {
     return (
       <>
-        <PanelBar onBack={onBack} backLabel="건물 정보" onClose={onClose} />
-        <div className="flex-1 overflow-y-auto p-panel-padding">
+        <PanelBar
+          onBack={onBack}
+          backLabel="건물 정보"
+          onMinimize={onMinimize}
+          minimizeButtonRef={minimizeButtonRef}
+          onClose={onClose}
+        />
+        <div className="min-h-0 flex-1 overflow-y-auto p-panel-padding">
           <p className="text-body-sm text-foreground-muted">리포트를 보려면 로그인이 필요해요.</p>
           <Link to={buildLoginPath(location)} className="mt-2 inline-block text-body-sm text-primary underline">
             로그인
@@ -118,8 +137,14 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
   if (isPending) {
     return (
       <>
-        <PanelBar onBack={onBack} backLabel="건물 정보" onClose={onClose} />
-        <div className="flex-1 overflow-y-auto p-panel-padding">
+        <PanelBar
+          onBack={onBack}
+          backLabel="건물 정보"
+          onMinimize={onMinimize}
+          minimizeButtonRef={minimizeButtonRef}
+          onClose={onClose}
+        />
+        <div className="min-h-0 flex-1 overflow-y-auto p-panel-padding">
           <p className="text-body-sm text-foreground-muted">불러오는 중...</p>
         </div>
       </>
@@ -130,8 +155,14 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
     const notFound = error instanceof ApiError && (error.status === 404 || error.status === 403);
     return (
       <>
-        <PanelBar onBack={onBack} backLabel="건물 정보" onClose={onClose} />
-        <div className="flex-1 overflow-y-auto p-panel-padding">
+        <PanelBar
+          onBack={onBack}
+          backLabel="건물 정보"
+          onMinimize={onMinimize}
+          minimizeButtonRef={minimizeButtonRef}
+          onClose={onClose}
+        />
+        <div className="min-h-0 flex-1 overflow-y-auto p-panel-padding">
           <p className="text-body-sm text-foreground-muted">
             {notFound ? '리포트를 찾을 수 없어요.' : '리포트를 불러올 수 없어요.'}
           </p>
@@ -147,10 +178,12 @@ export function ReportDetail({ buildingId, reportId, title, address, onBack, onC
         backLabel="건물 정보"
         onDelete={() => setDeleteConfirming(true)}
         deleteLabel="삭제"
+        onMinimize={onMinimize}
+        minimizeButtonRef={minimizeButtonRef}
         onClose={onClose}
       />
       <div
-        className="flex flex-1 flex-col overflow-y-auto p-panel-padding"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto p-panel-padding"
         aria-busy={detail.status === 'generating'}
       >
         <Confirm

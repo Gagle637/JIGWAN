@@ -10,6 +10,7 @@ import { useBeforeAfterReferenceRegion } from '@/features/building/useBeforeAfte
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { mobileAttributionBottomOffset } from '@/features/map/mobileOverlayOffset';
 import { useLayersQuery } from '@/features/map/queries';
+import { zoomControlReservedWidthPx } from '@/features/map/zoomControlLayout';
 import { cn } from '@/lib/cn';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useIsMobile } from '@/lib/useIsMobile';
@@ -100,7 +101,10 @@ export function BeforeAfterSwipeControl() {
 
   const rawLeftPx = (labelBoxPx.container * (positionPct ?? 0)) / 100;
   let beforeLeftPx = Math.max(labelBoxPx.before + labelGapPx, rawLeftPx - labelGapPx) - labelBoxPx.before;
-  let afterLeftPx = Math.min(labelBoxPx.container - labelGapPx - labelBoxPx.after, rawLeftPx + labelGapPx);
+  let afterLeftPx = Math.min(
+    labelBoxPx.container - labelGapPx - labelBoxPx.after - zoomControlReservedWidthPx,
+    rawLeftPx + labelGapPx,
+  );
   // 경계선이 가장자리에 가까우면 두 라벨이 같은 쪽으로 밀려 겹친다 — 가장자리에 붙은 쪽은 두고 반대쪽만 밀어낸다.
   if (beforeLeftPx + labelBoxPx.before + labelGapPx > afterLeftPx) {
     const pinnedToLeftEdge = beforeLeftPx - labelGapPx;

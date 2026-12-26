@@ -42,7 +42,7 @@
 }
 
 .ol-zoom {
-  top: var(--spacing-map-control-inset);
+  top: var(--m-zoom-top, var(--spacing-map-control-inset));
   left: auto;
   right: var(--spacing-map-control-inset);
   background: var(--color-surface);

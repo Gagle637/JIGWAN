@@ -1,4 +1,5 @@
-import { faArrowLeft, faXmark } from '@fortawesome/free-solid-svg-icons';
+import type { RefObject } from 'react';
+import { faArrowLeft, faMinus, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 interface PanelBarProps {
@@ -7,10 +8,21 @@ interface PanelBarProps {
   backLabel?: string;
   onDelete?: () => void;
   deleteLabel?: string;
+  onMinimize?: () => void;
+  minimizeButtonRef?: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
 }
 
-export function PanelBar({ title, onBack, backLabel, onDelete, deleteLabel, onClose }: PanelBarProps) {
+export function PanelBar({
+  title,
+  onBack,
+  backLabel,
+  onDelete,
+  deleteLabel,
+  onMinimize,
+  minimizeButtonRef,
+  onClose,
+}: PanelBarProps) {
   return (
     <div className="flex h-panel-bar flex-none items-center gap-4 border-b border-border bg-surface py-0 pr-3 pl-8">
       {title && <span className="text-label font-medium text-foreground-muted">{title}</span>}
@@ -32,6 +44,18 @@ export function PanelBar({ title, onBack, backLabel, onDelete, deleteLabel, onCl
             onClick={onDelete}
           >
             {deleteLabel}
+          </button>
+        )}
+        {onMinimize && (
+          <button
+            type="button"
+            ref={minimizeButtonRef}
+            aria-label="패널 최소화"
+            aria-expanded={true}
+            className="grid h-9 w-9 place-content-center rounded-sm text-foreground-muted hover:bg-surface-muted hover:text-foreground"
+            onClick={onMinimize}
+          >
+            <FontAwesomeIcon icon={faMinus} className="h-4 w-4" aria-hidden="true" />
           </button>
         )}
         <button

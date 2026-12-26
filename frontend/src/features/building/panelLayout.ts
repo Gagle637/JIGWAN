@@ -22,6 +22,15 @@ export function getPanPaddingWithPanel(): number[] {
   return [40, 40 + getBuildingPanelWidthPx(), 40, 40];
 }
 
+export function getPanPaddingWithoutPanel(): number[] {
+  return [40, 40, 40, 40];
+}
+
+export const minimizedPanelBarMaxWidthPx = 280;
+export const minimizedPanelBarMinWidthPx = 220;
+export const minimizedPanelBarWidthCss
+  = `clamp(${minimizedPanelBarMinWidthPx}px, 45vw - 160px, ${minimizedPanelBarMaxWidthPx}px)`;
+
 export const panMaxZoomDefault = 17;
 
 export const mobileTopInsetPx = 72;

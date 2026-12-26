@@ -1,3 +1,5 @@
+import { faStar } from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link, useLocation } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
@@ -23,8 +25,9 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
       <div className="relative z-20">
         <Link
           to={buildLoginPath(location)}
-          className="inline-flex h-map-control items-center whitespace-nowrap border border-border-strong bg-surface px-3 text-label font-medium text-foreground hover:border-foreground"
+          className="inline-flex h-map-control items-center gap-1.5 whitespace-nowrap border border-border-strong bg-surface px-3 text-label font-medium text-foreground hover:border-foreground"
         >
+          <FontAwesomeIcon icon={faStar} className="h-3.5 w-3.5" aria-hidden="true" />
           내 건물
         </Link>
       </div>
@@ -42,13 +45,14 @@ export function FavoritesPanel({ onSelectBuilding }: FavoritesPanelProps) {
         type="button"
         aria-expanded={isOpen}
         className={cn(
-          'h-map-control whitespace-nowrap border border-border-strong px-3 text-label font-medium',
+          'flex h-map-control items-center gap-1.5 whitespace-nowrap border border-border-strong px-3 text-label font-medium',
           isOpen
             ? 'border-foreground bg-foreground text-surface'
             : 'bg-surface text-foreground hover:border-foreground',
         )}
         onClick={() => togglePanel('favorites')}
       >
+        <FontAwesomeIcon icon={faStar} className="h-3.5 w-3.5" aria-hidden="true" />
         내 건물
       </button>
     </div>

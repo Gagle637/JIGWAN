@@ -25,6 +25,7 @@ import { CrimeLegendOverlay } from '@/features/map/components/CrimeLegendOverlay
 import { LayerControl } from '@/features/map/components/LayerControl/LayerControl';
 import { MapProvider } from '@/features/map/components/MapProvider';
 import { useLayersQuery } from '@/features/map/queries';
+import { zoomControlCollapsedPanelTopCss } from '@/features/map/zoomControlLayout';
 import { apiErrorMessage } from '@/features/report/apiErrorMessage';
 import { ReportDetail } from '@/features/report/components/ReportDetail/ReportDetail';
 import { ReportGenerationTracker } from '@/features/report/components/ReportGenerationTracker/ReportGenerationTracker';
@@ -33,6 +34,7 @@ import { useReportCreation } from '@/features/report/useReportCreation';
 import { useReportSelection } from '@/features/report/useReportSelection';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useIsMobile } from '@/lib/useIsMobile';
+import { useBuildingPanelStore } from '@/stores/buildingPanelStore';
 
 import { MobileMapOverlay } from './MobileMapOverlay';
 
@@ -46,6 +48,11 @@ export function MapPage() {
   const [, setSearchParams] = useSearchParams();
   const location = useLocation();
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const isMinimized = useBuildingPanelStore((state) => state.isMinimized);
+  const setMinimized = useBuildingPanelStore((state) => state.setMinimized);
+  const minimizeButtonRef = useRef<HTMLButtonElement>(null);
+  const expandButtonRef = useRef<HTMLButtonElement>(null);
+  const previousIsMinimizedRef = useRef(isMinimized);
   const isMobile = useIsMobile();
   const [mobileSheetHeightPx, setMobileSheetHeightPx] = useState(0);
   // mobileSheetHeightPx(패딩용)와 달리 닫히는 동안·닫힌 뒤에는 0으로 돌아가야 해서 따로 둔다.
@@ -68,8 +75,17 @@ export function MapPage() {
     if (buildingId === null) {
       setMobileSheetHeightPx(0);
       setMobileSheetReportedFull(false);
+      // ×·로고·뒤로 가기 등 어떤 방법으로 선택이 풀려도 다음 건물은 펼친 상태로 시작한다.
+      setMinimized(false);
     }
-  }, [buildingId]);
+  }, [buildingId, setMinimized]);
+
+  useEffect(() => {
+    if (previousIsMinimizedRef.current === isMinimized) return;
+    previousIsMinimizedRef.current = isMinimized;
+    if (isMinimized) expandButtonRef.current?.focus();
+    else minimizeButtonRef.current?.focus();
+  }, [isMinimized]);
 
   useEffect(() => {
     if (!isMobile) return undefined;
@@ -79,12 +95,29 @@ export function MapPage() {
     };
   }, [isMobile, mobileSheetVisibleHeightPx]);
 
+  useEffect(() => {
+    if (isMobile || !isMinimized || buildingId === null) return undefined;
+    document.documentElement.style.setProperty('--m-zoom-top', zoomControlCollapsedPanelTopCss);
+    return () => {
+      document.documentElement.style.removeProperty('--m-zoom-top');
+    };
+  }, [isMobile, isMinimized, buildingId]);
+
   function handleCloseBuildingPanel() {
     clear();
     searchInputRef.current?.focus();
   }
 
+  function handleMinimizeBuildingPanel() {
+    setMinimized(true);
+  }
+
+  function handleExpandBuildingPanel() {
+    setMinimized(false);
+  }
+
   function handleOpenTrackedReport(targetBuildingId: number, targetReportId: number) {
+    setMinimized(false);
     // select()와 openReport()를 따로 호출하면 둘 다 setSearchParams를 쓰면서도 서로의
     // 변경 전 검색 파라미터를 기준으로 계산해 하나가 다른 하나를 덮어쓴다 — b·report를
     // 한 번에 같이 바꿔야 한다.
@@ -142,6 +175,8 @@ export function MapPage() {
           onBack={closeReport}
           onClose={handleCloseBuildingPanel}
           onRetry={(newReportId) => openReport(newReportId, { replace: true })}
+          onMinimize={handleMinimizeBuildingPanel}
+          minimizeButtonRef={minimizeButtonRef}
         />
       )
     : null;
@@ -166,7 +201,7 @@ export function MapPage() {
               isPaddingReady={mobileSheetHeightPx > 0}
             />
           )
-        : <MapPanOnSelection />}
+        : <MapPanOnSelection isMinimized={isMinimized} />}
       {isMobile
         ? (
             <MobileMapOverlay
@@ -183,9 +218,14 @@ export function MapPage() {
                 reportListSlot={reportListSlot}
                 reportDetailSlot={reportDetailSlot}
                 searchInputRef={searchInputRef}
+                isMinimized={isMinimized}
+                onMinimize={handleMinimizeBuildingPanel}
+                onExpand={handleExpandBuildingPanel}
+                minimizeButtonRef={minimizeButtonRef}
+                expandButtonRef={expandButtonRef}
               />
               <div className="absolute top-map-control-inset left-map-control-inset z-30 flex items-start gap-2">
-                <BuildingSearch inputRef={searchInputRef} isCompact={reportId !== null} />
+                <BuildingSearch inputRef={searchInputRef} isCompact={reportId !== null && !isMinimized} />
                 <LayerControl />
                 <FavoritesPanel onSelectBuilding={select} />
               </div>

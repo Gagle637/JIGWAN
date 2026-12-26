@@ -19,17 +19,19 @@ function selectCrimeHotspotNotice(layers: MapLayer[]): string | null {
   return layer?.notice ?? null;
 }
 
+const sectionTitle = '범죄 발생 밀도';
+
 export function CrimeCard({ insight }: CrimeCardProps) {
   const { data: notice } = useLayersQuery(selectCrimeHotspotNotice);
   const sectionMessage = getSectionMessage(insight.status, 'crime', insight.missing);
 
   if (sectionMessage || !insight.crime) {
-    return <MissingDataCard sectionMessage={sectionMessage} />;
+    return <MissingDataCard title={sectionTitle} sectionMessage={sectionMessage} />;
   }
 
   const { crime } = insight;
   return (
-    <InfoSection title="범죄 발생 밀도" meta={formatPeriodMeta(insight.as_of.crime_data_period, '범죄 데이터')}>
+    <InfoSection title={sectionTitle} meta={formatPeriodMeta(insight.as_of.crime_data_period, '범죄 데이터')}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
         <dt className="break-keep text-label text-foreground-muted">반경 안 최고 등급</dt>
         <dd className="text-right text-body tabular-nums">{`${crime.max_grad}등급`}</dd>

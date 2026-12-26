@@ -55,7 +55,6 @@ export function PanelBar({
         <div className="flex flex-none items-center gap-0.5">
           {onLocate && (
             <PanelIconButton
-              size="sm"
               aria-label="건물 위치로 이동"
               title="건물 위치로 이동"
               disabled={locateDisabled}
@@ -66,7 +65,6 @@ export function PanelBar({
           )}
           {onMinimize && (
             <PanelIconButton
-              size="sm"
               ref={minimizeButtonRef}
               aria-label="패널 최소화"
               aria-expanded={true}
@@ -75,7 +73,7 @@ export function PanelBar({
               <FontAwesomeIcon icon={faMinus} className="h-3.5 w-3.5" aria-hidden="true" />
             </PanelIconButton>
           )}
-          <PanelIconButton size="sm" aria-label="닫기" onClick={onClose}>
+          <PanelIconButton aria-label="닫기" onClick={onClose}>
             <FontAwesomeIcon icon={faXmark} className="h-3.5 w-3.5" aria-hidden="true" />
           </PanelIconButton>
         </div>

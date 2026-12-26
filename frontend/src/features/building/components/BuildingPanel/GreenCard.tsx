@@ -12,16 +12,18 @@ interface GreenCardProps {
   insight: Insight;
 }
 
+const sectionTitle = '녹지';
+
 export function GreenCard({ insight }: GreenCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'green', insight.missing);
 
   if (sectionMessage || !insight.green) {
-    return <MissingDataCard sectionMessage={sectionMessage} />;
+    return <MissingDataCard title={sectionTitle} sectionMessage={sectionMessage} />;
   }
 
   const { green } = insight;
   return (
-    <InfoSection title="녹지" meta={formatPeriodMeta(insight.as_of.satellite_period, '위성영상')}>
+    <InfoSection title={sectionTitle} meta={formatPeriodMeta(insight.as_of.satellite_period, '위성영상')}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
         <dt className="text-label text-foreground-muted">녹지율</dt>
         <dd className="text-right text-body tabular-nums">{formatPercent(green.ratio_pct)}</dd>

@@ -29,6 +29,8 @@ const periodLabels: Record<ChangeComparePeriod, string> = {
   '3y': '최근 3년',
 };
 
+const sectionTitle = '개발 징후';
+
 export function ChangeCard({ insight }: ChangeCardProps) {
   const map = useMapInstance();
   const isMobile = useIsMobile();
@@ -38,7 +40,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'change', insight.missing);
 
   if (sectionMessage || !insight.change) {
-    return <MissingDataCard sectionMessage={sectionMessage} />;
+    return <MissingDataCard title={sectionTitle} sectionMessage={sectionMessage} />;
   }
 
   const { change } = insight;
@@ -69,7 +71,7 @@ export function ChangeCard({ insight }: ChangeCardProps) {
   }
 
   return (
-    <InfoSection title="개발 징후" meta={formatPeriodMeta(insight.as_of.satellite_period, '위성영상')}>
+    <InfoSection title={sectionTitle} meta={formatPeriodMeta(insight.as_of.satellite_period, '위성영상')}>
       <p className="text-sm">
         반경 내 총 변화 면적 <strong>{formatArea(change.total_area_m2)}</strong>
       </p>

@@ -11,16 +11,18 @@ interface SpecCardProps {
   insight: Insight;
 }
 
+const sectionTitle = '건물 정보';
+
 export function SpecCard({ insight }: SpecCardProps) {
   const sectionMessage = getSectionMessage(insight.status, 'spec', insight.missing);
 
   if (sectionMessage || !insight.spec) {
-    return <MissingDataCard sectionMessage={sectionMessage} />;
+    return <MissingDataCard title={sectionTitle} sectionMessage={sectionMessage} />;
   }
 
   const { spec } = insight;
   return (
-    <InfoSection title="건물 정보" meta={formatYearMonthMeta(insight.as_of.building_source_date, '건물 데이터')}>
+    <InfoSection title={sectionTitle} meta={formatYearMonthMeta(insight.as_of.building_source_date, '건물 데이터')}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-3">
         <dt className="text-label text-foreground-muted">용도</dt>
         <dd className="text-right text-body tabular-nums">

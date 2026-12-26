@@ -1,11 +1,22 @@
+import { useLocation, useNavigate } from 'react-router-dom';
+
+import { visibleHeightPx } from '@/components/ui/BottomSheet/sheetGeometry';
 import { Button } from '@/components/ui/Button';
 import { InfoSection } from '@/components/ui/InfoSection';
 import { formatArea, formatDistance } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
-import { getBuildingPanelWidthPx, getPanPaddingWithPanel, panMaxZoomDefault } from '@/features/building/panelLayout';
+import {
+  getBuildingPanelWidthPx,
+  getMobilePanPadding,
+  getPanPaddingWithPanel,
+  mobileTopInsetPx,
+  panMaxZoomDefault,
+} from '@/features/building/panelLayout';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
 import { useMapInstance } from '@/features/map/mapContext';
 import { formatPeriodMeta } from '@/lib/formatDate';
+import { readMobileLocationState } from '@/lib/mobileLocationState';
+import { useIsMobile } from '@/lib/useIsMobile';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
 import type { ChangeComparePeriod, Insight, InsightChangeArea } from '@/types/insight';
 
@@ -29,6 +40,9 @@ function availablePeriods(
 
 export function ChangeCard({ insight }: ChangeCardProps) {
   const map = useMapInstance();
+  const isMobile = useIsMobile();
+  const location = useLocation();
+  const navigate = useNavigate();
   const isSwipeOpen = useBeforeAfterSwipeStore((state) => state.isOpen);
   const comparePeriod = useBeforeAfterSwipeStore((state) => state.comparePeriod);
   const openSwipe = useBeforeAfterSwipeStore((state) => state.open);
@@ -44,6 +58,12 @@ export function ChangeCard({ insight }: ChangeCardProps) {
   const { change } = insight;
   const periods = availablePeriods(change.tiles.before);
   const canSwipe = Boolean(change.tiles.after) && periods.length > 0;
+  const isSheetFull = readMobileLocationState(location.state).mobileSheetFull === true;
+
+  // 전체 시트에서 비교를 켜면 지도가 안 보여 절반으로 내린다 — 기존 시트의 기록 규칙과 같다.
+  function collapseSheetIfFull() {
+    if (isMobile && isSheetFull) navigate(-1);
+  }
 
   function handleAreaClick(area: InsightChangeArea) {
     if (!map) return;
@@ -52,8 +72,13 @@ export function ChangeCard({ insight }: ChangeCardProps) {
       featureProjection: 'EPSG:3857',
     });
     if (!geometry) return;
+    collapseSheetIfFull();
+    const mapHeightPx = map.getSize()?.[1] ?? 0;
+    const padding = isMobile
+      ? getMobilePanPadding(visibleHeightPx('half', mapHeightPx), mobileTopInsetPx)
+      : getPanPaddingWithPanel();
     map.getView().fit(geometry.getExtent(), {
-      padding: getPanPaddingWithPanel(),
+      padding,
       maxZoom: panMaxZoomDefault,
       duration: 300,
     });
@@ -66,14 +91,21 @@ export function ChangeCard({ insight }: ChangeCardProps) {
     }
     if (!map) return;
 
+    const defaultPeriod = change.tiles.default_compare;
+    const nextPeriod = defaultPeriod && periods.includes(defaultPeriod) ? defaultPeriod : periods[0];
+
+    if (isMobile) {
+      collapseSheetIfFull();
+      openSwipe(nextPeriod, 50);
+      return;
+    }
+
     const mapSize = map.getSize();
     const containerWidthPx = mapSize?.[0] ?? 0;
     const visibleWidthPx = Math.max(containerWidthPx - getBuildingPanelWidthPx(), 0);
     const startPositionPct
       = containerWidthPx > 0 ? (visibleWidthPx / 2 / containerWidthPx) * 100 : 50;
 
-    const defaultPeriod = change.tiles.default_compare;
-    const nextPeriod = defaultPeriod && periods.includes(defaultPeriod) ? defaultPeriod : periods[0];
     openSwipe(nextPeriod, startPositionPct);
   }
 

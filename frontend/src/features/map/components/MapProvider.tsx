@@ -5,6 +5,7 @@ import Map from 'ol/Map';
 import View from 'ol/View';
 
 import { mapContext } from '@/features/map/mapContext';
+import { useIsMobile } from '@/lib/useIsMobile';
 import { useMapViewStore } from '@/stores/mapViewStore';
 
 import 'ol/ol.css';
@@ -16,6 +17,7 @@ interface MapProviderProps {
 export function MapProvider({ children }: MapProviderProps) {
   const targetRef = useRef<HTMLDivElement | null>(null);
   const [map, setMap] = useState<Map | null>(null);
+  const isMobile = useIsMobile();
 
   useEffect(() => {
     if (!targetRef.current) return;
@@ -45,6 +47,23 @@ export function MapProvider({ children }: MapProviderProps) {
       setMap(null);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isMobile || !map) return undefined;
+    const attributionEl = targetRef.current?.querySelector('.ol-attribution');
+    if (!(attributionEl instanceof HTMLElement)) return undefined;
+
+    const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
+      document.documentElement.style.setProperty('--m-attribution-height', `${entry.contentRect.height}px`);
+    });
+    observer.observe(attributionEl);
+
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty('--m-attribution-height');
+    };
+  }, [isMobile, map]);
 
   return (
     <div className="relative h-full w-full overscroll-none">

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import type { Polygon } from 'geojson';
 import { getRenderPixel } from 'ol/render';
 import type RenderEvent from 'ol/render/Event';
 
@@ -11,10 +12,25 @@ import { useMapInstance } from '@/features/map/mapContext';
 import { useLayersQuery } from '@/features/map/queries';
 import { useOlLayer } from '@/features/map/useOlLayer';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
-import type { MapLayer } from '@/types/layer';
+import type { MapLayer, MapLayerRegion } from '@/types/layer';
 
 function selectBeforeAfterLayerDef(layers: MapLayer[]) {
   return layers.find((layer) => layer.slug === layerSlugs.beforeAfter);
+}
+
+function polygonCentroid(geometry: Polygon): [number, number] {
+  const ring = geometry.coordinates[0] ?? [];
+  const [sumLon, sumLat] = ring.reduce(
+    ([lon, lat], [x, y]) => [lon + x, lat + y],
+    [0, 0],
+  );
+  return [sumLon / ring.length, sumLat / ring.length];
+}
+
+function findRegionForPoint(regions: MapLayerRegion[], [lon, lat]: [number, number]): MapLayerRegion | undefined {
+  return regions.find(
+    (region) => lon >= region.bbox[0] && lon <= region.bbox[2] && lat >= region.bbox[1] && lat <= region.bbox[3],
+  );
 }
 
 export function BeforeAfterSwipeLayer() {
@@ -36,32 +52,39 @@ export function BeforeAfterSwipeLayer() {
   const tiles = insight?.change?.tiles ?? null;
   const beforeUrl = comparePeriod ? tiles?.before[comparePeriod] : undefined;
   const afterUrl = tiles?.after ?? undefined;
-  const maxZoom = beforeAfterLayerDef?.max_zoom ?? undefined;
+  // max_zoom은 레이어를 숨기는 데 안 쓴다(확대하면 사라지던 문제) — 타일 요청 상한으로만 써서,
+  // 그 줌을 넘으면 OL이 마지막 유효 줌 타일을 늘려 보여준다(createOlLayer의 titiler와 같은 방식).
+  const sourceMaxZoom = beforeAfterLayerDef?.max_zoom ?? undefined;
   const active = isOpen && Boolean(beforeUrl) && Boolean(afterUrl);
+  const regions = beforeAfterLayerDef?.source_params.regions ?? [];
+  const region = insight ? findRegionForPoint(regions, polygonCentroid(insight.building.geometry)) : undefined;
+  const attributions = region?.attribution ?? beforeAfterLayerDef?.attribution ?? undefined;
 
   const beforeLayer = useMemo(
     () =>
       beforeUrl
         ? new XyzLayer({
             url: beforeUrl,
+            attributions,
             zIndex: selectionZIndexBase + 3,
-            maxZoom,
+            sourceMaxZoom,
             slug: 'change_swipe_before',
           })
         : null,
-    [beforeUrl, maxZoom],
+    [beforeUrl, attributions, sourceMaxZoom],
   );
   const afterLayer = useMemo(
     () =>
       afterUrl
         ? new XyzLayer({
             url: afterUrl,
+            attributions,
             zIndex: selectionZIndexBase + 4,
-            maxZoom,
+            sourceMaxZoom,
             slug: 'change_swipe_after',
           })
         : null,
-    [afterUrl, maxZoom],
+    [afterUrl, attributions, sourceMaxZoom],
   );
 
   useOlLayer(active ? beforeLayer : null);

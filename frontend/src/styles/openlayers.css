@@ -85,4 +85,13 @@
   .ol-zoom {
     display: none;
   }
+
+  .ol-attribution,
+  .ol-attribution ul {
+    text-align: left;
+  }
+
+  .ol-attribution li:not(:last-child) {
+    margin-right: 0.5em;
+  }
 }

@@ -25,6 +25,7 @@ export function ChangeAreasLayer() {
   useGeoJsonLayer(geometries, {
     zIndex: selectionZIndexBase + 2,
     style: changeAreaStyle,
+    attributions: layerDef?.attribution ?? undefined,
   });
 
   return null;

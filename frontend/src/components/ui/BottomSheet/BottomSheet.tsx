@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '@/lib/cn';
 
+import { visibleHeightPx } from './sheetGeometry';
 import { useSwipeGesture } from './useSwipeGesture';
 import type { SwipeDirection } from './useSwipeGesture';
 
@@ -35,10 +36,6 @@ function usePrefersReducedMotion(): boolean {
     return () => mediaQueryList.removeEventListener('change', handleChange);
   }, []);
   return prefers;
-}
-
-function visibleHeightPx(point: SheetSnapPoint, viewportHeightPx: number): number {
-  return point === 'half' ? viewportHeightPx * 0.5 : viewportHeightPx;
 }
 
 function stepOffsetPx(point: SheetSnapPoint, viewportHeightPx: number): number {

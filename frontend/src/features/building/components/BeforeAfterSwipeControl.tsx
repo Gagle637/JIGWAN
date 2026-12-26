@@ -1,11 +1,17 @@
 import { useRef } from 'react';
 
+import { mobileTopInsetPx } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { cn } from '@/lib/cn';
+import { useIsMobile } from '@/lib/useIsMobile';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
 import type { ChangeComparePeriod } from '@/types/insight';
 
 const keyboardStepPct = 2;
+// 오른쪽 모바일 버튼 열(m-inset 12 + 버튼 48 + 테두리 2)과 안 겹치게 라벨 오른쪽 한계를 둔다.
+const mobileAfterLabelMaxLeft = 'calc(100% - 70px)';
+const mobileHandleTransition = 'motion-safe:transition-[top] motion-safe:duration-[240ms] motion-safe:ease-out';
 
 const compareYearOffset: Record<ChangeComparePeriod, number> = {
   '1y': 1,
@@ -33,6 +39,7 @@ function formatPeriodLabel(satellitePeriod: string | null, yearOffset: number): 
 export function BeforeAfterSwipeControl() {
   const { buildingId, radius } = useBuildingSelection();
   const { data: insight } = useInsightQuery(buildingId, radius);
+  const isMobile = useIsMobile();
   const isOpen = useBeforeAfterSwipeStore((state) => state.isOpen);
   const comparePeriod = useBeforeAfterSwipeStore((state) => state.comparePeriod);
   const positionPct = useBeforeAfterSwipeStore((state) => state.positionPct);
@@ -51,22 +58,32 @@ export function BeforeAfterSwipeControl() {
   const satellitePeriod = insight?.as_of.satellite_period ?? null;
   const afterLabel = formatPeriodLabel(satellitePeriod, 0);
   const beforeLabel = formatPeriodLabel(satellitePeriod, compareYearOffset[comparePeriod]);
+  const labelTopStyle = isMobile ? { top: mobileTopInsetPx + 8 } : undefined;
 
   return (
     <div ref={containerRef} className="pointer-events-none absolute inset-0 z-10">
       <div className="absolute inset-y-0 w-px bg-surface" style={{ left: `${positionPct}%` }} />
       {beforeLabel && (
         <div
-          className="absolute top-16 -translate-x-full border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
-          style={{ left: `calc(${positionPct}% - 8px)` }}
+          className={cn(
+            'absolute -translate-x-full border border-border-strong bg-surface px-2 py-1 text-caption text-foreground',
+            !isMobile && 'top-16',
+          )}
+          style={{ left: `calc(${positionPct}% - 8px)`, ...labelTopStyle }}
         >
           {beforeLabel}
         </div>
       )}
       {afterLabel && (
         <div
-          className="absolute top-16 border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
-          style={{ left: `calc(${positionPct}% + 8px)` }}
+          className={cn(
+            'absolute border border-border-strong bg-surface px-2 py-1 text-caption text-foreground',
+            !isMobile && 'top-16',
+          )}
+          style={{
+            left: isMobile ? `min(calc(${positionPct}% + 8px), ${mobileAfterLabelMaxLeft})` : `calc(${positionPct}% + 8px)`,
+            ...labelTopStyle,
+          }}
         >
           {afterLabel}
         </div>
@@ -78,8 +95,14 @@ export function BeforeAfterSwipeControl() {
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={Math.round(positionPct)}
-        className="pointer-events-auto absolute top-1/2 h-8 w-8 -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border border-border-strong bg-surface"
-        style={{ left: `${positionPct}%` }}
+        className={cn(
+          'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border border-border-strong bg-surface',
+          isMobile ? cn('h-11 w-11', mobileHandleTransition) : 'top-1/2 h-8 w-8',
+        )}
+        style={{
+          left: `${positionPct}%`,
+          top: isMobile ? `calc((100% - var(--m-sheet-offset, 0px) + ${mobileTopInsetPx}px) / 2)` : undefined,
+        }}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
         }}

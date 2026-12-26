@@ -8,17 +8,18 @@ import { useOlLayer } from './useOlLayer';
 interface UseGeoJsonLayerOptions {
   zIndex?: number;
   style?: Style | Style[];
+  attributions?: string;
 }
 
 export function useGeoJsonLayer(
   geometries: GeoJSONGeometry[] | null,
   options: UseGeoJsonLayerOptions = {},
 ): void {
-  const { zIndex, style } = options;
+  const { zIndex, style, attributions } = options;
   const layer = useMemo(() => new GeoJsonLayer({ zIndex, style }), [zIndex, style]);
   useOlLayer(layer);
 
   useEffect(() => {
-    layer.setGeoJson(geometries ?? []);
-  }, [layer, geometries]);
+    layer.setGeoJson(geometries ?? [], attributions);
+  }, [layer, geometries, attributions]);
 }

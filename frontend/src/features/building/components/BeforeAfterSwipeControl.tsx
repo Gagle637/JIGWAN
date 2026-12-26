@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom';
 
 import { Menu } from '@/components/ui/Menu';
 import type { MenuItemConfig } from '@/components/ui/Menu';
+import { getRegionTimeline } from '@/features/building/beforeAfterTimeline';
 import { mobileTopInsetPx } from '@/features/building/panelLayout';
 import { useBeforeAfterReferenceRegion } from '@/features/building/useBeforeAfterReferenceRegion';
 import { layerSlugs } from '@/features/map/layerSlugs';
@@ -42,24 +43,28 @@ export function BeforeAfterSwipeControl() {
   const isVisible = useLayerVisible(layerSlugs.beforeAfter, layerDef?.default_visible ?? false);
   const selectedYear = useBeforeAfterSwipeStore((state) => state.selectedYear);
   const setSelectedYear = useBeforeAfterSwipeStore((state) => state.setSelectedYear);
+  const selectedAfterYear = useBeforeAfterSwipeStore((state) => state.selectedAfterYear);
+  const setSelectedAfterYear = useBeforeAfterSwipeStore((state) => state.setSelectedAfterYear);
   const positionPct = useBeforeAfterSwipeStore((state) => state.positionPct);
   const setPositionPct = useBeforeAfterSwipeStore((state) => state.setPositionPct);
   const containerRef = useRef<HTMLDivElement>(null);
   const beforeLabelRef = useRef<HTMLButtonElement>(null);
-  const afterLabelRef = useRef<HTMLDivElement>(null);
-  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null);
+  const afterLabelRef = useRef<HTMLButtonElement>(null);
+  const [menuState, setMenuState] = useState<{ anchor: { x: number; y: number }; target: 'before' | 'after' } | null>(null);
   const [labelBoxPx, setLabelBoxPx] = useState({ container: 0, before: 0, after: 0 });
   const isSheetFull = readMobileLocationState(location.state).mobileSheetFull === true;
 
   const regions = layerDef?.source_params.regions ?? [];
   const referenceRegion = useBeforeAfterReferenceRegion(regions);
-  const compareOptions = referenceRegion?.compare ?? [];
-  const ready = isVisible && positionPct !== null && selectedYear !== null && compareOptions.length > 0;
+  const timeline = referenceRegion ? getRegionTimeline(referenceRegion) : [];
+  const beforeOptions = timeline.slice(0, -1);
+  const afterOptions = timeline.slice(1);
 
-  const selectedCompare = compareOptions.find((item) => item.year === selectedYear);
-  const beforeLabel = selectedCompare ? formatYearSeason(selectedCompare.year, selectedCompare.season) : null;
-  const [afterYearStr, afterSeason] = (referenceRegion?.season ?? '').split('-');
-  const afterLabel = afterYearStr ? formatYearSeason(Number(afterYearStr), afterSeason) : null;
+  const selectedBeforeItem = beforeOptions.find((item) => item.year === selectedYear);
+  const selectedAfterItem = afterOptions.find((item) => item.year === selectedAfterYear);
+  const beforeLabel = selectedBeforeItem ? formatYearSeason(selectedBeforeItem.year, selectedBeforeItem.season) : null;
+  const afterLabel = selectedAfterItem ? formatYearSeason(selectedAfterItem.year, selectedAfterItem.season) : null;
+  const ready = isVisible && positionPct !== null && beforeLabel !== null && afterLabel !== null;
 
   useLayoutEffect(() => {
     if (!ready || isMobile) return;
@@ -88,15 +93,37 @@ export function BeforeAfterSwipeControl() {
     setPositionPct(((clientX - rect.left) / rect.width) * 100);
   }
 
-  function openYearMenu(labelRect: DOMRect) {
-    setMenuAnchor(isMobile ? { x: labelRect.left, y: labelRect.top } : { x: labelRect.left, y: labelRect.bottom });
+  function openYearMenu(labelRect: DOMRect, target: 'before' | 'after') {
+    setMenuState({
+      anchor: isMobile ? { x: labelRect.left, y: labelRect.top } : { x: labelRect.left, y: labelRect.bottom },
+      target,
+    });
   }
 
-  const menuItems: MenuItemConfig[] = compareOptions.map((item) => ({
+  function handleSelectBeforeYear(year: number) {
+    setSelectedYear(year);
+    if (selectedAfterYear !== null && year >= selectedAfterYear) {
+      const next = timeline.find((item) => item.year > year);
+      if (next) setSelectedAfterYear(next.year);
+    }
+  }
+
+  function handleSelectAfterYear(year: number) {
+    setSelectedAfterYear(year);
+    if (selectedYear !== null && year <= selectedYear) {
+      const prev = [...timeline].reverse().find((item) => item.year < year);
+      if (prev) setSelectedYear(prev.year);
+    }
+  }
+
+  const activeMenuOptions = menuState?.target === 'after' ? afterOptions : beforeOptions;
+  const activeMenuSelectedYear = menuState?.target === 'after' ? selectedAfterYear : selectedYear;
+  const menuItems: MenuItemConfig[] = [...activeMenuOptions].reverse().map((item) => ({
     key: String(item.year),
     label: formatYearSeason(item.year, item.season),
-    icon: item.year === selectedYear ? faCheck : undefined,
-    onSelect: () => setSelectedYear(item.year),
+    icon: item.year === activeMenuSelectedYear ? faCheck : undefined,
+    onSelect: () =>
+      menuState?.target === 'after' ? handleSelectAfterYear(item.year) : handleSelectBeforeYear(item.year),
   }));
 
   const rawLeftPx = (labelBoxPx.container * (positionPct ?? 0)) / 100;
@@ -117,114 +144,124 @@ export function BeforeAfterSwipeControl() {
   }
 
   return (
-    <div ref={containerRef} className="pointer-events-none absolute inset-0 z-10">
-      <div
-        className={cn('absolute w-px bg-surface', isMobile ? mobileTransition : 'inset-y-0')}
-        style={{
-          left: `${positionPct}%`,
-          top: isMobile ? mobileTopInsetPx : undefined,
-          bottom: isMobile ? 'var(--m-sheet-offset, 0px)' : undefined,
-        }}
-      />
-      {!isMobile && beforeLabel && (
-        <button
-          ref={beforeLabelRef}
-          type="button"
-          className="pointer-events-auto absolute top-16 flex items-center gap-1 whitespace-nowrap border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
-          style={{ left: labelBoxPx.container > 0 ? beforeLeftPx : undefined }}
-          onClick={(event) => openYearMenu(event.currentTarget.getBoundingClientRect())}
-        >
-          {beforeLabel}
-          {compareOptions.length > 1 && <FontAwesomeIcon icon={faChevronDown} className="h-2.5 w-2.5" />}
-        </button>
-      )}
-      {!isMobile && afterLabel && (
+    <>
+      <div ref={containerRef} className="pointer-events-none absolute inset-0 z-10">
         <div
-          ref={afterLabelRef}
-          className="absolute top-16 whitespace-nowrap border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
-          style={{ left: labelBoxPx.container > 0 ? afterLeftPx : undefined }}
-        >
-          {afterLabel}
-        </div>
-      )}
-      {isMobile && beforeLabel && (
+          className={cn('absolute w-px bg-surface', isMobile ? mobileTransition : 'inset-y-0')}
+          style={{
+            left: `${positionPct}%`,
+            top: isMobile ? mobileTopInsetPx : undefined,
+            bottom: isMobile ? 'var(--m-sheet-offset, 0px)' : undefined,
+          }}
+        />
+        {!isMobile && beforeLabel && (
+          <button
+            ref={beforeLabelRef}
+            type="button"
+            className="pointer-events-auto absolute top-16 flex items-center gap-1 whitespace-nowrap border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
+            style={{ left: labelBoxPx.container > 0 ? beforeLeftPx : undefined }}
+            onClick={(event) => openYearMenu(event.currentTarget.getBoundingClientRect(), 'before')}
+          >
+            {beforeLabel}
+            {beforeOptions.length > 1 && <FontAwesomeIcon icon={faChevronDown} className="h-2.5 w-2.5" />}
+          </button>
+        )}
+        {!isMobile && afterLabel && (
+          <button
+            ref={afterLabelRef}
+            type="button"
+            className="pointer-events-auto absolute top-16 flex items-center gap-1 whitespace-nowrap border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
+            style={{ left: labelBoxPx.container > 0 ? afterLeftPx : undefined }}
+            onClick={(event) => openYearMenu(event.currentTarget.getBoundingClientRect(), 'after')}
+          >
+            {afterLabel}
+            {afterOptions.length > 1 && <FontAwesomeIcon icon={faChevronDown} className="h-2.5 w-2.5" />}
+          </button>
+        )}
+        {isMobile && beforeLabel && (
+          <button
+            type="button"
+            className={cn(
+              'pointer-events-auto absolute left-m-inset flex min-h-11 items-end whitespace-nowrap text-caption',
+              mobileTransition,
+            )}
+            style={mobileTagBottomStyle}
+            onClick={(event) => openYearMenu(event.currentTarget.getBoundingClientRect(), 'before')}
+          >
+            <span className="flex items-center gap-1 border border-border-strong bg-surface px-2 py-1 text-caption text-foreground">
+              이전 · {beforeLabel}
+              {beforeOptions.length > 1 && <FontAwesomeIcon icon={faChevronDown} className="h-2.5 w-2.5" />}
+            </span>
+          </button>
+        )}
+        {isMobile && afterLabel && (
+          <button
+            type="button"
+            className={cn(
+              'pointer-events-auto absolute right-m-inset flex min-h-11 items-end whitespace-nowrap text-caption',
+              mobileTransition,
+            )}
+            style={mobileTagBottomStyle}
+            onClick={(event) => openYearMenu(event.currentTarget.getBoundingClientRect(), 'after')}
+          >
+            <span className="flex items-center gap-1 border border-border-strong bg-surface px-2 py-1 text-caption text-foreground">
+              이후 · {afterLabel}
+              {afterOptions.length > 1 && <FontAwesomeIcon icon={faChevronDown} className="h-2.5 w-2.5" />}
+            </span>
+          </button>
+        )}
         <button
           type="button"
+          role="slider"
+          aria-label="Before/After 비교 위치"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(positionPct ?? 0)}
           className={cn(
-            'pointer-events-auto absolute left-m-inset flex min-h-11 items-end whitespace-nowrap text-caption',
-            mobileTransition,
+            'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border border-border-strong bg-surface',
+            isMobile ? cn('h-11 w-11', mobileTransition) : 'top-1/2 h-8 w-8',
           )}
-          style={mobileTagBottomStyle}
-          onClick={(event) => openYearMenu(event.currentTarget.getBoundingClientRect())}
+          style={{
+            left: `${positionPct}%`,
+            top: isMobile ? `calc((100% - var(--m-sheet-offset, 0px) + ${mobileTopInsetPx}px) / 2)` : undefined,
+          }}
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+          }}
+          onPointerMove={(event) => {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+            updateFromClientX(event.clientX);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowLeft') {
+              event.preventDefault();
+              setPositionPct((positionPct ?? 0) - keyboardStepPct);
+            } else if (event.key === 'ArrowRight') {
+              event.preventDefault();
+              setPositionPct((positionPct ?? 0) + keyboardStepPct);
+            } else if (event.key === 'Home') {
+              event.preventDefault();
+              setPositionPct(0);
+            } else if (event.key === 'End') {
+              event.preventDefault();
+              setPositionPct(100);
+            }
+          }}
         >
-          <span className="flex items-center gap-1 border border-border-strong bg-surface px-2 py-1 text-caption text-foreground">
-            이전 · {beforeLabel}
-            {compareOptions.length > 1 && <FontAwesomeIcon icon={faChevronDown} className="h-2.5 w-2.5" />}
+          <span className="flex items-center justify-center gap-0.5 text-foreground" aria-hidden="true">
+            <FontAwesomeIcon icon={faChevronLeft} className="h-2.5 w-2.5" />
+            <FontAwesomeIcon icon={faChevronRight} className="h-2.5 w-2.5" />
           </span>
         </button>
-      )}
-      {isMobile && afterLabel && (
-        <div
-          className={cn(
-            'absolute right-m-inset whitespace-nowrap border border-border-strong bg-surface px-2 py-1 text-caption text-foreground',
-            mobileTransition,
-          )}
-          style={mobileTagBottomStyle}
-        >
-          이후 · {afterLabel}
-        </div>
-      )}
-      <button
-        type="button"
-        role="slider"
-        aria-label="Before/After 비교 위치"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(positionPct ?? 0)}
-        className={cn(
-          'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border border-border-strong bg-surface',
-          isMobile ? cn('h-11 w-11', mobileTransition) : 'top-1/2 h-8 w-8',
-        )}
-        style={{
-          left: `${positionPct}%`,
-          top: isMobile ? `calc((100% - var(--m-sheet-offset, 0px) + ${mobileTopInsetPx}px) / 2)` : undefined,
-        }}
-        onPointerDown={(event) => {
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }}
-        onPointerMove={(event) => {
-          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-          updateFromClientX(event.clientX);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowLeft') {
-            event.preventDefault();
-            setPositionPct((positionPct ?? 0) - keyboardStepPct);
-          } else if (event.key === 'ArrowRight') {
-            event.preventDefault();
-            setPositionPct((positionPct ?? 0) + keyboardStepPct);
-          } else if (event.key === 'Home') {
-            event.preventDefault();
-            setPositionPct(0);
-          } else if (event.key === 'End') {
-            event.preventDefault();
-            setPositionPct(100);
-          }
-        }}
-      >
-        <span className="flex items-center justify-center gap-0.5 text-foreground" aria-hidden="true">
-          <FontAwesomeIcon icon={faChevronLeft} className="h-2.5 w-2.5" />
-          <FontAwesomeIcon icon={faChevronRight} className="h-2.5 w-2.5" />
-        </span>
-      </button>
+      </div>
       <Menu
-        open={menuAnchor !== null}
-        anchor={menuAnchor}
+        open={menuState !== null}
+        anchor={menuState?.anchor ?? null}
         items={menuItems}
         placement={isMobile ? 'top' : 'bottom'}
         itemMinHeightPx={isMobile ? 44 : undefined}
-        onClose={() => setMenuAnchor(null)}
+        onClose={() => setMenuState(null)}
       />
-    </div>
+    </>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { getRenderPixel } from 'ol/render';
 import type RenderEvent from 'ol/render/Event';
 
+import { getRegionTimeline } from '@/features/building/beforeAfterTimeline';
 import { getBuildingPanelWidthPx } from '@/features/building/panelLayout';
 import { useBeforeAfterReferenceRegion } from '@/features/building/useBeforeAfterReferenceRegion';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
@@ -32,6 +33,8 @@ export function BeforeAfterSwipeLayer() {
   const isVisible = useLayerVisible(layerSlugs.beforeAfter, layerDef?.default_visible ?? false);
   const selectedYear = useBeforeAfterSwipeStore((state) => state.selectedYear);
   const setSelectedYear = useBeforeAfterSwipeStore((state) => state.setSelectedYear);
+  const selectedAfterYear = useBeforeAfterSwipeStore((state) => state.selectedAfterYear);
+  const setSelectedAfterYear = useBeforeAfterSwipeStore((state) => state.setSelectedAfterYear);
   const positionPct = useBeforeAfterSwipeStore((state) => state.positionPct);
   const setPositionPct = useBeforeAfterSwipeStore((state) => state.setPositionPct);
   const positionPctRef = useRef(positionPct);
@@ -44,6 +47,7 @@ export function BeforeAfterSwipeLayer() {
   useEffect(() => {
     if (!isVisible) {
       if (selectedYear !== null) setSelectedYear(null);
+      if (selectedAfterYear !== null) setSelectedAfterYear(null);
       if (positionPct !== null) setPositionPct(null);
       return;
     }
@@ -54,49 +58,63 @@ export function BeforeAfterSwipeLayer() {
         : Math.max(containerWidthPx - getBuildingPanelWidthPx(), 0);
       setPositionPct(containerWidthPx > 0 ? (visibleWidthPx / 2 / containerWidthPx) * 100 : 50);
     }
-    if (
-      referenceRegion
-      && (selectedYear === null || !referenceRegion.compare.some((item) => item.year === selectedYear))
-    ) {
-      setSelectedYear(referenceRegion.compare[0]?.year ?? null);
+    if (referenceRegion) {
+      const timeline = getRegionTimeline(referenceRegion);
+      const beforeOptions = timeline.slice(0, -1);
+      const afterOptions = timeline.slice(1);
+      const beforeValid = selectedYear !== null && beforeOptions.some((item) => item.year === selectedYear);
+      const afterValid = selectedAfterYear !== null && afterOptions.some((item) => item.year === selectedAfterYear);
+      // 한쪽만 되돌리면 왼쪽이 오른쪽과 같거나 더 최신이 될 수 있어 둘 다 같이 기본값으로 되돌린다.
+      if (!beforeValid || !afterValid) {
+        setSelectedYear(beforeOptions[beforeOptions.length - 1]?.year ?? null);
+        setSelectedAfterYear(afterOptions[afterOptions.length - 1]?.year ?? null);
+      }
     }
   }, [
     isVisible,
     referenceRegion,
     selectedYear,
+    selectedAfterYear,
     positionPct,
     map,
     isMobile,
     buildingId,
     isMinimized,
     setSelectedYear,
+    setSelectedAfterYear,
     setPositionPct,
   ]);
 
+  // 한쪽 연도만 바뀌어도 다른 쪽 OL 레이어가 다시 만들어지지 않도록 두 메모를 분리한다.
   const afterLayers = useMemo(
     () =>
-      regions.map(
-        (region) =>
-          new XyzLayer({
-            url: region.tile_url,
-            attributions: region.attribution ?? undefined,
-            zIndex: selectionZIndexBase + 4,
-            sourceMaxZoom,
-            slug: `before_after_after_${region.region_code}`,
-          }),
-      ),
-    [regions, sourceMaxZoom],
+      regions.map((region) => {
+        const afterTile = selectedAfterYear !== null
+          ? getRegionTimeline(region).find((item) => item.year === selectedAfterYear)
+          : undefined;
+        const tile = afterTile ?? { tile_url: region.tile_url, attribution: region.attribution };
+        return new XyzLayer({
+          url: tile.tile_url,
+          attributions: tile.attribution ?? undefined,
+          zIndex: selectionZIndexBase + 4,
+          sourceMaxZoom,
+          slug: `before_after_after_${region.region_code}`,
+        });
+      }),
+    [regions, selectedAfterYear, sourceMaxZoom],
   );
 
   const beforeLayers = useMemo(
     () =>
       regions.flatMap((region) => {
-        const compare = region.compare.find((item) => item.year === selectedYear);
-        if (!compare) return [];
+        const beforeTile = selectedYear !== null
+          ? getRegionTimeline(region).find((item) => item.year === selectedYear)
+          : undefined;
+        if (!beforeTile) return [];
         return [
           new XyzLayer({
-            url: compare.tile_url,
-            attributions: compare.attribution ?? undefined,
+            url: beforeTile.tile_url,
+            attributions: beforeTile.attribution ?? undefined,
             zIndex: selectionZIndexBase + 3,
             sourceMaxZoom,
             slug: `before_after_before_${region.region_code}`,
@@ -115,8 +133,14 @@ export function BeforeAfterSwipeLayer() {
   useEffect(() => {
     if (!map || !ready || beforeLayers.length === 0) return;
     const currentMap = map;
-    const clippedAfterLayers = afterLayers.filter((_, index) =>
-      regions[index]?.compare.some((item) => item.year === selectedYear));
+    const clippedAfterLayers = afterLayers.filter((_, index) => {
+      const region = regions[index];
+      if (!region) return false;
+      const timeline = getRegionTimeline(region);
+      const hasAfter = selectedAfterYear !== null && timeline.some((item) => item.year === selectedAfterYear);
+      const hasBefore = selectedYear !== null && timeline.some((item) => item.year === selectedYear);
+      return hasAfter && hasBefore;
+    });
 
     function clip(event: RenderEvent) {
       const ctx = event.context;
@@ -155,7 +179,7 @@ export function BeforeAfterSwipeLayer() {
         layer.un('postrender', restore);
       });
     };
-  }, [map, ready, afterLayers, beforeLayers, regions, selectedYear]);
+  }, [map, ready, afterLayers, beforeLayers, regions, selectedYear, selectedAfterYear]);
 
   useEffect(() => {
     if (map && ready) map.render();

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef } from 'react';
-import type { Polygon } from 'geojson';
 import { getRenderPixel } from 'ol/render';
 import type RenderEvent from 'ol/render/Event';
 
-import { useInsightQuery } from '@/features/building/queries';
+import { getBuildingPanelWidthPx } from '@/features/building/panelLayout';
+import { useBeforeAfterReferenceRegion } from '@/features/building/useBeforeAfterReferenceRegion';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { XyzLayer } from '@/features/map/layers/XyzLayer';
 import { selectionZIndexBase } from '@/features/map/layers/zIndex';
@@ -11,88 +11,99 @@ import { layerSlugs } from '@/features/map/layerSlugs';
 import { useMapInstance } from '@/features/map/mapContext';
 import { useLayersQuery } from '@/features/map/queries';
 import { useOlLayer } from '@/features/map/useOlLayer';
+import { useIsMobile } from '@/lib/useIsMobile';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
+import { useLayerVisible } from '@/stores/layerPanelStore';
 import type { MapLayer, MapLayerRegion } from '@/types/layer';
+
+const emptyRegions: MapLayerRegion[] = [];
 
 function selectBeforeAfterLayerDef(layers: MapLayer[]) {
   return layers.find((layer) => layer.slug === layerSlugs.beforeAfter);
 }
 
-function polygonCentroid(geometry: Polygon): [number, number] {
-  const ring = geometry.coordinates[0] ?? [];
-  const [sumLon, sumLat] = ring.reduce(
-    ([lon, lat], [x, y]) => [lon + x, lat + y],
-    [0, 0],
-  );
-  return [sumLon / ring.length, sumLat / ring.length];
-}
-
-function findRegionForPoint(regions: MapLayerRegion[], [lon, lat]: [number, number]): MapLayerRegion | undefined {
-  return regions.find(
-    (region) => lon >= region.bbox[0] && lon <= region.bbox[2] && lat >= region.bbox[1] && lat <= region.bbox[3],
-  );
-}
-
 export function BeforeAfterSwipeLayer() {
   const map = useMapInstance();
-  const { buildingId, radius } = useBuildingSelection();
-  const { data: insight } = useInsightQuery(buildingId, radius);
-  const { data: beforeAfterLayerDef } = useLayersQuery(selectBeforeAfterLayerDef);
-  const isOpen = useBeforeAfterSwipeStore((state) => state.isOpen);
-  const comparePeriod = useBeforeAfterSwipeStore((state) => state.comparePeriod);
+  const isMobile = useIsMobile();
+  const { buildingId } = useBuildingSelection();
+  const { data: layerDef } = useLayersQuery(selectBeforeAfterLayerDef);
+  const isVisible = useLayerVisible(layerSlugs.beforeAfter, layerDef?.default_visible ?? false);
+  const selectedYear = useBeforeAfterSwipeStore((state) => state.selectedYear);
+  const setSelectedYear = useBeforeAfterSwipeStore((state) => state.setSelectedYear);
   const positionPct = useBeforeAfterSwipeStore((state) => state.positionPct);
-  const close = useBeforeAfterSwipeStore((state) => state.close);
+  const setPositionPct = useBeforeAfterSwipeStore((state) => state.setPositionPct);
   const positionPctRef = useRef(positionPct);
   positionPctRef.current = positionPct;
 
+  const regions = layerDef?.source_params.regions ?? emptyRegions;
+  const referenceRegion = useBeforeAfterReferenceRegion(regions);
+  const sourceMaxZoom = layerDef?.max_zoom ?? undefined;
+
   useEffect(() => {
-    close();
-  }, [buildingId, close]);
+    if (!isVisible) {
+      if (selectedYear !== null) setSelectedYear(null);
+      if (positionPct !== null) setPositionPct(null);
+      return;
+    }
+    if (positionPct === null) {
+      const containerWidthPx = map?.getSize()?.[0] ?? 0;
+      const visibleWidthPx = isMobile || buildingId === null
+        ? containerWidthPx
+        : Math.max(containerWidthPx - getBuildingPanelWidthPx(), 0);
+      setPositionPct(containerWidthPx > 0 ? (visibleWidthPx / 2 / containerWidthPx) * 100 : 50);
+    }
+    if (
+      referenceRegion
+      && (selectedYear === null || !referenceRegion.compare.some((item) => item.year === selectedYear))
+    ) {
+      setSelectedYear(referenceRegion.compare[0]?.year ?? null);
+    }
+  }, [isVisible, referenceRegion, selectedYear, positionPct, map, isMobile, buildingId, setSelectedYear, setPositionPct]);
 
-  const tiles = insight?.change?.tiles ?? null;
-  const beforeUrl = comparePeriod ? tiles?.before[comparePeriod] : undefined;
-  const afterUrl = tiles?.after ?? undefined;
-  // max_zoom은 레이어를 숨기는 데 안 쓴다(확대하면 사라지던 문제) — 타일 요청 상한으로만 써서,
-  // 그 줌을 넘으면 OL이 마지막 유효 줌 타일을 늘려 보여준다(createOlLayer의 titiler와 같은 방식).
-  const sourceMaxZoom = beforeAfterLayerDef?.max_zoom ?? undefined;
-  const active = isOpen && Boolean(beforeUrl) && Boolean(afterUrl);
-  const regions = beforeAfterLayerDef?.source_params.regions ?? [];
-  const region = insight ? findRegionForPoint(regions, polygonCentroid(insight.building.geometry)) : undefined;
-  const attributions = region?.attribution ?? beforeAfterLayerDef?.attribution ?? undefined;
-
-  const beforeLayer = useMemo(
+  const afterLayers = useMemo(
     () =>
-      beforeUrl
-        ? new XyzLayer({
-            url: beforeUrl,
-            attributions,
-            zIndex: selectionZIndexBase + 3,
-            sourceMaxZoom,
-            slug: 'change_swipe_before',
-          })
-        : null,
-    [beforeUrl, attributions, sourceMaxZoom],
-  );
-  const afterLayer = useMemo(
-    () =>
-      afterUrl
-        ? new XyzLayer({
-            url: afterUrl,
-            attributions,
+      regions.map(
+        (region) =>
+          new XyzLayer({
+            url: region.tile_url,
+            attributions: region.attribution ?? undefined,
             zIndex: selectionZIndexBase + 4,
             sourceMaxZoom,
-            slug: 'change_swipe_after',
-          })
-        : null,
-    [afterUrl, attributions, sourceMaxZoom],
+            slug: `before_after_after_${region.region_code}`,
+          }),
+      ),
+    [regions, sourceMaxZoom],
   );
 
-  useOlLayer(active ? beforeLayer : null);
-  useOlLayer(active ? afterLayer : null);
+  const beforeLayers = useMemo(
+    () =>
+      regions.flatMap((region) => {
+        const compare = region.compare.find((item) => item.year === selectedYear);
+        if (!compare) return [];
+        return [
+          new XyzLayer({
+            url: compare.tile_url,
+            attributions: compare.attribution ?? undefined,
+            zIndex: selectionZIndexBase + 3,
+            sourceMaxZoom,
+            slug: `before_after_before_${region.region_code}`,
+          }),
+        ];
+      }),
+    [regions, selectedYear, sourceMaxZoom],
+  );
+
+  // positionPct가 아직 null인 첫 프레임엔 이전 영상을 안 붙여 엉뚱한 위치에서 깜빡이지 않게 한다.
+  const ready = isVisible && positionPct !== null;
+
+  useOlLayer(isVisible ? afterLayers : null);
+  useOlLayer(ready ? beforeLayers : null);
 
   useEffect(() => {
-    if (!map || !active || !afterLayer) return;
+    if (!map || !ready || beforeLayers.length === 0) return;
     const currentMap = map;
+    const clippedAfterLayers = afterLayers.filter((_, index) =>
+      regions[index]?.compare.some((item) => item.year === selectedYear));
 
     function clip(event: RenderEvent) {
       const ctx = event.context;
@@ -100,7 +111,7 @@ export function BeforeAfterSwipeLayer() {
       const size = currentMap.getSize();
       if (!size) return;
 
-      const widthCss = size[0] * (positionPctRef.current / 100);
+      const widthCss = size[0] * ((positionPctRef.current ?? 50) / 100);
       const topLeft = getRenderPixel(event, [widthCss, 0]);
       const topRight = getRenderPixel(event, [size[0], 0]);
       const bottomLeft = getRenderPixel(event, [widthCss, size[1]]);
@@ -119,19 +130,23 @@ export function BeforeAfterSwipeLayer() {
       if (event.context instanceof CanvasRenderingContext2D) event.context.restore();
     }
 
-    afterLayer.on('prerender', clip);
-    afterLayer.on('postrender', restore);
+    clippedAfterLayers.forEach((layer) => {
+      layer.on('prerender', clip);
+      layer.on('postrender', restore);
+    });
     currentMap.render();
 
     return () => {
-      afterLayer.un('prerender', clip);
-      afterLayer.un('postrender', restore);
+      clippedAfterLayers.forEach((layer) => {
+        layer.un('prerender', clip);
+        layer.un('postrender', restore);
+      });
     };
-  }, [map, active, afterLayer]);
+  }, [map, ready, afterLayers, beforeLayers, regions, selectedYear]);
 
   useEffect(() => {
-    if (map && active) map.render();
-  }, [map, active, positionPct]);
+    if (map && ready) map.render();
+  }, [map, ready, positionPct]);
 
   return null;
 }

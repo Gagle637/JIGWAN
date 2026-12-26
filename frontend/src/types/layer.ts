@@ -1,11 +1,19 @@
 export type MapLayerKind = 'background' | 'analysis';
 
+export interface MapLayerRegionCompare {
+  year: number;
+  season: string;
+  tile_url: string;
+  attribution: string | null;
+}
+
 export interface MapLayerRegion {
   region_code: string;
   bbox: [number, number, number, number];
   tile_url: string;
   season: string;
   attribution: string | null;
+  compare: MapLayerRegionCompare[];
 }
 
 export interface MapLayerLegendItem {

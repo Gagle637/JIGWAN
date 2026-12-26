@@ -17,11 +17,13 @@ interface MenuProps {
   anchor: { x: number; y: number } | null;
   items: MenuItemConfig[];
   onClose: () => void;
+  placement?: 'bottom' | 'top';
+  itemMinHeightPx?: number;
 }
 
 const viewportMargin = 8;
 
-export function Menu({ open, anchor, items, onClose }: MenuProps) {
+export function Menu({ open, anchor, items, onClose, placement = 'bottom', itemMinHeightPx }: MenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
 
@@ -34,9 +36,11 @@ export function Menu({ open, anchor, items, onClose }: MenuProps) {
     if (!el) return;
     const rect = el.getBoundingClientRect();
     const left = Math.min(anchor.x, window.innerWidth - rect.width - viewportMargin);
-    const top = Math.min(anchor.y, window.innerHeight - rect.height - viewportMargin);
+    const top = placement === 'top'
+      ? Math.max(viewportMargin, anchor.y - rect.height)
+      : Math.min(anchor.y, window.innerHeight - rect.height - viewportMargin);
     setPosition({ left: Math.max(viewportMargin, left), top: Math.max(viewportMargin, top) });
-  }, [open, anchor]);
+  }, [open, anchor, placement]);
 
   useEffect(() => {
     if (!open) return;
@@ -80,7 +84,7 @@ export function Menu({ open, anchor, items, onClose }: MenuProps) {
       ref={menuRef}
       role="menu"
       style={{ left: position?.left ?? anchor.x, top: position?.top ?? anchor.y, visibility: position ? 'visible' : 'hidden' }}
-      className="fixed z-50 min-w-40 border border-border-strong bg-surface py-1 shadow-sm"
+      className="pointer-events-auto fixed z-50 min-w-40 border border-border-strong bg-surface py-1 shadow-sm"
     >
       {items.map((item) => (
         <button
@@ -91,12 +95,15 @@ export function Menu({ open, anchor, items, onClose }: MenuProps) {
             'flex w-full items-center gap-2 px-3 py-1.5 text-left text-label focus:outline-none',
             item.variant === 'danger' ? 'text-danger hover:bg-danger-soft focus:bg-danger-soft' : 'text-foreground hover:bg-surface-muted focus:bg-surface-muted',
           )}
+          style={itemMinHeightPx ? { minHeight: itemMinHeightPx } : undefined}
           onClick={() => {
             onClose();
             item.onSelect();
           }}
         >
-          {item.icon && <FontAwesomeIcon icon={item.icon} className="h-3 w-3 flex-shrink-0" />}
+          <span className="flex h-3 w-3 flex-shrink-0 items-center justify-center">
+            {item.icon && <FontAwesomeIcon icon={item.icon} className="h-3 w-3" />}
+          </span>
           {item.label}
         </button>
       ))}

@@ -1,60 +1,83 @@
-import { useRef } from 'react';
-import { faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { faCheck, faChevronDown, faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useLocation } from 'react-router-dom';
 
+import { Menu } from '@/components/ui/Menu';
+import type { MenuItemConfig } from '@/components/ui/Menu';
 import { mobileTopInsetPx } from '@/features/building/panelLayout';
-import { useInsightQuery } from '@/features/building/queries';
-import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { useBeforeAfterReferenceRegion } from '@/features/building/useBeforeAfterReferenceRegion';
+import { layerSlugs } from '@/features/map/layerSlugs';
 import { mobileAttributionBottomOffset } from '@/features/map/mobileOverlayOffset';
+import { useLayersQuery } from '@/features/map/queries';
 import { cn } from '@/lib/cn';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useIsMobile } from '@/lib/useIsMobile';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
-import type { ChangeComparePeriod } from '@/types/insight';
+import { useLayerVisible } from '@/stores/layerPanelStore';
+import type { MapLayer } from '@/types/layer';
 
 const keyboardStepPct = 2;
+const labelGapPx = 8;
 const mobileTransition = 'motion-safe:transition-[top,bottom] motion-safe:duration-[240ms] motion-safe:ease-out';
 const mobileTagBottomStyle = {
   bottom: `calc(${mobileAttributionBottomOffset} + var(--m-legend-height, 0px) + 16px)`,
 };
 
-const compareYearOffset: Record<ChangeComparePeriod, number> = {
-  '1y': 1,
-  '2y': 2,
-  '3y': 3,
-};
+const seasonLabels: Record<string, string> = { spring: '봄', summer: '여름', fall: '가을', winter: '겨울' };
 
-function seasonLabelFromStartMonth(month: number): string | null {
-  if (month === 3) return '봄';
-  if (month === 6) return '여름';
-  if (month === 9) return '가을';
-  if (month === 12) return '겨울';
-  return null;
+function formatYearSeason(year: number, season: string): string {
+  return `${year}년 ${seasonLabels[season] ?? season}`;
 }
 
-function formatPeriodLabel(satellitePeriod: string | null, yearOffset: number): string | null {
-  if (!satellitePeriod) return null;
-  const [startStr] = satellitePeriod.split('/');
-  const [yearStr, monthStr] = startStr.split('-');
-  const season = seasonLabelFromStartMonth(Number(monthStr));
-  if (!season) return null;
-  return `${Number(yearStr) - yearOffset}년 ${season}`;
+function selectBeforeAfterLayerDef(layers: MapLayer[]) {
+  return layers.find((layer) => layer.slug === layerSlugs.beforeAfter);
 }
 
 export function BeforeAfterSwipeControl() {
-  const { buildingId, radius } = useBuildingSelection();
-  const { data: insight } = useInsightQuery(buildingId, radius);
   const isMobile = useIsMobile();
   const location = useLocation();
-  const isOpen = useBeforeAfterSwipeStore((state) => state.isOpen);
-  const comparePeriod = useBeforeAfterSwipeStore((state) => state.comparePeriod);
+  const { data: layerDef } = useLayersQuery(selectBeforeAfterLayerDef);
+  const isVisible = useLayerVisible(layerSlugs.beforeAfter, layerDef?.default_visible ?? false);
+  const selectedYear = useBeforeAfterSwipeStore((state) => state.selectedYear);
+  const setSelectedYear = useBeforeAfterSwipeStore((state) => state.setSelectedYear);
   const positionPct = useBeforeAfterSwipeStore((state) => state.positionPct);
   const setPositionPct = useBeforeAfterSwipeStore((state) => state.setPositionPct);
   const containerRef = useRef<HTMLDivElement>(null);
+  const beforeLabelRef = useRef<HTMLButtonElement>(null);
+  const afterLabelRef = useRef<HTMLDivElement>(null);
+  const [menuAnchor, setMenuAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [labelBoxPx, setLabelBoxPx] = useState({ container: 0, before: 0, after: 0 });
   const isSheetFull = readMobileLocationState(location.state).mobileSheetFull === true;
 
-  if (!isOpen || !comparePeriod) return null;
+  const regions = layerDef?.source_params.regions ?? [];
+  const referenceRegion = useBeforeAfterReferenceRegion(regions);
+  const compareOptions = referenceRegion?.compare ?? [];
+  const ready = isVisible && positionPct !== null && selectedYear !== null && compareOptions.length > 0;
+
+  const selectedCompare = compareOptions.find((item) => item.year === selectedYear);
+  const beforeLabel = selectedCompare ? formatYearSeason(selectedCompare.year, selectedCompare.season) : null;
+  const [afterYearStr, afterSeason] = (referenceRegion?.season ?? '').split('-');
+  const afterLabel = afterYearStr ? formatYearSeason(Number(afterYearStr), afterSeason) : null;
+
+  useLayoutEffect(() => {
+    if (!ready || isMobile) return;
+    const container = containerRef.current;
+    if (!container) return;
+    function measure() {
+      setLabelBoxPx({
+        container: container?.getBoundingClientRect().width ?? 0,
+        before: beforeLabelRef.current?.offsetWidth ?? 0,
+        after: afterLabelRef.current?.offsetWidth ?? 0,
+      });
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [ready, isMobile, beforeLabel, afterLabel, positionPct]);
+
+  if (!ready) return null;
   if (isMobile && isSheetFull) return null;
 
   function updateFromClientX(clientX: number) {
@@ -64,9 +87,30 @@ export function BeforeAfterSwipeControl() {
     setPositionPct(((clientX - rect.left) / rect.width) * 100);
   }
 
-  const satellitePeriod = insight?.as_of.satellite_period ?? null;
-  const afterLabel = formatPeriodLabel(satellitePeriod, 0);
-  const beforeLabel = formatPeriodLabel(satellitePeriod, compareYearOffset[comparePeriod]);
+  function openYearMenu(labelRect: DOMRect) {
+    setMenuAnchor(isMobile ? { x: labelRect.left, y: labelRect.top } : { x: labelRect.left, y: labelRect.bottom });
+  }
+
+  const menuItems: MenuItemConfig[] = compareOptions.map((item) => ({
+    key: String(item.year),
+    label: formatYearSeason(item.year, item.season),
+    icon: item.year === selectedYear ? faCheck : undefined,
+    onSelect: () => setSelectedYear(item.year),
+  }));
+
+  const rawLeftPx = (labelBoxPx.container * (positionPct ?? 0)) / 100;
+  let beforeLeftPx = Math.max(labelBoxPx.before + labelGapPx, rawLeftPx - labelGapPx) - labelBoxPx.before;
+  let afterLeftPx = Math.min(labelBoxPx.container - labelGapPx - labelBoxPx.after, rawLeftPx + labelGapPx);
+  // 경계선이 가장자리에 가까우면 두 라벨이 같은 쪽으로 밀려 겹친다 — 가장자리에 붙은 쪽은 두고 반대쪽만 밀어낸다.
+  if (beforeLeftPx + labelBoxPx.before + labelGapPx > afterLeftPx) {
+    const pinnedToLeftEdge = beforeLeftPx - labelGapPx;
+    const pinnedToRightEdge = labelBoxPx.container - labelGapPx - (afterLeftPx + labelBoxPx.after);
+    if (pinnedToLeftEdge <= pinnedToRightEdge) {
+      afterLeftPx = beforeLeftPx + labelBoxPx.before + labelGapPx;
+    } else {
+      beforeLeftPx = afterLeftPx - labelBoxPx.before - labelGapPx;
+    }
+  }
 
   return (
     <div ref={containerRef} className="pointer-events-none absolute inset-0 z-10">
@@ -79,31 +123,41 @@ export function BeforeAfterSwipeControl() {
         }}
       />
       {!isMobile && beforeLabel && (
-        <div
-          className="absolute top-16 -translate-x-full border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
-          style={{ left: `calc(${positionPct}% - 8px)` }}
+        <button
+          ref={beforeLabelRef}
+          type="button"
+          className="pointer-events-auto absolute top-16 flex items-center gap-1 whitespace-nowrap border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
+          style={{ left: labelBoxPx.container > 0 ? beforeLeftPx : undefined }}
+          onClick={(event) => openYearMenu(event.currentTarget.getBoundingClientRect())}
         >
           {beforeLabel}
-        </div>
+          {compareOptions.length > 1 && <FontAwesomeIcon icon={faChevronDown} className="h-2.5 w-2.5" />}
+        </button>
       )}
       {!isMobile && afterLabel && (
         <div
-          className="absolute top-16 border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
-          style={{ left: `calc(${positionPct}% + 8px)` }}
+          ref={afterLabelRef}
+          className="absolute top-16 whitespace-nowrap border border-border-strong bg-surface px-2 py-1 text-caption text-foreground"
+          style={{ left: labelBoxPx.container > 0 ? afterLeftPx : undefined }}
         >
           {afterLabel}
         </div>
       )}
       {isMobile && beforeLabel && (
-        <div
+        <button
+          type="button"
           className={cn(
-            'absolute left-m-inset whitespace-nowrap border border-border-strong bg-surface px-2 py-1 text-caption text-foreground',
+            'pointer-events-auto absolute left-m-inset flex min-h-11 items-end whitespace-nowrap text-caption',
             mobileTransition,
           )}
           style={mobileTagBottomStyle}
+          onClick={(event) => openYearMenu(event.currentTarget.getBoundingClientRect())}
         >
-          이전 · {beforeLabel}
-        </div>
+          <span className="flex items-center gap-1 border border-border-strong bg-surface px-2 py-1 text-caption text-foreground">
+            이전 · {beforeLabel}
+            {compareOptions.length > 1 && <FontAwesomeIcon icon={faChevronDown} className="h-2.5 w-2.5" />}
+          </span>
+        </button>
       )}
       {isMobile && afterLabel && (
         <div
@@ -122,7 +176,7 @@ export function BeforeAfterSwipeControl() {
         aria-label="Before/After 비교 위치"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={Math.round(positionPct)}
+        aria-valuenow={Math.round(positionPct ?? 0)}
         className={cn(
           'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 touch-none rounded-full border border-border-strong bg-surface',
           isMobile ? cn('h-11 w-11', mobileTransition) : 'top-1/2 h-8 w-8',
@@ -141,10 +195,10 @@ export function BeforeAfterSwipeControl() {
         onKeyDown={(event) => {
           if (event.key === 'ArrowLeft') {
             event.preventDefault();
-            setPositionPct(positionPct - keyboardStepPct);
+            setPositionPct((positionPct ?? 0) - keyboardStepPct);
           } else if (event.key === 'ArrowRight') {
             event.preventDefault();
-            setPositionPct(positionPct + keyboardStepPct);
+            setPositionPct((positionPct ?? 0) + keyboardStepPct);
           } else if (event.key === 'Home') {
             event.preventDefault();
             setPositionPct(0);
@@ -159,6 +213,14 @@ export function BeforeAfterSwipeControl() {
           <FontAwesomeIcon icon={faChevronRight} className="h-2.5 w-2.5" />
         </span>
       </button>
+      <Menu
+        open={menuAnchor !== null}
+        anchor={menuAnchor}
+        items={menuItems}
+        placement={isMobile ? 'top' : 'bottom'}
+        itemMinHeightPx={isMobile ? 44 : undefined}
+        onClose={() => setMenuAnchor(null)}
+      />
     </div>
   );
 }

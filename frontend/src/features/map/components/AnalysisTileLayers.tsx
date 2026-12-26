@@ -5,7 +5,6 @@ import { analysisRasterZIndexBase } from '@/features/map/layers/zIndex';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useLayersQuery } from '@/features/map/queries';
 import { useOlLayer } from '@/features/map/useOlLayer';
-import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
 import { useLayerVisible } from '@/stores/layerPanelStore';
 import type { MapLayer } from '@/types/layer';
 
@@ -28,9 +27,9 @@ function selectAnalysisTileLayers(layers: MapLayer[]) {
 
 function AnalysisTileLayer({ layer }: AnalysisTileLayerProps) {
   const storeVisible = useLayerVisible(layer.slug, layer.default_visible);
-  const isSwipeOpen = useBeforeAfterSwipeStore((state) => state.isOpen);
-  const isCoveredBySwipe = layer.slug === layerSlugs.beforeAfter && isSwipeOpen;
-  const visible = isCoveredBySwipe ? false : storeVisible;
+  // before_after는 BeforeAfterSwipeLayer가 전담해서 그린다 — 여기서 또 그리면 중복된다.
+  const isBeforeAfter = layer.slug === layerSlugs.beforeAfter;
+  const visible = isBeforeAfter ? false : storeVisible;
   const olLayer = useMemo(
     () => createOlLayer(layer, { zIndex: analysisRasterZIndexBase + layer.order }),
     [layer],

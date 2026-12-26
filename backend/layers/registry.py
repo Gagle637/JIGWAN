@@ -4,6 +4,7 @@ import logging
 from django.utils import timezone
 
 from core.areas import get_bbox
+from satellite.radius_stats import region_truecolor_compare
 
 from .models import MapLayer
 from .tile_params import GREEN_MASK_TILE_PARAMS, TRUECOLOR_TILE_PARAMS, build_titiler_url
@@ -69,6 +70,18 @@ def sync_cog_layer(product) -> bool:
     return True
 
 
+def _region_compare(layer: MapLayer, entry: dict) -> list[dict]:
+    """before_after 레이어에만 지역별 과거 영상 목록을 조회 시 계산해 붙인다(DB엔 저장 안
+    함). 다른 레이어는 항상 빈 리스트라 모든 레이어의 regions 항목이 같은 모양을 갖는다."""
+    if layer.slug != "before_after":
+        return []
+    year_str, season_str = entry["season"].split("-", 1)
+    return [
+        {**item, "attribution": f"{COPERNICUS_NOTICE} {item['year']}"}
+        for item in region_truecolor_compare(entry["region_code"], int(year_str), season_str)
+    ]
+
+
 def _region_list(layer: MapLayer) -> list[dict]:
     """source_params.regions(내부 dict, region_code 키)를 응답용 리스트로 바꾼다.
     period_start는 sync_cog_layer 내부 갱신 판단용이라 응답엔 안 뺀다."""
@@ -80,6 +93,7 @@ def _region_list(layer: MapLayer) -> list[dict]:
             "tile_url": entry["tile_url"],
             "season": entry["season"],
             "attribution": entry["attribution"],
+            "compare": _region_compare(layer, entry),
         }
         for entry in sorted(regions.values(), key=lambda r: r["region_code"])
     ]

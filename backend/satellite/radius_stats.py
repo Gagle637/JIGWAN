@@ -21,6 +21,7 @@ logger = logging.getLogger(__name__)
 MIN_VALID_RATIO_FOR_RATIO = 0.5  # spec 5-3: 유효 픽셀<50%면 insufficient_data
 MAX_SERIES_LENGTH = 13  # spec 5-2: 최신 계절 + 최근 3년 13개 계절
 COMPARE_PERIODS = ["1y", "2y", "3y"]
+COMPARE_YEAR_OFFSETS = (1, 2, 3)  # COMPARE_PERIODS와 같은 순서 — insight·map_layer 공용 기준
 _SEASON_ORDER = {"spring": 0, "summer": 1, "fall": 2, "winter": 3}
 
 # GEOS 3.9.0(PostGIS 3.4.3이 쓰는 버전)의 OverlayNG가 한 지오메트리가 다른 지오메트리에
@@ -173,6 +174,48 @@ def compute_green_stats(building, radius_m: int) -> dict | None:
     }
 
 
+def find_compare_products(
+    candidates: list[RasterProduct], current_year: int, current_season: str
+) -> dict[str, RasterProduct]:
+    """같은 계절, 1~3년 전 과거 결과(insight.change.tiles·
+    map_layer.source_params.regions[].compare 공용 기준)."""
+    result = {}
+    for offset, period in zip(COMPARE_YEAR_OFFSETS, COMPARE_PERIODS):
+        past = next(
+            (p for p in candidates if p.year == current_year - offset and p.season == current_season),
+            None,
+        )
+        if past:
+            result[period] = past
+    return result
+
+
+def region_truecolor_compare(region_code: str, current_year: int, current_season: str) -> list[dict]:
+    """그 지역의 과거(1~3년 전, 같은 계절) 게시된 truecolor 결과. 최신 연도부터.
+    map_layer.source_params에는 저장하지 않고 조회 시 계산한다(layers.registry.serialize_layer)."""
+    target_years = [current_year - offset for offset in COMPARE_YEAR_OFFSETS]
+    products = {
+        p.year: p
+        for p in RasterProduct.objects.filter(
+            product_type=RasterProduct.ProductType.TRUECOLOR,
+            is_published=True,
+            algo_version=ALGO_VERSION,
+            region_code=region_code,
+            season=current_season,
+            year__in=target_years,
+        )
+    }
+    return [
+        {
+            "year": year,
+            "season": current_season,
+            "tile_url": build_titiler_url(products[year].cog_path, TRUECOLOR_TILE_PARAMS),
+        }
+        for year in target_years
+        if year in products
+    ]
+
+
 def _build_tiles(truecolor_products: list[RasterProduct]) -> dict:
     tiles = {"after": None, "before": {}, "default_compare": None}
     if not truecolor_products:
@@ -181,17 +224,10 @@ def _build_tiles(truecolor_products: list[RasterProduct]) -> dict:
     current = truecolor_products[0]  # _search_catalog가 period_start DESC로 주므로 최신
     tiles["after"] = build_titiler_url(current.cog_path, TRUECOLOR_TILE_PARAMS)
 
-    for offset, period in zip((1, 2, 3), COMPARE_PERIODS):
-        past = next(
-            (
-                p
-                for p in truecolor_products
-                if p.year == current.year - offset and p.season == current.season
-            ),
-            None,
-        )
-        if past:
-            tiles["before"][period] = build_titiler_url(past.cog_path, TRUECOLOR_TILE_PARAMS)
+    compare = find_compare_products(truecolor_products, current.year, current.season)
+    for period in COMPARE_PERIODS:
+        if period in compare:
+            tiles["before"][period] = build_titiler_url(compare[period].cog_path, TRUECOLOR_TILE_PARAMS)
 
     for period in COMPARE_PERIODS:
         if period in tiles["before"]:

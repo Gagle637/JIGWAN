@@ -129,6 +129,23 @@ def test_search_missing_q_returns_400():
     assert response.json()["error"]["code"] == "INVALID_PARAM"
 
 
+def test_search_response_includes_building_count_and_buildings():
+    _make_building(
+        name="테스트아파트", dong_name="101동", use_name="공동주택",
+        bjd_name="대전광역시 서구 둔산동", jibun="1509",
+    )
+    client = APIClient()
+    response = client.get("/api/buildings/search", {"q": "테스트아파트"})
+
+    assert response.status_code == 200
+    results = response.json()["results"]
+    assert len(results) == 1
+    result = results[0]
+    assert result["building_count"] == 1
+    assert result["buildings"][0]["dong_name"] == "101동"
+    assert result["buildings"][0]["use_name"] == "공동주택"
+
+
 def test_search_limits_to_20_results():
     for i in range(25):
         _make_building(

@@ -29,13 +29,27 @@ export function SpecCard({ insight }: SpecCardProps) {
           {spec.use ?? <EmptyValue reason="건축물대장 미기재" />}
         </dd>
         <dt className="text-label text-foreground-muted">대지면적</dt>
-        <dd className="text-right text-body tabular-nums">{formatArea(spec.land_area_m2)}</dd>
+        <dd className="text-right text-body tabular-nums">
+          {spec.land_area_m2 !== null ? formatArea(spec.land_area_m2) : <EmptyValue reason="건축물대장 미기재" />}
+        </dd>
         <dt className="text-label text-foreground-muted">연면적</dt>
-        <dd className="text-right text-body tabular-nums">{formatArea(spec.total_floor_area_m2)}</dd>
+        <dd className="text-right text-body tabular-nums">
+          {spec.total_floor_area_m2 !== null
+            ? (
+                formatArea(spec.total_floor_area_m2)
+              )
+            : (
+                <EmptyValue reason="건축물대장 미기재" />
+              )}
+        </dd>
         <dt className="text-label text-foreground-muted">건폐율</dt>
-        <dd className="text-right text-body tabular-nums">{formatPercent(spec.bcr_pct)}</dd>
+        <dd className="text-right text-body tabular-nums">
+          {spec.bcr_pct !== null ? formatPercent(spec.bcr_pct) : <EmptyValue reason="건축물대장 미기재" />}
+        </dd>
         <dt className="text-label text-foreground-muted">용적률</dt>
-        <dd className="text-right text-body tabular-nums">{formatPercent(spec.far_pct)}</dd>
+        <dd className="text-right text-body tabular-nums">
+          {spec.far_pct !== null ? formatPercent(spec.far_pct) : <EmptyValue reason="건축물대장 미기재" />}
+        </dd>
         <dt className="text-label text-foreground-muted">사용승인일</dt>
         <dd className="text-right text-body tabular-nums">
           {spec.approval_date

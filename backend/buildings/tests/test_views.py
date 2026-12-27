@@ -180,6 +180,11 @@ def test_insight_with_registry_data_fills_spec():
     assert body["status"] == "pending"
     assert body["spec"]["use"] == "단독주택"
     assert body["spec"]["age_years"] is not None
+    # 정상 값(0 아님)은 그대로 통과해야 한다(_null_if_zero가 0이 아닌 값은 건드리지 않음).
+    assert body["spec"]["land_area_m2"] == 187.0
+    assert body["spec"]["total_floor_area_m2"] == 135.21
+    assert body["spec"]["bcr_pct"] == 44.58
+    assert body["spec"]["far_pct"] == 72.3
     assert body["green"] is None
     assert body["change"] is None
     assert body["trades"] is None
@@ -187,6 +192,24 @@ def test_insight_with_registry_data_fills_spec():
     assert body["my"] is None
     missing_fields = {m["field"] for m in body["missing"]}
     assert missing_fields == {"green", "change", "trades", "crime"}
+
+
+def test_insight_zero_registry_fields_become_null():
+    # 건축물대장 원본이 미기재를 0으로 적어 둔 경우(용도코드는 있어 spec 자체는 채워짐,
+    # 2026-12-27 버그 리포트의 116142 사례와 같은 모양) — 연면적처럼 정상 값인 필드는
+    # 그대로 두고, 0인 세 필드만 null로 내려가야 한다.
+    building = _make_building(
+        land_area_m2=0, total_floor_area_m2=9013.42, bcr_pct=0, far_pct=0,
+    )
+    client = APIClient()
+    response = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500})
+
+    body = response.json()
+    assert response.status_code == 200
+    assert body["spec"]["land_area_m2"] is None
+    assert body["spec"]["bcr_pct"] is None
+    assert body["spec"]["far_pct"] is None
+    assert body["spec"]["total_floor_area_m2"] == 9013.42
 
 
 def test_insight_without_registry_data_nulls_spec():

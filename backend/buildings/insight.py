@@ -34,6 +34,12 @@ def _age_years(approval_date) -> int | None:
     return (date.today() - approval_date).days // 365
 
 
+def _null_if_zero(value: float | None) -> float | None:
+    """건축물대장 원본 파일이 대지면적·연면적·건폐율·용적률의 미기재를 0으로 적어 둔다 —
+    건물이 존재하면 이 네 값은 수학적으로 0일 수 없어 0은 항상 미기재 표시다."""
+    return None if value == 0 else value
+
+
 def _trades_window(today: date) -> tuple[str, str]:
     """(from_ym, to_ym). 이번 달은 신고 지연으로 중앙값이 흔들려 제외하고, 직전 달까지
     TRADES_MONTHS개월을 쓴다 — to_ym은 직전 달, from_ym은 거기서 TRADES_MONTHS - 1개월 더 전."""
@@ -179,10 +185,10 @@ def build_insight_response(building, radius_m: int, buffers: dict | None = None)
     else:
         spec = {
             "use": building.use_name,
-            "land_area_m2": building.land_area_m2,
-            "total_floor_area_m2": building.total_floor_area_m2,
-            "bcr_pct": building.bcr_pct,
-            "far_pct": building.far_pct,
+            "land_area_m2": _null_if_zero(building.land_area_m2),
+            "total_floor_area_m2": _null_if_zero(building.total_floor_area_m2),
+            "bcr_pct": _null_if_zero(building.bcr_pct),
+            "far_pct": _null_if_zero(building.far_pct),
             "approval_date": building.approval_date.isoformat() if building.approval_date else None,
             "age_years": _age_years(building.approval_date),
         }

@@ -3,14 +3,14 @@ import { useEffect, useRef } from 'react';
 import { FloatPanel } from '@/components/ui/FloatPanel';
 import { Legend } from '@/components/ui/Legend';
 import { layerSlugs } from '@/features/map/layerSlugs';
-import { mobileAttributionBottomOffset } from '@/features/map/mobileOverlayOffset';
+import { legendBottomGapPx, mobileAttributionBottomOffset } from '@/features/map/mobileOverlayOffset';
 import { useLayersQuery } from '@/features/map/queries';
 import { useIsMobile } from '@/lib/useIsMobile';
 import { useLayerVisible } from '@/stores/layerPanelStore';
 import type { MapLayer } from '@/types/layer';
 
 const mobileLegendStyle = {
-  bottom: `calc(${mobileAttributionBottomOffset} + 8px)`,
+  bottom: `calc(${mobileAttributionBottomOffset} + ${legendBottomGapPx}px)`,
 };
 
 interface CrimeLegendOverlayProps {
@@ -54,6 +54,7 @@ export function CrimeLegendOverlay({ currentCrimeGrade }: CrimeLegendOverlayProp
   return (
     <FloatPanel
       ref={legendRef}
+      data-mobile-map-overlay={isMobile ? 'crime-legend' : undefined}
       className={
         isMobile
           ? 'absolute left-4 z-10 w-auto px-3 py-2 motion-safe:transition-[bottom] motion-safe:duration-[240ms] motion-safe:ease-out'

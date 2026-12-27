@@ -14,7 +14,7 @@ import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLaye
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { MobileRevealClickedBuilding } from '@/features/building/components/MobileRevealClickedBuilding';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
-import { getMobilePanPadding, getMobileRevealPadding, mobileTopInsetPx } from '@/features/building/panelLayout';
+import { getMobilePanPadding, mobileTopInsetPx } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { FavoritesPanel } from '@/features/favorites/components/FavoritesPanel';
@@ -64,10 +64,6 @@ export function MapPage() {
   const isMobileSheetFull = readMobileLocationState(location.state).mobileSheetFull === true;
   const mobilePanPadding = useMemo(
     () => getMobilePanPadding(mobileSheetHeightPx, mobileTopInsetPx),
-    [mobileSheetHeightPx],
-  );
-  const mobileRevealPadding = useMemo(
-    () => getMobileRevealPadding(mobileSheetHeightPx, mobileTopInsetPx),
     [mobileSheetHeightPx],
   );
 
@@ -206,7 +202,7 @@ export function MapPage() {
                 suspendRefit={isMobileSheetFull || mobileSheetReportedFull}
                 isPaddingReady={mobileSheetHeightPx > 0}
               />
-              <MobileRevealClickedBuilding padding={mobileRevealPadding} isPaddingReady={mobileSheetHeightPx > 0} />
+              <MobileRevealClickedBuilding sheetHeightPx={mobileSheetHeightPx} isPaddingReady={mobileSheetHeightPx > 0} />
             </>
           )
         : <MapPanOnSelection isMinimized={isMinimized} />}

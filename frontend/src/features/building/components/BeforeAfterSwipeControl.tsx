@@ -9,7 +9,7 @@ import { getRegionTimeline } from '@/features/building/beforeAfterTimeline';
 import { mobileTopInsetPx } from '@/features/building/panelLayout';
 import { useBeforeAfterReferenceRegion } from '@/features/building/useBeforeAfterReferenceRegion';
 import { layerSlugs } from '@/features/map/layerSlugs';
-import { mobileAttributionBottomOffset } from '@/features/map/mobileOverlayOffset';
+import { compareLabelBottomGapPx, mobileAttributionBottomOffset } from '@/features/map/mobileOverlayOffset';
 import { useLayersQuery } from '@/features/map/queries';
 import { zoomControlReservedWidthPx } from '@/features/map/zoomControlLayout';
 import { cn } from '@/lib/cn';
@@ -23,7 +23,7 @@ const keyboardStepPct = 2;
 const labelGapPx = 8;
 const mobileTransition = 'motion-safe:transition-[top,bottom] motion-safe:duration-[240ms] motion-safe:ease-out';
 const mobileTagBottomStyle = {
-  bottom: `calc(${mobileAttributionBottomOffset} + var(--m-legend-height, 0px) + 16px)`,
+  bottom: `calc(${mobileAttributionBottomOffset} + var(--m-legend-height, 0px) + ${compareLabelBottomGapPx}px)`,
 };
 
 const seasonLabels: Record<string, string> = { spring: '봄', summer: '여름', fall: '가을', winter: '겨울' };
@@ -181,6 +181,7 @@ export function BeforeAfterSwipeControl() {
         {isMobile && beforeLabel && (
           <button
             type="button"
+            data-mobile-map-overlay="compare-label"
             className={cn(
               'pointer-events-auto absolute left-m-inset flex min-h-11 items-end whitespace-nowrap text-caption',
               mobileTransition,
@@ -197,6 +198,7 @@ export function BeforeAfterSwipeControl() {
         {isMobile && afterLabel && (
           <button
             type="button"
+            data-mobile-map-overlay="compare-label"
             className={cn(
               'pointer-events-auto absolute right-m-inset flex min-h-11 items-end whitespace-nowrap text-caption',
               mobileTransition,

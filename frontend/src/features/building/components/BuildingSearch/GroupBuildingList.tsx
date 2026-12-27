@@ -40,7 +40,7 @@ export function GroupBuildingList({
           onMouseDown={(event) => event.preventDefault()}
           onClick={onBack}
         >
-          <FontAwesomeIcon icon={faChevronLeft} className="mt-1 h-3 w-3 flex-none" aria-hidden="true" />
+          <FontAwesomeIcon icon={faChevronLeft} className="mt-1 h-3 w-3 flex-none -translate-x-0.5" aria-hidden="true" />
           <span className="flex flex-col gap-0.5">
             <span className="text-body text-foreground">{resultTitle(group)}</span>
             {group.address && <span className="text-caption text-foreground-muted">{group.address}</span>}

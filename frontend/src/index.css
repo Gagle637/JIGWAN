@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@fortawesome/fontawesome-svg-core/styles.css" layer(components);
 @import "./styles/loader.css";
 @import "./styles/openlayers.css";
 @import "./styles/fonts.css";

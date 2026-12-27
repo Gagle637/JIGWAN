@@ -77,7 +77,7 @@ export function PanelHeadDetails({ insight, radius, onRadiusChange }: PanelHeadP
 export function PanelHead({ insight, radius, onRadiusChange, nameSize = 'display' }: PanelHeadProps) {
   return (
     <div>
-      <h2 className={cn('font-serif text-foreground', nameSize === 'display' ? 'text-display' : 'text-title-lg')}>
+      <h2 className={cn('break-words font-serif text-foreground', nameSize === 'display' ? 'text-display' : 'text-title-lg')}>
         {appendDongName(insight.building.name ?? insight.building.address ?? '선택한 건물', insight.building.dong_name)}
       </h2>
       <PanelHeadDetails insight={insight} radius={radius} onRadiusChange={onRadiusChange} />

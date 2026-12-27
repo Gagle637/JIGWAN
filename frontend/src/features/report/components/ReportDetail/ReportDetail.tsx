@@ -59,7 +59,7 @@ function ReportHeader({ title, address, detail }: { title: string; address: stri
   return (
     <header>
       <p className="text-label text-foreground-muted">지관 입지 리포트</p>
-      <h1 className="mt-1 font-serif text-display text-foreground">{title}</h1>
+      <h1 className="mt-1 break-words font-serif text-display text-foreground">{title}</h1>
       <p className="mt-2 text-body-sm text-foreground-muted">{metaLine}</p>
       {detail.status === 'ready' && (
         <div

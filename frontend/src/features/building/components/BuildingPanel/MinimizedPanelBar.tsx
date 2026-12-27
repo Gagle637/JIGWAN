@@ -3,6 +3,7 @@ import { faChevronDown, faLocationDot, faXmark } from '@fortawesome/free-solid-s
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { PanelIconButton } from '@/components/ui/PanelIconButton';
+import { shortenAddress } from '@/features/building/shortenAddress';
 
 import { BuildingNameLine } from './BuildingNameLine';
 
@@ -16,17 +17,6 @@ interface MinimizedPanelBarProps {
   onLocate: () => void;
   locateDisabled: boolean;
   expandButtonRef: RefObject<HTMLButtonElement | null>;
-}
-
-const administrativeSuffixes = ['시', '도', '군', '구'];
-
-function shortenAddress(address: string): string {
-  const tokens = address.trim().split(/\s+/);
-  let start = 0;
-  while (start < tokens.length - 1 && administrativeSuffixes.some((suffix) => tokens[start].endsWith(suffix))) {
-    start += 1;
-  }
-  return tokens.slice(start).join(' ');
 }
 
 export function MinimizedPanelBar({

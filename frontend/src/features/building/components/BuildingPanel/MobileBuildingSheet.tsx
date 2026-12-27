@@ -10,6 +10,7 @@ import { visibleHeightPx } from '@/components/ui/BottomSheet/sheetGeometry';
 import { getMobilePanPadding, mobileTopInsetPx } from '@/features/building/panelLayout';
 import { panMapToGeometry } from '@/features/building/panMapWithoutZoom';
 import { useInsightQuery } from '@/features/building/queries';
+import { shortenAddress } from '@/features/building/shortenAddress';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { useMapInstance } from '@/features/map/mapContext';
 import { cn } from '@/lib/cn';
@@ -134,7 +135,9 @@ export function MobileBuildingSheet({
 
   const isFull = mobileState.mobileSheetFull === true;
   const snapPoint: SheetSnapPoint = isFull ? 'full' : 'half';
-  const name = insight?.building.name ?? insight?.building.address ?? '선택한 건물';
+  const name = insight?.building.name
+    ?? (insight?.building.address ? shortenAddress(insight.building.address) : null)
+    ?? '선택한 건물';
   const dongName = insight?.building.dong_name ?? null;
 
   function handleSnapPointChange(next: SheetSnapPoint) {

@@ -9,7 +9,7 @@ import { BeforeAfterSwipeLayer } from '@/features/building/components/BeforeAfte
 import { BuildingClickHandler } from '@/features/building/components/BuildingClickHandler';
 import { BuildingHighlightLayer } from '@/features/building/components/BuildingHighlightLayer';
 import { BuildingPanel } from '@/features/building/components/BuildingPanel/BuildingPanel';
-import { BuildingSearch } from '@/features/building/components/BuildingSearch';
+import { BuildingSearch } from '@/features/building/components/BuildingSearch/BuildingSearch';
 import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLayer';
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { MobileRevealClickedBuilding } from '@/features/building/components/MobileRevealClickedBuilding';

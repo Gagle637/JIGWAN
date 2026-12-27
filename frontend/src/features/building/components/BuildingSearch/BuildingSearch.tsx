@@ -1,27 +1,19 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent, CSSProperties, KeyboardEvent, RefObject } from 'react';
 
-import { ApiError } from '@/api/fetch';
 import { FloatPanel } from '@/components/ui/FloatPanel';
 import { minSearchQueryLength, useBuildingSearchQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { useMobileSearchHistory } from '@/features/building/useMobileSearchHistory';
 import { cn } from '@/lib/cn';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
-import type { BuildingSearchResult } from '@/types/building';
+import type { BuildingSearchResult, BuildingSearchResultBuilding } from '@/types/building';
+
+import { GroupBuildingList } from './GroupBuildingList';
+import { buildingSelectionLabel, resultTitle } from './resultText';
+import { SearchResultList } from './SearchResultList';
 
 const debounceMs = 300;
-
-function resultLabel(result: BuildingSearchResult): string {
-  return result.name ?? result.address ?? '이름 없음';
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof ApiError && error.code === 'RATE_LIMITED') {
-    return '검색 요청이 많아요. 잠시 후 다시 시도해 주세요.';
-  }
-  return '검색 중 오류가 발생했어요.';
-}
 
 interface BuildingSearchProps {
   inputRef: RefObject<HTMLInputElement | null>;
@@ -42,17 +34,26 @@ export function BuildingSearch({
 }: BuildingSearchProps) {
   const { select } = useBuildingSelection();
   const containerRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
   const [inputValue, setInputValue] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const [openGroup, setOpenGroup] = useState<BuildingSearchResult | null>(null);
+  const returnScrollIndexRef = useRef<number | null>(null);
+  const activeIndexFromKeyboardRef = useRef(false);
 
   const debouncedQuery = useDebouncedValue(searchTerm.trim(), debounceMs);
   const queryEligible = debouncedQuery.length >= minSearchQueryLength;
   const { data, isFetching, isError, error } = useBuildingSearchQuery(debouncedQuery);
   const results = queryEligible ? (data?.results ?? []) : [];
   const isListVisible = isOpen && queryEligible;
+  const activeOptionId = activeIndex === null
+    ? undefined
+    : openGroup
+      ? `${listboxId}-building-${activeIndex}`
+      : `${listboxId}-option-${activeIndex}`;
 
   useMobileSearchHistory({ isOpen, setIsOpen, queryEligible });
 
@@ -61,10 +62,36 @@ export function BuildingSearch({
   }, [debouncedQuery]);
 
   useEffect(() => {
+    if (!isOpen) {
+      returnScrollIndexRef.current = null;
+      setOpenGroup(null);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (openGroup) panelRef.current?.scrollTo({ top: 0 });
+  }, [openGroup]);
+
+  useEffect(() => {
+    if (openGroup !== null) return;
+    const index = returnScrollIndexRef.current;
+    if (index === null) return;
+    returnScrollIndexRef.current = null;
+    document.getElementById(`${listboxId}-option-${index}`)?.scrollIntoView({ block: 'nearest' });
+  }, [openGroup, listboxId]);
+
+  useEffect(() => {
+    if (!activeIndexFromKeyboardRef.current) return;
+    activeIndexFromKeyboardRef.current = false;
+    if (activeOptionId) document.getElementById(activeOptionId)?.scrollIntoView({ block: 'nearest' });
+  }, [activeOptionId]);
+
+  useEffect(() => {
     if (!isOpen) return;
 
     function handlePointerDown(event: MouseEvent) {
-      if (event.target instanceof Node && containerRef.current?.contains(event.target)) return;
+      // 묶음을 열고 닫는 클릭은 그 행을 바로 지우므로 event.target 대신 composedPath로 안쪽 클릭인지 본다.
+      if (containerRef.current && event.composedPath().includes(containerRef.current)) return;
       setIsOpen(false);
     }
 
@@ -72,12 +99,43 @@ export function BuildingSearch({
     return () => document.removeEventListener('mousedown', handlePointerDown);
   }, [isOpen]);
 
+  function openGroupRow(result: BuildingSearchResult, index: number) {
+    returnScrollIndexRef.current = index;
+    setActiveIndex(null);
+    setOpenGroup(result);
+  }
+
+  function handleBack() {
+    setActiveIndex(null);
+    setOpenGroup(null);
+  }
+
   function handleSelect(result: BuildingSearchResult) {
     select(result.id);
-    setInputValue(resultLabel(result));
+    setInputValue(resultTitle(result));
     setSearchTerm('');
     setIsOpen(false);
     setActiveIndex(null);
+  }
+
+  function handleRowAction(result: BuildingSearchResult, index: number) {
+    if (result.building_count > 1) openGroupRow(result, index);
+    else handleSelect(result);
+  }
+
+  function handleSelectBuilding(building: BuildingSearchResultBuilding) {
+    if (!openGroup) return;
+    select(building.id);
+    setInputValue(buildingSelectionLabel(openGroup, building));
+    setSearchTerm('');
+    setIsOpen(false);
+    setOpenGroup(null);
+    setActiveIndex(null);
+  }
+
+  function handleHoverIndex(index: number) {
+    activeIndexFromKeyboardRef.current = false;
+    setActiveIndex(index);
   }
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
@@ -85,6 +143,8 @@ export function BuildingSearch({
     setInputValue(value);
     setSearchTerm(value);
     setIsOpen(true);
+    returnScrollIndexRef.current = null;
+    setOpenGroup(null);
   }
 
   function handleClear() {
@@ -92,17 +152,18 @@ export function BuildingSearch({
     setSearchTerm('');
     setIsOpen(false);
     setActiveIndex(null);
+    returnScrollIndexRef.current = null;
+    setOpenGroup(null);
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return;
-
+  function handleResultsKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       if (!isOpen) {
         setIsOpen(true);
         return;
       }
+      activeIndexFromKeyboardRef.current = true;
       setActiveIndex((prev) => {
         if (results.length === 0) return null;
         return prev === null ? 0 : Math.min(prev + 1, results.length - 1);
@@ -110,6 +171,7 @@ export function BuildingSearch({
     } else if (event.key === 'ArrowUp') {
       event.preventDefault();
       if (!isOpen) return;
+      activeIndexFromKeyboardRef.current = true;
       setActiveIndex((prev) => {
         if (results.length === 0) return null;
         return prev === null ? results.length - 1 : Math.max(prev - 1, 0);
@@ -119,14 +181,45 @@ export function BuildingSearch({
       const candidate = activeIndex !== null ? results[activeIndex] : results[0];
       if (candidate) {
         event.preventDefault();
-        handleSelect(candidate);
+        handleRowAction(candidate, activeIndex ?? 0);
       }
     } else if (event.key === 'Escape') {
       setIsOpen(false);
     }
   }
 
-  const activeOptionId = activeIndex !== null ? `${listboxId}-option-${activeIndex}` : undefined;
+  function handleGroupKeyDown(event: KeyboardEvent<HTMLInputElement>, group: BuildingSearchResult) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      activeIndexFromKeyboardRef.current = true;
+      setActiveIndex((prev) => {
+        if (group.buildings.length === 0) return null;
+        return prev === null ? 0 : Math.min(prev + 1, group.buildings.length - 1);
+      });
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      activeIndexFromKeyboardRef.current = true;
+      setActiveIndex((prev) => {
+        if (group.buildings.length === 0) return null;
+        return prev === null ? group.buildings.length - 1 : Math.max(prev - 1, 0);
+      });
+    } else if (event.key === 'Enter') {
+      if (activeIndex === null) return;
+      const building = group.buildings[activeIndex];
+      if (building) {
+        event.preventDefault();
+        handleSelectBuilding(building);
+      }
+    } else if (event.key === 'Escape') {
+      handleBack();
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return;
+    if (openGroup) handleGroupKeyDown(event, openGroup);
+    else handleResultsKeyDown(event);
+  }
 
   return (
     <div
@@ -175,39 +268,33 @@ export function BuildingSearch({
       </div>
       {isListVisible && (
         <FloatPanel
-          className={resultsClassName ?? 'mt-1 w-full max-h-72 overflow-y-auto p-2'}
+          ref={panelRef}
+          className={cn(resultsClassName ?? 'mt-1 w-full max-h-72 overflow-y-auto p-2', openGroup && 'p-0')}
           style={resultsStyle}
         >
-          <ul id={listboxId} role="listbox">
-            {isFetching && <li className="px-2 py-1.5 text-label text-foreground-muted">검색 중...</li>}
-            {!isFetching && isError && (
-              <li className="px-2 py-1.5 text-label text-foreground-muted">{errorMessage(error)}</li>
-            )}
-            {!isFetching && !isError && results.length === 0 && (
-              <li className="px-2 py-1.5 text-label text-foreground-muted">검색 결과가 없어요.</li>
-            )}
-            {!isFetching
-              && !isError
-              && results.map((result, index) => (
-                <li
-                  key={result.id}
-                  id={`${listboxId}-option-${index}`}
-                  role="option"
-                  aria-selected={index === activeIndex}
-                  className={cn('cursor-pointer px-2 py-1.5', index === activeIndex && 'bg-surface-muted')}
-                  onMouseDown={(event) => {
-                    event.preventDefault();
-                    handleSelect(result);
-                  }}
-                  onMouseEnter={() => setActiveIndex(index)}
-                >
-                  <p className="text-body text-foreground">{resultLabel(result)}</p>
-                  {result.name && result.address && (
-                    <p className="text-caption text-foreground-muted">{result.address}</p>
-                  )}
-                </li>
-              ))}
-          </ul>
+          {openGroup
+            ? (
+                <GroupBuildingList
+                  group={openGroup}
+                  activeIndex={activeIndex}
+                  listboxId={listboxId}
+                  onHoverIndex={handleHoverIndex}
+                  onBack={handleBack}
+                  onSelectBuilding={handleSelectBuilding}
+                />
+              )
+            : (
+                <SearchResultList
+                  isFetching={isFetching}
+                  isError={isError}
+                  error={error}
+                  results={results}
+                  activeIndex={activeIndex}
+                  listboxId={listboxId}
+                  onHoverIndex={handleHoverIndex}
+                  onRowAction={handleRowAction}
+                />
+              )}
         </FloatPanel>
       )}
     </div>

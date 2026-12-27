@@ -26,6 +26,10 @@ export function formatYears(value: number | null): string {
   return `${value}년`;
 }
 
+export function formatFloors(value: number): string {
+  return `${value}층`;
+}
+
 export function formatCount(value: number): string {
   return `${value.toLocaleString('ko-KR')}건`;
 }

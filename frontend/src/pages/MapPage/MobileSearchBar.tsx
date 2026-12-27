@@ -5,7 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 
 import { useIsAuthenticated } from '@/api/session';
 import sealHeader from '@/assets/brand/jigwan-seal-128.png';
-import { BuildingSearch } from '@/features/building/components/BuildingSearch';
+import { BuildingSearch } from '@/features/building/components/BuildingSearch/BuildingSearch';
 import { buildLoginPath } from '@/lib/loginRedirect';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useFloatingPanelStore } from '@/stores/floatingPanelStore';

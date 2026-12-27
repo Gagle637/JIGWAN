@@ -14,7 +14,7 @@ interface MobileSearchBarProps {
   searchInputRef: RefObject<HTMLInputElement | null>;
 }
 
-const searchResultsClassName = 'absolute -inset-x-px top-full mt-1 w-auto overflow-y-auto p-2';
+const searchResultsClassName = 'absolute -inset-x-px top-full mt-1 w-auto overflow-y-auto p-1';
 // 검색 바(m-inset + control-height) 아래로 내려온 만큼을 100dvh에서 빼고, 시트가 떠 있으면
 // 그 위 가장자리(--m-sheet-offset)를, 없으면 최소 m-inset을 바닥 여백으로 남긴다 — 그 값과
 // 50dvh 중 작은 쪽으로 제한해 결과가 많아도 화면을 거의 다 덮지 않게 한다.

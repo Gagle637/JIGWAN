@@ -36,7 +36,7 @@ export function GroupBuildingList({
       <div ref={backRowRef} className="sticky top-0 z-10 bg-surface">
         <button
           type="button"
-          className="flex min-h-11 w-full items-start gap-1.5 px-2 pt-2 pb-2 text-left hover:bg-surface-muted"
+          className="flex min-h-11 w-full items-start gap-1.5 px-3 pt-2 pb-2 text-left hover:bg-surface-muted"
           onMouseDown={(event) => event.preventDefault()}
           onClick={onBack}
         >
@@ -48,7 +48,7 @@ export function GroupBuildingList({
         </button>
         <div className="border-t border-border" />
       </div>
-      <ul id={listboxId} role="listbox" className="pt-1">
+      <ul id={listboxId} role="listbox" className="px-1 pt-1 pb-1">
         {group.buildings.map((building, index) => (
           <li
             key={building.id}

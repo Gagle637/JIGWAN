@@ -269,7 +269,7 @@ export function BuildingSearch({
       {isListVisible && (
         <FloatPanel
           ref={panelRef}
-          className={cn(resultsClassName ?? 'mt-1 w-full max-h-72 overflow-y-auto p-2', openGroup && 'p-0')}
+          className={cn(resultsClassName ?? 'mt-1 w-full max-h-72 overflow-y-auto p-1', openGroup && 'p-0')}
           style={resultsStyle}
         >
           {openGroup

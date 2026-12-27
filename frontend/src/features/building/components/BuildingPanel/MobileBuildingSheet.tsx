@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { faXmark } from '@fortawesome/free-solid-svg-icons';
+import { faLocationDot, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 
 import { BottomSheet } from '@/components/ui/BottomSheet/BottomSheet';
 import type { SheetSnapPoint } from '@/components/ui/BottomSheet/BottomSheet';
+import { visibleHeightPx } from '@/components/ui/BottomSheet/sheetGeometry';
+import { getMobilePanPadding, mobileTopInsetPx } from '@/features/building/panelLayout';
+import { panMapToGeometry } from '@/features/building/panMapWithoutZoom';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { useMapInstance } from '@/features/map/mapContext';
+import { cn } from '@/lib/cn';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useMobileFloatingPanelClose } from '@/stores/useMobileFloatingPanelClose';
 
@@ -19,18 +24,44 @@ interface MobileBuildingSheetProps {
   onVisibleHeightChange?: (heightPx: number) => void;
 }
 
-function SheetHeader({ name }: { name: string }) {
+function LocateButton({ onLocate, disabled, className }: { onLocate: () => void; disabled: boolean; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-label="건물 위치로 이동"
+      disabled={disabled}
+      onClick={onLocate}
+      className={cn('grid h-11 w-11 flex-none place-content-center text-foreground-muted disabled:text-foreground-disabled', className)}
+    >
+      <FontAwesomeIcon icon={faLocationDot} className="h-4 w-4" aria-hidden="true" />
+    </button>
+  );
+}
+
+function SheetHeader({ name, onLocate, locateDisabled }: { name: string; onLocate: () => void; locateDisabled: boolean }) {
   return (
     <div className="flex h-[52px] flex-none items-center border-b border-border pl-5 pr-2">
       <span className="min-w-0 flex-1 truncate font-serif text-title-md text-foreground">{name}</span>
+      <LocateButton onLocate={onLocate} disabled={locateDisabled} />
     </div>
   );
 }
 
-function SheetNameRow({ name, onClose }: { name: string; onClose: () => void }) {
+function SheetNameRow({
+  name,
+  onClose,
+  onLocate,
+  locateDisabled,
+}: {
+  name: string;
+  onClose: () => void;
+  onLocate: () => void;
+  locateDisabled: boolean;
+}) {
   return (
     <div className="flex items-start gap-3 px-5">
       <h2 className="min-w-0 flex-1 truncate font-serif text-title-lg text-foreground">{name}</h2>
+      <LocateButton onLocate={onLocate} disabled={locateDisabled} className="-mt-[3px]" />
       <button
         type="button"
         aria-label="닫기"
@@ -48,6 +79,7 @@ export function MobileBuildingSheet({
   onHeightChange,
   onVisibleHeightChange,
 }: MobileBuildingSheetProps) {
+  const map = useMapInstance();
   const { buildingId, radius, setRadius, clear } = useBuildingSelection();
   const { data: insight, isPending, isFetching, isError, error, refetch } = useInsightQuery(
     buildingId,
@@ -102,6 +134,14 @@ export function MobileBuildingSheet({
     setCloseRequestedForId(buildingId);
   }
 
+  function handleLocate() {
+    if (!map || !insight) return;
+    if (isFull) navigate(-1);
+    const mapHeightPx = map.getSize()?.[1] ?? 0;
+    const padding = getMobilePanPadding(visibleHeightPx('half', mapHeightPx), mobileTopInsetPx);
+    panMapToGeometry(map, insight.building.geometry, { padding, mode: 'center' });
+  }
+
   return (
     <BottomSheet
       contentKey={buildingId}
@@ -113,8 +153,15 @@ export function MobileBuildingSheet({
       onVisibleHeightChange={onVisibleHeightChange}
       headerSlot={
         snapPoint === 'full'
-          ? <SheetHeader name={name} />
-          : <SheetNameRow name={name} onClose={handleRequestClose} />
+          ? <SheetHeader name={name} onLocate={handleLocate} locateDisabled={!insight} />
+          : (
+              <SheetNameRow
+                name={name}
+                onClose={handleRequestClose}
+                onLocate={handleLocate}
+                locateDisabled={!insight}
+              />
+            )
       }
     >
       {!insight && (

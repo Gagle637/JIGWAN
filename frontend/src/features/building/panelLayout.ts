@@ -39,3 +39,11 @@ const mobileSideInsetPx = 16;
 export function getMobilePanPadding(sheetHeightPx: number, topInsetPx: number): number[] {
   return [topInsetPx, mobileSideInsetPx, sheetHeightPx + mobileSideInsetPx, mobileSideInsetPx];
 }
+
+export const mobileRevealMarginPx = 24;
+
+export function getMobileRevealPadding(sheetHeightPx: number, topInsetPx: number): number[] {
+  const [top, right, bottom, left] = getMobilePanPadding(sheetHeightPx, topInsetPx);
+  const extraSidePx = mobileRevealMarginPx - mobileSideInsetPx;
+  return [top + mobileRevealMarginPx, right + extraSidePx, bottom + extraSidePx, left + extraSidePx];
+}

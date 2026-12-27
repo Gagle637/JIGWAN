@@ -5,6 +5,7 @@ import { ApiError } from '@/api/fetch';
 import { FloatPanel } from '@/components/ui/FloatPanel';
 import { minSearchQueryLength, useBuildingSearchQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { useMobileSearchHistory } from '@/features/building/useMobileSearchHistory';
 import { cn } from '@/lib/cn';
 import { useDebouncedValue } from '@/lib/useDebouncedValue';
 import type { BuildingSearchResult } from '@/types/building';
@@ -52,6 +53,8 @@ export function BuildingSearch({
   const { data, isFetching, isError, error } = useBuildingSearchQuery(debouncedQuery);
   const results = queryEligible ? (data?.results ?? []) : [];
   const isListVisible = isOpen && queryEligible;
+
+  useMobileSearchHistory({ isOpen, setIsOpen, queryEligible });
 
   useEffect(() => {
     setActiveIndex(null);
@@ -128,6 +131,8 @@ export function BuildingSearch({
   return (
     <div
       ref={containerRef}
+      // MobileSideButtons의 바깥 클릭 닫기가 먼저 패널을 닫아버리는 레이스를 막는다 — 패널 전환은 useMobileSearchHistory가 책임진다.
+      data-m-panel-self-close
       className={cn(
         'z-30',
         resultsClassName === undefined && 'relative',
@@ -147,6 +152,7 @@ export function BuildingSearch({
           value={inputValue}
           onChange={handleChange}
           onFocus={() => setIsOpen(true)}
+          onMouseDown={() => setIsOpen(true)}
           onKeyDown={handleKeyDown}
           className={cn(
             'w-full pr-8 text-foreground placeholder:text-foreground-muted focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',

@@ -1,4 +1,6 @@
 import { useLayersQuery } from '@/features/map/queries';
+import { cn } from '@/lib/cn';
+import { useIsMobile } from '@/lib/useIsMobile';
 import type { MapLayer } from '@/types/layer';
 
 import { LayerRow } from './LayerRow';
@@ -20,13 +22,14 @@ function groupLayers(layers: MapLayer[]): [string, MapLayer[]][] {
 export function LayerPanelList() {
   const { data: layers } = useLayersQuery(selectAnalysisLayers);
   const groups = groupLayers(layers ?? []);
+  const isMobile = useIsMobile();
 
   return (
     <div className="w-full">
       <h2 className="mb-1 text-title-sm font-serif">지도 레이어</h2>
       {groups.map(([group, groupLayers]) => (
-        <div key={group} className="mb-2 last:mb-0">
-          <ul className="space-y-1">
+        <div key={group} className={cn('mb-2 last:mb-0', isMobile && 'mb-0')}>
+          <ul className={cn('space-y-1', isMobile && 'space-y-0')}>
             {groupLayers.map((layer) => (
               <LayerRow key={layer.id} layer={layer} />
             ))}

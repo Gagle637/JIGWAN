@@ -17,7 +17,7 @@ export function layerAvailability(
   isAuthenticated: boolean = true,
 ): LayerAvailability {
   if (layer.slug === layerSlugs.myBuildings && !isAuthenticated) {
-    return { enabled: false, reason: '로그인이 필요합니다.' };
+    return { enabled: false, reason: layer.notice ?? '로그인이 필요합니다.' };
   }
   if (layer.source_type === 'titiler') {
     return layer.source_params.regions.length > 0

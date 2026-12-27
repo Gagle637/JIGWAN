@@ -20,15 +20,17 @@ export function useMobileFloatingPanelClose() {
   const setOpenPanel = useFloatingPanelStore((state) => state.setOpenPanel);
   const current = readMobileLocationState(location.state);
   const isPanelOpen = current.mobileFloating !== undefined;
+  const isSearchOpen = current.mobileSearchOpen === true;
 
   function absorb(
-    patch: Omit<MobileLocationState, 'mobileFloating'> = {},
+    patch: Omit<MobileLocationState, 'mobileFloating' | 'mobileSearchOpen'> = {},
     options?: AbsorbOptions,
   ): AbsorbedNav {
     if (isPanelOpen) setOpenPanel(null);
     const merged: MobileLocationState = { ...current, ...patch };
     if (isPanelOpen) delete merged.mobileFloating;
-    return { replace: isPanelOpen || (options?.forceReplace ?? false), state: merged };
+    if (isSearchOpen) delete merged.mobileSearchOpen;
+    return { replace: isPanelOpen || isSearchOpen || (options?.forceReplace ?? false), state: merged };
   }
 
   return { isPanelOpen, absorb };

@@ -42,6 +42,7 @@ export function MobileSideButtons({ onSelectBuilding }: MobileSideButtonsProps) 
   const isLayersOpen = openPanel === 'layers';
   const isFavoritesOpen = openPanel === 'favorites';
   const mobileFloating = readMobileLocationState(location.state).mobileFloating ?? null;
+  const isSearchOpen = readMobileLocationState(location.state).mobileSearchOpen === true;
   const lastLocationKeyRef = useRef(location.key);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -78,9 +79,14 @@ export function MobileSideButtons({ onSelectBuilding }: MobileSideButtonsProps) 
       navigate(-1);
       return;
     }
-    const isSwitching = openPanel !== null;
+    const isSwitching = openPanel !== null || isSearchOpen;
     togglePanel(panel);
-    pushMobileLocationState(navigate, location, { mobileFloating: panel }, { replace: isSwitching });
+    pushMobileLocationState(
+      navigate,
+      location,
+      { mobileFloating: panel, mobileSearchOpen: undefined },
+      { replace: isSwitching },
+    );
   }
 
   return (
@@ -126,7 +132,7 @@ export function MobileSideButtons({ onSelectBuilding }: MobileSideButtonsProps) 
               <Link
                 to={buildLoginPath(location)}
                 aria-label="내 건물 폴더 열기"
-                replace={openPanel !== null}
+                replace={openPanel !== null || isSearchOpen}
                 onClick={() => { if (openPanel !== null) setOpenPanel(null); }}
                 className={cn(buttonClassName, 'border-t border-border-strong text-foreground')}
               >

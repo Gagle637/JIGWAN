@@ -30,7 +30,7 @@ export function PanelBar({
   onClose,
 }: PanelBarProps) {
   return (
-    <div className="flex h-panel-bar flex-none items-center gap-4 border-b border-border bg-surface py-0 pr-1 pl-8">
+    <div className="flex h-panel-bar flex-none items-center gap-4 border-b border-border bg-surface py-0 pr-1 pl-panel-padding-x">
       {title && <span className="text-label font-medium text-foreground-muted">{title}</span>}
       {onBack && (
         <button

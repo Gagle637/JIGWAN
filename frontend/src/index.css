@@ -116,6 +116,7 @@
   --opacity-scrim: 0.32;
 
   --spacing-panel-padding: 32px;
+  --spacing-panel-padding-x: 20px;
   --size-state-icon: 64px;
   --container-state-desc: 320px;
 }

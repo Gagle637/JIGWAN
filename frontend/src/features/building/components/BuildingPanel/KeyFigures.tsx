@@ -95,7 +95,7 @@ function FigureCell({ figure, size }: { figure: Figure; size: 'lg' | 'md' }) {
       className={cn(
         'grid',
         size === 'lg'
-          ? 'grid-rows-[18px_48px_54px] gap-2 px-4 py-6'
+          ? 'grid-rows-[18px_48px_54px] gap-2 px-4 py-6 first:pl-panel-padding-x'
           : 'grid-rows-[18px_36px_36px] gap-1.5 px-3 py-4 first:pl-5',
       )}
     >
@@ -135,7 +135,7 @@ export function KeyFigures({ insight, size = 'lg' }: KeyFiguresProps) {
     <div
       className={cn(
         'grid grid-cols-3 border-t border-b border-border',
-        size === 'lg' ? 'mt-10 -mx-4' : 'mt-5 -mx-5',
+        size === 'lg' ? 'mt-10 -mx-panel-padding-x' : 'mt-5 -mx-5',
       )}
       role="list"
       aria-label={`반경 ${insight.radius_m}m 핵심 숫자`}

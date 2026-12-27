@@ -90,7 +90,7 @@ export function BuildingPanel({
               onLocate={handleLocate}
               locateDisabled={!insight}
             />
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-panel-padding">
+            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-panel-padding px-panel-padding-x">
               <BuildingPanelBody
                 insight={insight}
                 isPending={isPending}

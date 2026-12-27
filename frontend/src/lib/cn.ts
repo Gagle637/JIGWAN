@@ -42,6 +42,7 @@ const sizeTokens = [
   'm-sheet-handle',
   'm-figure-note',
   'panel-padding',
+  'panel-padding-x',
   'state-icon',
 ];
 

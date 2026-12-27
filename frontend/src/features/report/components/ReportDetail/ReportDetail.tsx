@@ -64,7 +64,7 @@ function ReportHeader({ title, address, detail }: { title: string; address: stri
       {detail.status === 'ready' && (
         <div
           aria-hidden="true"
-          className="relative z-10 -mx-10 overflow-hidden"
+          className="relative z-10 -mx-panel-padding-x overflow-hidden"
           style={{
             height: 'var(--dancheong-report)',
             marginTop: 'calc(var(--dancheong-report-lift) * -1)',
@@ -124,7 +124,7 @@ export function ReportDetail({
           minimizeButtonRef={minimizeButtonRef}
           onClose={onClose}
         />
-        <div className="min-h-0 flex-1 overflow-y-auto p-panel-padding">
+        <div className="min-h-0 flex-1 overflow-y-auto py-panel-padding px-panel-padding-x">
           <p className="text-body-sm text-foreground-muted">리포트를 보려면 로그인이 필요해요.</p>
           <Link to={buildLoginPath(location)} className="mt-2 inline-block text-body-sm text-primary underline">
             로그인
@@ -144,7 +144,7 @@ export function ReportDetail({
           minimizeButtonRef={minimizeButtonRef}
           onClose={onClose}
         />
-        <div className="min-h-0 flex-1 overflow-y-auto p-panel-padding">
+        <div className="min-h-0 flex-1 overflow-y-auto py-panel-padding px-panel-padding-x">
           <p className="text-body-sm text-foreground-muted">불러오는 중...</p>
         </div>
       </>
@@ -162,7 +162,7 @@ export function ReportDetail({
           minimizeButtonRef={minimizeButtonRef}
           onClose={onClose}
         />
-        <div className="min-h-0 flex-1 overflow-y-auto p-panel-padding">
+        <div className="min-h-0 flex-1 overflow-y-auto py-panel-padding px-panel-padding-x">
           <p className="text-body-sm text-foreground-muted">
             {notFound ? '리포트를 찾을 수 없어요.' : '리포트를 불러올 수 없어요.'}
           </p>
@@ -183,7 +183,7 @@ export function ReportDetail({
         onClose={onClose}
       />
       <div
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto p-panel-padding"
+        className="flex min-h-0 flex-1 flex-col overflow-y-auto py-panel-padding px-panel-padding-x"
         aria-busy={detail.status === 'generating'}
       >
         <Confirm

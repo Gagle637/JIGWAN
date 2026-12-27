@@ -20,6 +20,11 @@ _REGISTRY_ONLY_NUMERIC_FIELDS = (
     "floors_below",
 )
 
+# 건축물대장 원본에 잘못 적힌 연면적·건폐율을 걸러내는 기준
+_IMPLAUSIBLE_FLOOR_AREA_PER_STORY_M2 = 100_000
+_IMPLAUSIBLE_FLOOR_AREA_TO_BUILDING_AREA_RATIO = 10
+_IMPLAUSIBLE_BCR_PCT = 100
+
 
 def _clean_str(value) -> str | None:
     if value is None:
@@ -60,6 +65,27 @@ def parse_flexible_date(value) -> date | None:
         except ValueError:
             continue
     return None
+
+
+def _is_total_floor_area_implausible(
+    total_floor_area_m2: float | None,
+    building_area_m2: float | None,
+    floors_above: int | None,
+    floors_below: int | None,
+) -> bool:
+    if total_floor_area_m2 is None:
+        return False
+    floor_count = (floors_above or 0) + (floors_below or 0) or 1
+    per_story_m2 = total_floor_area_m2 / floor_count
+    if per_story_m2 <= _IMPLAUSIBLE_FLOOR_AREA_PER_STORY_M2:
+        return False
+    if not building_area_m2:
+        return True
+    return total_floor_area_m2 > building_area_m2 * _IMPLAUSIBLE_FLOOR_AREA_TO_BUILDING_AREA_RATIO
+
+
+def _is_bcr_pct_implausible(bcr_pct: float | None) -> bool:
+    return bcr_pct is not None and bcr_pct > _IMPLAUSIBLE_BCR_PCT
 
 
 def map_building_row(row: Mapping) -> dict:
@@ -105,6 +131,17 @@ def map_building_row(row: Mapping) -> dict:
     if not has_registry:
         for field_name in _REGISTRY_ONLY_NUMERIC_FIELDS:
             fields[field_name] = None
+
+    if _is_total_floor_area_implausible(
+        fields["total_floor_area_m2"],
+        fields["building_area_m2"],
+        fields["floors_above"],
+        fields["floors_below"],
+    ):
+        fields["total_floor_area_m2"] = None
+
+    if _is_bcr_pct_implausible(fields["bcr_pct"]):
+        fields["bcr_pct"] = None
 
     fields["_approval_date_parse_failed"] = approval_date_parse_failed
     return fields

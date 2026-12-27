@@ -98,6 +98,48 @@ def test_approval_date_blank_is_not_a_parse_failure():
     assert fields["_approval_date_parse_failed"] is False
 
 
+def test_implausible_total_floor_area_like_finance_building_becomes_none():
+    row = _base_row(A12=1556.64, A14=36207549, A26=17, A27=8)
+    fields = map_building_row(row)
+    assert fields["total_floor_area_m2"] is None
+
+
+def test_implausible_total_floor_area_with_zero_building_area_becomes_none():
+    row = _base_row(A12=0, A14=9168608, A26=15, A27=2)
+    fields = map_building_row(row)
+    assert fields["total_floor_area_m2"] is None
+
+
+def test_plausible_large_total_floor_area_is_kept():
+    row = _base_row(A12=93655, A14=125402, A26=5, A27=0)
+    fields = map_building_row(row)
+    assert fields["total_floor_area_m2"] == 125402
+
+
+def test_plausible_large_total_floor_area_is_kept_with_two_floors():
+    row = _base_row(A12=10477, A14=140888, A26=2, A27=0)
+    fields = map_building_row(row)
+    assert fields["total_floor_area_m2"] == 140888
+
+
+def test_underground_parking_with_small_building_area_is_kept():
+    row = _base_row(A12=15.3, A14=14236, A26=3, A27=0)
+    fields = map_building_row(row)
+    assert fields["total_floor_area_m2"] == 14236
+
+
+def test_bcr_pct_at_100_is_kept():
+    row = _base_row(A17=100)
+    fields = map_building_row(row)
+    assert fields["bcr_pct"] == 100
+
+
+def test_bcr_pct_over_100_becomes_none():
+    row = _base_row(A17=100.1)
+    fields = map_building_row(row)
+    assert fields["bcr_pct"] is None
+
+
 def test_parse_flexible_date_direct():
     assert parse_flexible_date("1977-08-17") == date(1977, 8, 17)
     assert parse_flexible_date("19770817") == date(1977, 8, 17)

@@ -14,6 +14,7 @@ import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLaye
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { MobileRevealClickedBuilding } from '@/features/building/components/MobileRevealClickedBuilding';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
+import { appendDongName } from '@/features/building/dongName';
 import { getMobilePanPadding, mobileTopInsetPx } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
@@ -171,7 +172,11 @@ export function MapPage() {
         <ReportDetail
           buildingId={buildingId}
           reportId={reportId}
-          title={insight?.building.name ?? insight?.building.address ?? '선택한 건물'}
+          title={
+            insight
+              ? appendDongName(insight.building.name ?? insight.building.address ?? '선택한 건물', insight.building.dong_name)
+              : '선택한 건물'
+          }
           address={insight?.building.address ?? null}
           onBack={closeReport}
           onClose={handleCloseBuildingPanel}

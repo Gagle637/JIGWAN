@@ -423,6 +423,7 @@ def _strip_sensitive_sections(snapshot: dict) -> dict:
     snapshot.pop("radius_geometry", None)
     if snapshot.get("building"):
         snapshot["building"].pop("geometry", None)
+        snapshot["building"].pop("dong_name", None)
     if snapshot.get("change"):
         snapshot["change"].pop("tiles", None)
     return snapshot

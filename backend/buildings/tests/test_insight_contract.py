@@ -110,7 +110,7 @@ INSIGHT_RESPONSE_SCHEMA = {
         "status": {"enum": ["pending", "partial", "ready"]},
         "building": {
             "type": "object",
-            "required": ["id", "pnu", "name", "address", "use_type", "geometry"],
+            "required": ["id", "pnu", "name", "dong_name", "address", "use_type", "geometry"],
         },
         "radius_m": {"enum": [500, 1000]},
         "radius_geometry": {

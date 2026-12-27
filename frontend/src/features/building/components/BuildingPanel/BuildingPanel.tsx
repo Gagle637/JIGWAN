@@ -72,6 +72,7 @@ export function BuildingPanel({
       <MinimizedPanelBar
         hidden={!isMinimized}
         name={insight?.building.name ?? null}
+        dongName={insight?.building.dong_name ?? null}
         address={insight?.building.address ?? null}
         onExpand={onExpand}
         onClose={handleClose}

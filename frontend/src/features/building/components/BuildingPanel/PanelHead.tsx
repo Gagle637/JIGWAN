@@ -5,6 +5,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useIsAuthenticated } from '@/api/session';
 import { Button } from '@/components/ui/Button';
 import { Tabs } from '@/components/ui/Tabs';
+import { appendDongName } from '@/features/building/dongName';
 import { mergeMark } from '@/features/building/mergeMark';
 import { useSaveMarkMutation } from '@/features/building/queries';
 import { cn } from '@/lib/cn';
@@ -77,7 +78,7 @@ export function PanelHead({ insight, radius, onRadiusChange, nameSize = 'display
   return (
     <div>
       <h2 className={cn('font-serif text-foreground', nameSize === 'display' ? 'text-display' : 'text-title-lg')}>
-        {insight.building.name ?? insight.building.address ?? '선택한 건물'}
+        {appendDongName(insight.building.name ?? insight.building.address ?? '선택한 건물', insight.building.dong_name)}
       </h2>
       <PanelHeadDetails insight={insight} radius={radius} onRadiusChange={onRadiusChange} />
     </div>

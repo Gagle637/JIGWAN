@@ -16,6 +16,7 @@ import { cn } from '@/lib/cn';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useMobileFloatingPanelClose } from '@/stores/useMobileFloatingPanelClose';
 
+import { BuildingNameLine } from './BuildingNameLine';
 import { BuildingPanelBody } from './BuildingPanelBody';
 
 interface MobileBuildingSheetProps {
@@ -38,10 +39,20 @@ function LocateButton({ onLocate, disabled, className }: { onLocate: () => void;
   );
 }
 
-function SheetHeader({ name, onLocate, locateDisabled }: { name: string; onLocate: () => void; locateDisabled: boolean }) {
+function SheetHeader({
+  name,
+  dongName,
+  onLocate,
+  locateDisabled,
+}: {
+  name: string;
+  dongName: string | null;
+  onLocate: () => void;
+  locateDisabled: boolean;
+}) {
   return (
     <div className="flex h-[52px] flex-none items-center border-b border-border pl-5 pr-2">
-      <span className="min-w-0 flex-1 truncate font-serif text-title-md text-foreground">{name}</span>
+      <BuildingNameLine name={name} dongName={dongName} className="min-w-0 flex-1 font-serif text-title-md text-foreground" />
       <LocateButton onLocate={onLocate} disabled={locateDisabled} />
     </div>
   );
@@ -49,18 +60,22 @@ function SheetHeader({ name, onLocate, locateDisabled }: { name: string; onLocat
 
 function SheetNameRow({
   name,
+  dongName,
   onClose,
   onLocate,
   locateDisabled,
 }: {
   name: string;
+  dongName: string | null;
   onClose: () => void;
   onLocate: () => void;
   locateDisabled: boolean;
 }) {
   return (
     <div className="flex items-start gap-3 px-5">
-      <h2 className="min-w-0 flex-1 truncate font-serif text-title-lg text-foreground">{name}</h2>
+      <h2 className="min-w-0 flex-1">
+        <BuildingNameLine name={name} dongName={dongName} className="font-serif text-title-lg text-foreground" />
+      </h2>
       <LocateButton onLocate={onLocate} disabled={locateDisabled} className="-mt-[3px]" />
       <button
         type="button"
@@ -120,6 +135,7 @@ export function MobileBuildingSheet({
   const isFull = mobileState.mobileSheetFull === true;
   const snapPoint: SheetSnapPoint = isFull ? 'full' : 'half';
   const name = insight?.building.name ?? insight?.building.address ?? '선택한 건물';
+  const dongName = insight?.building.dong_name ?? null;
 
   function handleSnapPointChange(next: SheetSnapPoint) {
     if (next === 'full') {
@@ -153,10 +169,11 @@ export function MobileBuildingSheet({
       onVisibleHeightChange={onVisibleHeightChange}
       headerSlot={
         snapPoint === 'full'
-          ? <SheetHeader name={name} onLocate={handleLocate} locateDisabled={!insight} />
+          ? <SheetHeader name={name} dongName={dongName} onLocate={handleLocate} locateDisabled={!insight} />
           : (
               <SheetNameRow
                 name={name}
+                dongName={dongName}
                 onClose={handleRequestClose}
                 onLocate={handleLocate}
                 locateDisabled={!insight}

@@ -15,6 +15,7 @@ export interface InsightBuilding {
   id: number;
   pnu: string;
   name: string | null;
+  dong_name: string | null;
   address: string | null;
   use_type: string | null;
   geometry: Polygon;

@@ -31,6 +31,7 @@ def apply_demo_overlay(demo_insight: dict, building) -> dict:
         "id": building.id,
         "pnu": building.pnu,
         "name": building.name,
+        "dong_name": building.dong_name,
         "address": address,
         "use_type": building.use_name,
         "geometry": json.loads(building.geom.geojson),

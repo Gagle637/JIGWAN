@@ -226,6 +226,7 @@ def build_insight_response(building, radius_m: int, buffers: dict | None = None)
             "id": building.id,
             "pnu": building.pnu,
             "name": building.name,
+            "dong_name": building.dong_name,
             "address": _address(building),
             "use_type": building.use_name,
             "geometry": json.loads(building.geom.geojson),
@@ -259,8 +260,8 @@ def _cache_key_for(
     ids_part = ",".join(str(pid) for pid in sorted(product_ids))
     trade_part = trade_synced_at.isoformat() if trade_synced_at else "none"
     safety_part = safety_synced_at.isoformat() if safety_synced_at else "none"
-    # v3: trades.from_ym/to_ym 추가 + 이번 달 제외(날짜 기준 변경) — v2 캐시와 섞이지 않게 버전을 올린다.
-    return f"insight:v3:{building_id}:{radius_m}:{ids_part}:{trade_part}:{safety_part}"
+    # v4: building.dong_name 추가 — v3 캐시와 섞이지 않게 버전을 올린다.
+    return f"insight:v4:{building_id}:{radius_m}:{ids_part}:{trade_part}:{safety_part}"
 
 
 def get_insight_cached(building, radius_m: int) -> dict:

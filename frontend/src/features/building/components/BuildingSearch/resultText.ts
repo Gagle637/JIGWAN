@@ -1,26 +1,13 @@
+import { appendDongName, isMainBuildingDongName } from '@/features/building/dongName';
 import { formatArea, formatFloors } from '@/features/building/format';
 import type { BuildingSearchResult, BuildingSearchResultBuilding } from '@/types/building';
-
-function isMainBuildingDongName(dongName: string): boolean {
-  return dongName.startsWith('주건축물');
-}
-
-function shouldAppendDongName(name: string, dongName: string): boolean {
-  if (isMainBuildingDongName(dongName)) return false;
-  const nospaceName = name.replace(/\s+/g, '');
-  const nospaceDong = dongName.replace(/\s+/g, '');
-  return !nospaceName.endsWith(nospaceDong);
-}
 
 export function buildingSelectionLabel(
   result: BuildingSearchResult,
   building: BuildingSearchResultBuilding,
 ): string {
   const base = result.name ?? result.address ?? '이름 없음';
-  if (building.dong_name && shouldAppendDongName(base, building.dong_name)) {
-    return `${base} ${building.dong_name}`;
-  }
-  return base;
+  return appendDongName(base, building.dong_name);
 }
 
 export function resultTitle(result: BuildingSearchResult): string {

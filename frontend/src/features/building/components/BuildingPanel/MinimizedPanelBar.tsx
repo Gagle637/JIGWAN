@@ -4,9 +4,12 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import { PanelIconButton } from '@/components/ui/PanelIconButton';
 
+import { BuildingNameLine } from './BuildingNameLine';
+
 interface MinimizedPanelBarProps {
   hidden: boolean;
   name: string | null;
+  dongName: string | null;
   address: string | null;
   onExpand: () => void;
   onClose: () => void;
@@ -29,6 +32,7 @@ function shortenAddress(address: string): string {
 export function MinimizedPanelBar({
   hidden,
   name,
+  dongName,
   address,
   onExpand,
   onClose,
@@ -44,10 +48,10 @@ export function MinimizedPanelBar({
       <button
         type="button"
         title={displayTitle}
-        className="min-w-0 flex-1 truncate text-left text-label font-medium text-foreground hover:underline"
+        className="min-w-0 flex-1 text-left text-label font-medium text-foreground hover:underline"
         onClick={onExpand}
       >
-        {displayName}
+        <BuildingNameLine name={displayName} dongName={dongName} />
       </button>
       <div className="flex flex-none items-center gap-0.5">
         <PanelIconButton

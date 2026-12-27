@@ -9,7 +9,10 @@ from reports.snapshot import _add_trades_derived_fields
 def test_build_report_input_strips_geometry_tiles_my(monkeypatch):
     fake_response = {
         "status": "ready",
-        "building": {"id": 1, "geometry": {"type": "Polygon", "coordinates": []}, "name": "x"},
+        "building": {
+            "id": 1, "geometry": {"type": "Polygon", "coordinates": []}, "name": "x",
+            "dong_name": "108동",
+        },
         "radius_geometry": {"type": "Polygon", "coordinates": []},
         "change": {
             "total_area_m2": 10.0,
@@ -25,6 +28,7 @@ def test_build_report_input_strips_geometry_tiles_my(monkeypatch):
     assert "my" not in result
     assert "radius_geometry" not in result
     assert "geometry" not in result["building"]
+    assert "dong_name" not in result["building"]
     assert "tiles" not in result["change"]
     assert result["green"] == {"ratio_pct": 1.0}
     # 원본은 변형되지 않아야 한다(deepcopy)

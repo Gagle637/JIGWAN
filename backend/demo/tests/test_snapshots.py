@@ -15,6 +15,7 @@ def _make_building(**overrides):
         bjd_name="대전 유성구 예시동",
         jibun="123",
         name="예시아파트 101동",
+        dong_name="101동",
         use_code="01000",
         use_name="공동주택",
         source_date="2026-10-06",
@@ -57,6 +58,7 @@ def test_apply_demo_overlay_uses_real_building_identity():
 
     assert overlaid["building"]["id"] == building.id
     assert overlaid["building"]["pnu"] == building.pnu
+    assert overlaid["building"]["dong_name"] == "101동"
     assert overlaid["building"]["geometry"]["type"] == "Polygon"
     # 분석 섹션(green 등)은 데모 고정값 그대로여야 한다
     assert overlaid["green"] == demo["insight"]["green"]

@@ -1,12 +1,17 @@
 """외부 WMS 레이어 XYZ 타일 중계(spec 10-3). z/x/y -> EPSG:3857 BBOX -> GetMap, 인증키는
 서버에서 붙이고 디스크에 30일 캐시한다. 원천 오류면 투명 타일을 반환한다."""
+import logging
 import math
+import os
 import shutil
 import time
+import uuid
 from pathlib import Path
 
 import httpx
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 TILE_PIXELS = 256
 TILE_CACHE_TTL_SECONDS = 30 * 24 * 3600  # spec 10-3: 30일(원천이 연 1회 갱신)
@@ -84,6 +89,23 @@ def fetch_wms_tile(layer, z: int, x: int, y: int) -> bytes:
     ):
         return TRANSPARENT_PNG_BYTES
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(response.content)
+    try:
+        _write_tile_cache(path, response.content)
+    except OSError:
+        # 캐시 저장 실패가 응답 오류가 되면 안 된다 — 받아 온 타일은 그대로 돌려준다.
+        # 서비스 주소·쿼리(인증키 포함)는 남기지 않는다.
+        logger.warning("WMS 타일 캐시 저장 실패 layer=%s z=%s x=%s y=%s", layer.id, z, x, y)
     return response.content
+
+
+def _write_tile_cache(path: Path, content: bytes) -> None:
+    """임시 파일에 쓴 뒤 os.replace로 바꾼다 — 동시 요청이 쓰다 만 파일을 읽지 않게 한다.
+    임시 파일 이름은 요청마다 달라야 한다(고정 이름이면 동시 요청끼리 서로 덮어쓴다)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path = path.parent / f".{path.name}.{uuid.uuid4().hex}.tmp"
+    try:
+        tmp_path.write_bytes(content)
+        os.replace(tmp_path, path)
+    finally:
+        if tmp_path.exists():
+            tmp_path.unlink()

@@ -140,6 +140,40 @@ def test_fetch_wms_tile_returns_transparent_png_on_non_image_response(
     assert result == TRANSPARENT_PNG_BYTES
 
 
+def test_fetch_wms_tile_returns_tile_and_leaves_no_cache_file_when_write_fails(
+    monkeypatch, settings, tmp_path
+):
+    """os.replace가 실패해도(동시 요청 경합 등) 응답은 그대로 돌려주고, 임시 파일도
+    최종 파일도 남기지 않는다 — 만료된 예전 캐시가 있었다면 그것도 그대로 둔다."""
+    settings.CRIME_TILE_CACHE_DIR = str(tmp_path)
+    layer = _safemap_layer()
+
+    def fake_get(url, params=None, timeout=None):
+        return httpx.Response(200, headers={"content-type": "image/png"}, content=b"NEWDATA")
+
+    monkeypatch.setattr(httpx, "get", fake_get)
+
+    cache_path = wms_proxy._cache_path(layer.id, 10, 5, 5)
+    cache_path.parent.mkdir(parents=True)
+    cache_path.write_bytes(b"OLDDATA")
+    old_time = time.time() - wms_proxy.TILE_CACHE_TTL_SECONDS - 10
+    import os
+
+    os.utime(cache_path, (old_time, old_time))
+
+    def failing_replace(src, dst):
+        raise OSError("디스크 가득 참(시뮬레이션)")
+
+    monkeypatch.setattr(os, "replace", failing_replace)
+
+    result = fetch_wms_tile(layer, 10, 5, 5)
+
+    assert result == b"NEWDATA"
+    tmp_files = list(cache_path.parent.glob(".*.tmp"))
+    assert tmp_files == []
+    assert cache_path.read_bytes() == b"OLDDATA"  # 예전(만료된) 캐시는 그대로 남아 있다
+
+
 def test_clear_tile_cache_removes_layer_directory(settings, tmp_path):
     settings.CRIME_TILE_CACHE_DIR = str(tmp_path)
     layer_dir = tmp_path / "1" / "10" / "5"

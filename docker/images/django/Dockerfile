@@ -31,4 +31,10 @@ COPY backend/ /app/backend/
 
 EXPOSE 8000
 
-CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000"]
+# compose의 api 서비스는 command:로 이 값을 덮어쓰지만, compose 없이 이미지를 직접
+# 띄울 때도 같은 기본값(워커 2개, 스레드 4개)을 쓰게 맞춘다.
+ENV API_WORKERS=2 \
+    API_THREADS=4
+
+# exec가 없으면 sh가 종료 신호를 gunicorn에 넘기지 않아 정상 종료되지 않는다.
+CMD ["sh", "-c", "exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers ${API_WORKERS} --threads ${API_THREADS}"]

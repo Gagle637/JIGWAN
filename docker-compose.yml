@@ -33,7 +33,11 @@ services:
       context: .
       dockerfile: docker/images/django/Dockerfile
     # collectstatic은 빌드 시점엔 .env(DJANGO_SECRET_KEY 등)가 없어 못 돌리므로 시작 시점에 한다.
-    command: sh -c "python manage.py collectstatic --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000"
+    # API_WORKERS/API_THREADS는 compose가 이 파일을 읽을 때(프로젝트 루트 .env 기준) 바꿔
+    # 넣는다 — 컨테이너 안 셸이 아니다. 값이 없으면 기본 2/4를 쓴다. gunicorn 앞 exec는
+    # sh가 종료 신호를 그대로 넘기지 않아 꼭 필요하다(exec 없으면 컨테이너를 멈출 때
+    # gunicorn이 정상 종료되지 않는다).
+    command: sh -c "python manage.py collectstatic --noinput && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --worker-class gthread --workers ${API_WORKERS:-2} --threads ${API_THREADS:-4}"
     env_file: .env
     environment:
       POSTGRES_HOST: db

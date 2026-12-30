@@ -801,7 +801,7 @@ A0, A6·A7(특수지, PNU에 포함), A10, A19, A21, A23, A28은 적재하지 �
 
 | 컨테이너 | 역할 |
 | --- | --- |
-| `api` | Django + DRF(gunicorn) |
+| `api` | Django + DRF(gunicorn gthread). 기본 워커 2개 × 스레드 4개로 요청을 최대 8개까지 동시에 처리하고, API\_WORKERS·API\_THREADS로 바꾼다. DB 연결도 그만큼(기본 최대 8개) 쓴다 |
 | `beat` | Celery Beat, 단일 인스턴스만 실행 |
 | `worker-io`, `worker-cpu`, `worker-gpu` | 큐별 Celery 워커(`worker-gpu`는 LLM 서버(Ollama 또는 vLLM)를 호출만 하므로 GPU 불필요) |
 | `db` | PostgreSQL + PostGIS, 매일 `pg_dump` 백업(미구현, 추후 추가) |
@@ -871,7 +871,7 @@ A0, A6·A7(특수지, PNU에 포함), A10, A19, A21, A23, A28은 적재하지 �
 | --- | --- |
 | 엔드포인트 | `GET /api/layers` (레지스트리 목록), `GET /api/layers/{id}/tiles/{z}/{x}/{y}.png` (외부 WMS 중계) |
 | 변환 | z/x/y를 EPSG:3857 BBOX로 바꿔 256×256 `GetMap` 호출(생활안전지도 EPSG:3857 지원 확인됨), 서버에서 인증키 추가 |
-| 캐시 | 디스크 타일 캐시, TTL 30일(원천 데이터가 연 1회 갱신). `safety_sync` 때 비움 |
+| 캐시 | 디스크 타일 캐시, TTL 30일(원천 데이터가 연 1회 갱신). 임시 파일에 쓴 뒤 바꿔 넣고, 저장에 실패해도 받아 온 타일은 돌려준다. `safety_sync` 때 비움 |
 | 장애 시 | 원천 오류면 투명 타일을 반환하고 레이어에 ‘일시적으로 불러올 수 없음’ 표시 |
 
 레이어 표시와 별도로, 리포트용 범죄 지표(8-5)는 같은 데이터를 GetFeatureInfo로 수집한 밀도 구역(`crime_segment`)으로 집계한다.

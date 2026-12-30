@@ -72,7 +72,7 @@ def test_sync_cog_layer_adds_region_entry_with_year_in_attribution():
     assert region["bbox"] == list(_BBOX_30)
     assert region["season"] == "2026-summer"
     assert region["attribution"] == "Contains modified Copernicus Sentinel data 2026"
-    assert "tile_url" in region
+    assert "tile_url" not in region  # 저장하지 않고 조회할 때 만든다
     assert layer.synced_at is not None
 
 
@@ -115,7 +115,7 @@ def test_sync_cog_layer_handles_truecolor_product_type_via_before_after_slug():
 
     layer.refresh_from_db()
     assert updated is True
-    assert layer.source_params["regions"]["30"]["tile_url"]
+    assert layer.source_params["regions"]["30"]["season"] == "2026-summer"
 
 
 def test_sync_cog_layer_updates_only_that_regions_entry_leaving_others_untouched():
@@ -150,13 +150,21 @@ def test_serialize_layer_converts_regions_dict_to_sorted_list():
     layer = _make_layer(
         "before_after",
         source_params={"regions": {
-            "36": {"region_code": "36", "bbox": list(_BBOX_36), "tile_url": "/b.png",
+            "36": {"region_code": "36", "bbox": list(_BBOX_36),
                    "season": "2026-summer", "period_start": "2026-06-01",
                    "attribution": "Contains modified Copernicus Sentinel data 2026"},
-            "30": {"region_code": "30", "bbox": list(_BBOX_30), "tile_url": "/a.png",
+            "30": {"region_code": "30", "bbox": list(_BBOX_30),
                    "season": "2025-summer", "period_start": "2025-06-01",
                    "attribution": "Contains modified Copernicus Sentinel data 2025"},
         }},
+    )
+    _make_product(
+        RasterProduct.ProductType.TRUECOLOR, "2026-06-01", "2026-08-31", "/36-current.tif",
+        year=2026, season="summer", region_code="36",
+    )
+    _make_product(
+        RasterProduct.ProductType.TRUECOLOR, "2025-06-01", "2025-08-31", "/30-current.tif",
+        year=2025, season="summer", region_code="30",
     )
 
     data = serialize_layer(layer)
@@ -172,13 +180,21 @@ def test_serialize_layer_computes_attribution_year_range_from_current_regions():
         "before_after",
         attribution="Contains modified Copernicus Sentinel data",  # regions 없을 때의 대체값
         source_params={"regions": {
-            "30": {"region_code": "30", "bbox": list(_BBOX_30), "tile_url": "/a.png",
+            "30": {"region_code": "30", "bbox": list(_BBOX_30),
                    "season": "2025-summer", "period_start": "2025-06-01",
                    "attribution": "Contains modified Copernicus Sentinel data 2025"},
-            "36": {"region_code": "36", "bbox": list(_BBOX_36), "tile_url": "/b.png",
+            "36": {"region_code": "36", "bbox": list(_BBOX_36),
                    "season": "2026-summer", "period_start": "2026-06-01",
                    "attribution": "Contains modified Copernicus Sentinel data 2026"},
         }},
+    )
+    _make_product(
+        RasterProduct.ProductType.TRUECOLOR, "2025-06-01", "2025-08-31", "/30-current.tif",
+        year=2025, season="summer", region_code="30",
+    )
+    _make_product(
+        RasterProduct.ProductType.TRUECOLOR, "2026-06-01", "2026-08-31", "/36-current.tif",
+        year=2026, season="summer", region_code="36",
     )
 
     data = serialize_layer(layer)
@@ -190,10 +206,14 @@ def test_serialize_layer_attribution_single_year_has_no_range_dash():
     layer = _make_layer(
         "before_after",
         source_params={"regions": {
-            "30": {"region_code": "30", "bbox": list(_BBOX_30), "tile_url": "/a.png",
+            "30": {"region_code": "30", "bbox": list(_BBOX_30),
                    "season": "2026-summer", "period_start": "2026-06-01",
                    "attribution": "Contains modified Copernicus Sentinel data 2026"},
         }},
+    )
+    _make_product(
+        RasterProduct.ProductType.TRUECOLOR, "2026-06-01", "2026-08-31", "/30-current.tif",
+        year=2026, season="summer", region_code="30",
     )
 
     data = serialize_layer(layer)
@@ -219,12 +239,19 @@ def test_serialize_layer_returns_empty_regions_list_for_non_cog_layers():
 
 def _before_after_layer(**region_overrides):
     region = {
-        "region_code": "30", "bbox": list(_BBOX_30), "tile_url": "/current.png",
+        "region_code": "30", "bbox": list(_BBOX_30),
         "season": "2026-summer", "period_start": "2026-06-01",
         "attribution": "Contains modified Copernicus Sentinel data 2026",
     }
     region.update(region_overrides)
-    return _make_layer("before_after", source_params={"regions": {region["region_code"]: region}})
+    layer = _make_layer("before_after", source_params={"regions": {region["region_code"]: region}})
+    year_str, season = region["season"].split("-", 1)
+    _make_product(
+        RasterProduct.ProductType.TRUECOLOR, region["period_start"], region["period_start"],
+        f"/{region['region_code']}-current.tif", year=int(year_str), season=season,
+        region_code=region["region_code"],
+    )
+    return layer
 
 
 def test_region_compare_only_matches_same_season():
@@ -263,13 +290,21 @@ def test_region_compare_two_regions_each_with_own_history():
     layer = _make_layer(
         "before_after",
         source_params={"regions": {
-            "30": {"region_code": "30", "bbox": list(_BBOX_30), "tile_url": "/30-current.png",
+            "30": {"region_code": "30", "bbox": list(_BBOX_30),
                    "season": "2026-summer", "period_start": "2026-06-01",
                    "attribution": "Contains modified Copernicus Sentinel data 2026"},
-            "36": {"region_code": "36", "bbox": list(_BBOX_36), "tile_url": "/36-current.png",
+            "36": {"region_code": "36", "bbox": list(_BBOX_36),
                    "season": "2026-summer", "period_start": "2026-06-01",
                    "attribution": "Contains modified Copernicus Sentinel data 2026"},
         }},
+    )
+    _make_product(
+        RasterProduct.ProductType.TRUECOLOR, "2026-06-01", "2026-08-31", "/30-current.tif",
+        year=2026, season="summer", region_code="30",
+    )
+    _make_product(
+        RasterProduct.ProductType.TRUECOLOR, "2026-06-01", "2026-08-31", "/36-current.tif",
+        year=2026, season="summer", region_code="36",
     )
     _make_product(  # region 30만 과거 결과가 있음
         RasterProduct.ProductType.TRUECOLOR, "2025-06-01", "2025-08-31", "/30-2025.tif",
@@ -291,10 +326,14 @@ def test_region_compare_is_always_empty_for_other_cog_layers():
     layer = _make_layer(
         "green_mask",
         source_params={"regions": {"30": {
-            "region_code": "30", "bbox": list(_BBOX_30), "tile_url": "/green.png",
+            "region_code": "30", "bbox": list(_BBOX_30),
             "season": "2026-summer", "period_start": "2026-06-01",
             "attribution": "Contains modified Copernicus Sentinel data 2026",
         }}},
+    )
+    _make_product(
+        RasterProduct.ProductType.GREEN_MASK, "2026-06-01", "2026-08-31", "/30-current.tif",
+        year=2026, season="summer", region_code="30",
     )
     _make_product(  # truecolor 과거 결과가 있어도 green_mask는 안 봄
         RasterProduct.ProductType.TRUECOLOR, "2025-06-01", "2025-08-31", "/2025.tif",
@@ -304,3 +343,81 @@ def test_region_compare_is_always_empty_for_other_cog_layers():
     data = serialize_layer(layer)
 
     assert data["source_params"]["regions"][0]["compare"] == []
+
+
+# ---- serialize_layer: regions[].tile_url은 조회 시 만든다(DB 미저장) ----------------------
+
+
+def test_region_tile_url_is_not_read_from_stored_source_params():
+    """저장된 entry에 tile_url이 있어도(과거 버전이 남긴 값) 무시하고 RasterProduct로 다시
+    만든다 — 이미 동기화된 레이어를 재마이그레이션 없이 바로 고치는지 확인."""
+    layer = _before_after_layer(tile_url="/stale-stored-value.png")
+
+    data = serialize_layer(layer)
+
+    tile_url = data["source_params"]["regions"][0]["tile_url"]
+    assert "stale-stored-value" not in tile_url
+    assert "30-current" in tile_url
+
+
+def test_region_tile_url_reflects_titiler_public_url_changed_after_sync(settings):
+    settings.TITILER_PUBLIC_URL = "http://localhost:8001"
+    layer = _before_after_layer()
+
+    settings.TITILER_PUBLIC_URL = "http://titiler.example.com"
+    data = serialize_layer(layer)
+
+    assert data["source_params"]["regions"][0]["tile_url"].startswith("http://titiler.example.com/")
+
+
+def test_region_tile_url_supports_relative_titiler_public_url(settings):
+    settings.TITILER_PUBLIC_URL = "/titiler"
+    layer = _before_after_layer()
+
+    data = serialize_layer(layer)
+
+    assert data["source_params"]["regions"][0]["tile_url"].startswith("/titiler/cog/tiles/")
+
+
+def test_region_tile_url_picks_most_recently_created_when_period_start_ties():
+    """같은 지역·연도·계절로 재실행된 결과가 둘 있고 period_start까지 같으면(흔치 않지만
+    가능) id가 더 큰(나중에 만들어진) 쪽을 고른다."""
+    layer = _make_layer(
+        "before_after",
+        source_params={"regions": {"30": {
+            "region_code": "30", "bbox": list(_BBOX_30),
+            "season": "2026-summer", "period_start": "2026-06-01",
+            "attribution": "Contains modified Copernicus Sentinel data 2026",
+        }}},
+    )
+    _make_product(
+        RasterProduct.ProductType.TRUECOLOR, "2026-06-01", "2026-08-31", "/first-run.tif",
+        year=2026, season="summer", region_code="30",
+    )
+    newer = _make_product(
+        RasterProduct.ProductType.TRUECOLOR, "2026-06-01", "2026-08-31", "/second-run.tif",
+        year=2026, season="summer", region_code="30",
+    )
+    assert newer.id > 0  # 뒤에 만든 쪽이 id가 더 큼(autoincrement)
+
+    data = serialize_layer(layer)
+
+    assert "second-run" in data["source_params"]["regions"][0]["tile_url"]
+
+
+def test_region_dropped_when_no_published_raster_product_matches():
+    """동기화된 지역이라도 그 결과가 나중에 비공개로 바뀌거나 지워지면, tile_url 없는 반쪽
+    entry 대신 그 지역을 응답에서 통째로 뺀다."""
+    layer = _make_layer(
+        "before_after",
+        source_params={"regions": {"30": {
+            "region_code": "30", "bbox": list(_BBOX_30),
+            "season": "2026-summer", "period_start": "2026-06-01",
+            "attribution": "Contains modified Copernicus Sentinel data 2026",
+        }}},
+    )
+    # 매치되는 RasterProduct를 아예 만들지 않음(지워졌거나 비공개로 바뀐 상황을 흉내)
+
+    data = serialize_layer(layer)
+
+    assert data["source_params"]["regions"] == []

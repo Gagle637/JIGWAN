@@ -163,7 +163,11 @@ def test_seed_map_layers_rerun_preserves_regions_synced_by_catalog_publish():
 
     layer = MapLayer.objects.get(slug="green_mask")
     assert "30" in layer.source_params["regions"]
-    assert "daejeon_green" in layer.source_params["regions"]["30"]["tile_url"]
+
+    response = APIClient().get("/api/layers")
+    row = next(r for r in response.json() if r["slug"] == "green_mask")
+    regions = {r["region_code"]: r for r in row["source_params"]["regions"]}
+    assert "daejeon_green" in regions["30"]["tile_url"]
 
 
 def test_seed_map_layers_dry_run_does_not_write_to_db():

@@ -31,8 +31,6 @@ export const minimizedPanelBarMinWidthPx = 220;
 export const minimizedPanelBarWidthCss
   = `clamp(${minimizedPanelBarMinWidthPx}px, 45vw - 160px, ${minimizedPanelBarMaxWidthPx}px)`;
 
-export const panMaxZoomDefault = 17;
-
 export const mobileTopInsetPx = 72;
 const mobileSideInsetPx = 16;
 

@@ -8,10 +8,10 @@ import {
   getMobilePanPadding,
   getPanPaddingWithPanel,
   mobileTopInsetPx,
-  panMaxZoomDefault,
 } from '@/features/building/panelLayout';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
 import { useMapInstance } from '@/features/map/mapContext';
+import { panMaxZoomDefault } from '@/features/map/mapZoom';
 import { formatPeriodMeta } from '@/lib/formatDate';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useIsMobile } from '@/lib/useIsMobile';

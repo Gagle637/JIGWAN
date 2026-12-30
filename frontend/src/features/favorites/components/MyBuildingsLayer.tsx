@@ -4,7 +4,6 @@ import type Feature from 'ol/Feature';
 import type MapBrowserEvent from 'ol/MapBrowserEvent';
 
 import { useIsAuthenticated, useIsRestoringSession } from '@/api/session';
-import { panMaxZoomDefault } from '@/features/building/panelLayout';
 import { useMeBuildingsQuery } from '@/features/favorites/queries';
 import { useDebouncedMapBbox } from '@/features/favorites/useDebouncedMapBbox';
 import { MyBuildingsClusterLayer } from '@/features/map/layers/MyBuildingsClusterLayer';
@@ -13,6 +12,7 @@ import { myBuildingsZIndex } from '@/features/map/layers/zIndex';
 import { toOlMinZoom } from '@/features/map/layers/zoomRange';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useMapInstance } from '@/features/map/mapContext';
+import { panMaxZoomDefault } from '@/features/map/mapZoom';
 import { useLayersQuery } from '@/features/map/queries';
 import { useOlLayer } from '@/features/map/useOlLayer';
 import { useFavoritesStore } from '@/stores/favoritesStore';

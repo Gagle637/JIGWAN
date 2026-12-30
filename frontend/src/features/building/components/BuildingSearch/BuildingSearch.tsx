@@ -32,7 +32,7 @@ export function BuildingSearch({
   resultsClassName,
   resultsStyle,
 }: BuildingSearchProps) {
-  const { select } = useBuildingSelection();
+  const { select, buildingId } = useBuildingSelection();
   const containerRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const listboxId = useId();
@@ -43,6 +43,10 @@ export function BuildingSearch({
   const [openGroup, setOpenGroup] = useState<BuildingSearchResult | null>(null);
   const returnScrollIndexRef = useRef<number | null>(null);
   const activeIndexFromKeyboardRef = useRef(false);
+  // inputValue가 검색으로 고른 건물의 이름인지(true) 사용자가 직접 쓴 글자인지(false) 구분한다 —
+  // 선택이 바뀌었을 때 전자만 지운다.
+  const selectedResultIdRef = useRef<number | null>(null);
+  const isSelectedTextRef = useRef(false);
 
   const debouncedQuery = useDebouncedValue(searchTerm.trim(), debounceMs);
   const queryEligible = debouncedQuery.length >= minSearchQueryLength;
@@ -71,6 +75,13 @@ export function BuildingSearch({
   useEffect(() => {
     if (openGroup) panelRef.current?.scrollTo({ top: 0 });
   }, [openGroup]);
+
+  useEffect(() => {
+    if (!isSelectedTextRef.current) return;
+    if (buildingId === selectedResultIdRef.current) return;
+    isSelectedTextRef.current = false;
+    setInputValue('');
+  }, [buildingId]);
 
   useEffect(() => {
     if (openGroup !== null) return;
@@ -112,6 +123,8 @@ export function BuildingSearch({
 
   function handleSelect(result: BuildingSearchResult) {
     select(result.id);
+    selectedResultIdRef.current = result.id;
+    isSelectedTextRef.current = true;
     setInputValue(resultTitle(result));
     setSearchTerm('');
     setIsOpen(false);
@@ -126,6 +139,8 @@ export function BuildingSearch({
   function handleSelectBuilding(building: BuildingSearchResultBuilding) {
     if (!openGroup) return;
     select(building.id);
+    selectedResultIdRef.current = building.id;
+    isSelectedTextRef.current = true;
     setInputValue(buildingSelectionLabel(openGroup, building));
     setSearchTerm('');
     setIsOpen(false);
@@ -140,6 +155,7 @@ export function BuildingSearch({
 
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
     const value = event.target.value;
+    isSelectedTextRef.current = false;
     setInputValue(value);
     setSearchTerm(value);
     setIsOpen(true);
@@ -148,6 +164,7 @@ export function BuildingSearch({
   }
 
   function handleClear() {
+    isSelectedTextRef.current = false;
     setInputValue('');
     setSearchTerm('');
     setIsOpen(false);

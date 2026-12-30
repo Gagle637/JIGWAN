@@ -1,8 +1,9 @@
 import type { Polygon } from 'geojson';
 import type OlMap from 'ol/Map';
 
-import { getPanPaddingWithoutPanel, getPanPaddingWithPanel, panMaxZoomDefault } from '@/features/building/panelLayout';
+import { getPanPaddingWithoutPanel, getPanPaddingWithPanel } from '@/features/building/panelLayout';
 import { geoJsonFormat } from '@/features/map/layers/geoJsonFormat';
+import { panMaxZoomDefault } from '@/features/map/mapZoom';
 
 interface FitMapToRadiusGeometryOptions {
   padding?: number[];

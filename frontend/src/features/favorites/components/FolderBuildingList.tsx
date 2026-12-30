@@ -20,7 +20,7 @@ function buildingAriaLabel(feature: MyBuildingFeature): string {
   const { name, address, label, dong_name } = feature.properties;
   if (label) return label;
   if (name) return appendDongName(name, dong_name);
-  return address ?? '이름 없는 건물';
+  return address ? appendDongName(address, dong_name) : '이름 없는 건물';
 }
 
 function buildingTitle(feature: MyBuildingFeature): string | undefined {

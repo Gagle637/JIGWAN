@@ -5,10 +5,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { useIsAuthenticated } from '@/api/session';
 import { Button } from '@/components/ui/Button';
 import { Tabs } from '@/components/ui/Tabs';
-import { appendDongName } from '@/features/building/dongName';
 import { mergeMark } from '@/features/building/mergeMark';
 import { useSaveMarkMutation } from '@/features/building/queries';
 import { cn } from '@/lib/cn';
+import { appendDongName } from '@/lib/dongName';
 import { buildLoginPath } from '@/lib/loginRedirect';
 import type { Insight, Radius } from '@/types/insight';
 

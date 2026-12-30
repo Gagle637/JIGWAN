@@ -16,6 +16,7 @@ export interface MyBuildingFeatureProperties {
   has_memo: boolean;
   folder_id: number | null;
   name: string | null;
+  dong_name: string | null;
   address: string | null;
 }
 

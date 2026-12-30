@@ -198,13 +198,14 @@ def test_color_priority_building_over_folder_over_default():
     assert colors[no_folder_no_color.id] == DEFAULT_FAVORITE_COLOR
 
 
-def test_feature_includes_building_name_and_address():
+def test_feature_includes_building_name_dong_name_and_address():
     user = _make_user()
     named = _make_building(
         building_key="MBBL",
         gis_bldg_id="MBBL",
         pnu="3011010300101490",
         name="테스트빌딩",
+        dong_name="108동",
         bjd_name="대전광역시 유성구 봉명동",
         jibun="548-13",
     )
@@ -217,10 +218,11 @@ def test_feature_includes_building_name_and_address():
     )
 
     assert feature["properties"]["name"] == "테스트빌딩"
+    assert feature["properties"]["dong_name"] == "108동"
     assert feature["properties"]["address"] == "대전광역시 유성구 봉명동 548-13"
 
 
-def test_feature_has_null_name_and_address_when_building_lacks_them():
+def test_feature_has_null_name_dong_name_and_address_when_building_lacks_them():
     user = _make_user()
     unnamed = _make_building(building_key="MBBM", gis_bldg_id="MBBM", pnu="3011010300101491")
     UserBuilding.objects.create(user=user, building=unnamed, is_favorite=True)
@@ -232,7 +234,33 @@ def test_feature_has_null_name_and_address_when_building_lacks_them():
     )
 
     assert feature["properties"]["name"] is None
+    assert feature["properties"]["dong_name"] is None
     assert feature["properties"]["address"] is None
+
+
+def test_features_ordered_by_mark_creation_and_stable_after_label_edit():
+    """정렬 기준 없이 쿼리하면 순서가 보장되지 않는다 — 표시(마크)한 순서(id)로 고정하고,
+    나중에 라벨을 고쳐도(같은 행을 update) 그 순서가 안 바뀌는지 확인한다."""
+    user = _make_user()
+    a = _make_building(building_key="MBBN", gis_bldg_id="MBBN", pnu="3011010300101492")
+    b = _make_building(building_key="MBBO", gis_bldg_id="MBBO", pnu="3011010300101493")
+    c = _make_building(building_key="MBBP", gis_bldg_id="MBBP", pnu="3011010300101494")
+    # 건물은 a, b, c 순으로 만들었지만 표시(마크)는 c, a, b 순으로 해 building_id 순서와 다르게 한다.
+    UserBuilding.objects.create(user=user, building=c, is_favorite=True)
+    mark_a = UserBuilding.objects.create(user=user, building=a, is_favorite=True)
+    UserBuilding.objects.create(user=user, building=b, is_favorite=True)
+    client = _authed_client(user)
+
+    response = client.get("/api/me/buildings")
+    ids = [f["properties"]["building_id"] for f in response.json()["features"]]
+    assert ids == [c.id, a.id, b.id]
+
+    mark_a.label = "라벨 수정"
+    mark_a.save(update_fields=["label"])
+
+    response = client.get("/api/me/buildings")
+    ids_after = [f["properties"]["building_id"] for f in response.json()["features"]]
+    assert ids_after == [c.id, a.id, b.id]
 
 
 def test_has_memo_reflects_whether_favorited_building_has_memo():

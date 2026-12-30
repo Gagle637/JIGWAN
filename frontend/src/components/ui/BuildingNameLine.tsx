@@ -1,5 +1,5 @@
-import { dongNameSuffix } from '@/features/building/dongName';
 import { cn } from '@/lib/cn';
+import { dongNameSuffix } from '@/lib/dongName';
 
 interface BuildingNameLineProps {
   name: string;

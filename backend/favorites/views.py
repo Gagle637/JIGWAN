@@ -253,7 +253,7 @@ class MeBuildingsView(APIView):
         folders = list(FavoriteFolder.objects.filter(user=request.user))
         folders_by_id = {f.id: f for f in folders}
 
-        qs = UserBuilding.objects.filter(user=request.user).select_related("building")
+        qs = UserBuilding.objects.filter(user=request.user).select_related("building").order_by("id")
 
         folder_id_param = request.query_params.get("folder_id")
         if folder_id_param is not None:
@@ -302,6 +302,7 @@ class MeBuildingsView(APIView):
                         "has_memo": bool(mark.memo),
                         "folder_id": mark.folder_id,
                         "name": mark.building.name,
+                        "dong_name": mark.building.dong_name,
                         "address": format_building_address(
                             mark.building.bjd_name, mark.building.jibun
                         ),

@@ -7,17 +7,17 @@ import { useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { BottomSheet } from '@/components/ui/BottomSheet/BottomSheet';
 import type { SheetSnapPoint } from '@/components/ui/BottomSheet/BottomSheet';
 import { visibleHeightPx } from '@/components/ui/BottomSheet/sheetGeometry';
+import { BuildingNameLine } from '@/components/ui/BuildingNameLine';
 import { getMobilePanPadding, mobileTopInsetPx } from '@/features/building/panelLayout';
 import { panMapToGeometry } from '@/features/building/panMapWithoutZoom';
 import { useInsightQuery } from '@/features/building/queries';
-import { shortenAddress } from '@/features/building/shortenAddress';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { useMapInstance } from '@/features/map/mapContext';
 import { cn } from '@/lib/cn';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
+import { shortenAddress } from '@/lib/shortenAddress';
 import { useMobileFloatingPanelClose } from '@/stores/useMobileFloatingPanelClose';
 
-import { BuildingNameLine } from './BuildingNameLine';
 import { BuildingPanelBody } from './BuildingPanelBody';
 
 interface MobileBuildingSheetProps {

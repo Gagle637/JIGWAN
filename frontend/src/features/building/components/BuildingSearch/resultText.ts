@@ -1,5 +1,5 @@
-import { appendDongName, isMainBuildingDongName } from '@/features/building/dongName';
 import { formatArea, formatFloors } from '@/features/building/format';
+import { appendDongName, isMainBuildingDongName } from '@/lib/dongName';
 import type { BuildingSearchResult, BuildingSearchResultBuilding } from '@/types/building';
 
 export function buildingSelectionLabel(

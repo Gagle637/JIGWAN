@@ -14,7 +14,6 @@ import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLaye
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { MobileRevealClickedBuilding } from '@/features/building/components/MobileRevealClickedBuilding';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
-import { appendDongName } from '@/features/building/dongName';
 import { getMobilePanPadding, mobileTopInsetPx } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
@@ -34,6 +33,7 @@ import { ReportGenerationTracker } from '@/features/report/components/ReportGene
 import { ReportList } from '@/features/report/components/ReportList/ReportList';
 import { useReportCreation } from '@/features/report/useReportCreation';
 import { useReportSelection } from '@/features/report/useReportSelection';
+import { appendDongName } from '@/lib/dongName';
 import { readMobileLocationState } from '@/lib/mobileLocationState';
 import { useIsMobile } from '@/lib/useIsMobile';
 import { useBuildingPanelStore } from '@/stores/buildingPanelStore';

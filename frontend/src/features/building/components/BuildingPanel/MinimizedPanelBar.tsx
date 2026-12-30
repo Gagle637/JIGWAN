@@ -2,10 +2,9 @@ import type { RefObject } from 'react';
 import { faChevronDown, faLocationDot, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
+import { BuildingNameLine } from '@/components/ui/BuildingNameLine';
 import { PanelIconButton } from '@/components/ui/PanelIconButton';
-import { shortenAddress } from '@/features/building/shortenAddress';
-
-import { BuildingNameLine } from './BuildingNameLine';
+import { shortenAddress } from '@/lib/shortenAddress';
 
 interface MinimizedPanelBarProps {
   hidden: boolean;

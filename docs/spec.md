@@ -859,6 +859,8 @@ A0, A6·A7(특수지, PNU에 포함), A10, A19, A21, A23, A28은 적재하지 �
 
 이 밖에 `slug`(고정 식별자. `seed_map_layers`가 이 값으로 행을 찾아 덮어쓴다. 다시 실행해도 catalog\_publish가 채운 regions는 그대로 두고, --dry-run으로 바뀔 값만 미리 볼 수 있다)와 `kind`(`background` · `analysis`)가 있다. `/api/layers` 응답의 `source_params.regions`에는 지역별 타일 주소·계절·출처가 목록으로 들어간다(위성 레이어인 녹지 마스크·위성 영상 비교만 채워지고 나머지는 빈 목록). 위성 영상 비교의 각 지역에는 과거 영상 목록 compare(\[{year, season, tile\_url, attribution}\], 최신 연도부터)가 더 붙는다. 1·2·3년 전 같은 계절 결과 가운데 게시된 것만 넣으며, DB에 저장하지 않고 조회할 때 계산한다. 다른 레이어의 compare는 빈 목록이다.
 
+위성 타일 주소(`regions[].tile_url`, `compare[].tile_url`, `insight.change.tiles`)는 DB에 저장하지 않고 조회할 때 `TITILER_PUBLIC_URL`로 만든다. 그래서 주소를 바꾸면 레이어는 바로, insight는 1시간 캐시가 지난 뒤에 새 주소로 나온다. 개발 환경의 값은 `/titiler`이고 Vite 프록시가 TiTiler로 넘겨서, 같은 와이파이의 휴대폰에서도 위성 영상이 보인다. 지역은 저장된 연도·계절의 게시된 결과 가운데 가장 나중에 만든 것을 쓰고, 그런 결과가 없으면 regions에서 뺀다.
+
 레이어의 `notice`는 사용자 화면(고지 상자, 레이어를 켤 수 없는 이유)에 그대로 나가므로 사용자가 알아야 할 내용만 해요체로 적고, 없으면 null로 둔다. 범죄주의구간만 경찰청 범례 API의 WARN 원문을 그대로 쓴다(제공처 요구 문구라 '위험' 단어 금지의 예외). 지워진 regions는 `resync_cog_layers`(기본 dry-run, `--apply`로 실행)로 이미 게시된 최신 결과물에서 되살린다.
 
 ### 10-3. 외부 WMS 중계

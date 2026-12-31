@@ -51,3 +51,79 @@ class Trade(models.Model):
 
     def __str__(self):
         return f"{self.house_type}:{self.deal_type} {self.sgg_code} {self.deal_ym}"
+
+
+class School(models.Model):
+    """전국초중등학교위치표준데이터(한국교육시설안전원, 2차 확장 4단계 F7). 전국을 한 번에
+    적재한다(지역 구분 없음 — 통학구역이 시도 경계를 넘을 수 있어서)."""
+
+    class Level(models.TextChoices):
+        ELEMENTARY = "elementary", "초등학교"
+        MIDDLE = "middle", "중학교"
+        HIGH = "high", "고등학교"
+
+    school_id = models.CharField(max_length=20, primary_key=True)
+    name = models.CharField(max_length=100)
+    level = models.CharField(max_length=10, choices=Level.choices)
+    establishment = models.CharField(max_length=20, null=True, blank=True)
+    is_branch = models.BooleanField(default=False)
+    status = models.CharField(max_length=20, null=True, blank=True)
+    address = models.CharField(max_length=200, null=True, blank=True)
+    geom = gis_models.PointField(srid=4326)
+    is_active = models.BooleanField(default=True)
+    source_date = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "school"
+
+    def __str__(self):
+        return f"{self.school_id} {self.name}"
+
+
+class SchoolZone(models.Model):
+    """한국교육시설안전원_초등학교통학구역(2차 확장 4단계 F7). is_shared=True면 그 구역에
+    배정 학교가 여러 곳(공동 구역)이라는 뜻 — 하나로 추려내지 않는다."""
+
+    zone_id = models.CharField(max_length=20, primary_key=True)
+    # 실측: 보통 10자 안팎이나 특수구역은 변경 적용 시기 안내문이 그대로 붙어 100자를 넘는다(최대 114자).
+    name = models.CharField(max_length=255, null=True, blank=True)
+    is_shared = models.BooleanField(default=False)
+    education_office = models.CharField(max_length=100, null=True, blank=True)
+    geom = gis_models.MultiPolygonField(srid=4326)
+    is_active = models.BooleanField(default=True)
+    source_date = models.DateField(null=True, blank=True)
+
+    class Meta:
+        db_table = "school_zone"
+
+    def __str__(self):
+        return f"{self.zone_id} {self.name}"
+
+
+class SchoolZoneSchool(models.Model):
+    """통학구역 ↔ 학교 연결(한국교육시설안전원_학교학구도연계정보). is_active 같은 추적
+    컬럼이 없다 — 적재할 때마다 원본 파일 내용과 정확히 일치시킨다(소프트 삭제 아님)."""
+
+    zone = models.ForeignKey(
+        SchoolZone,
+        on_delete=models.CASCADE,
+        db_column="zone_id",
+        to_field="zone_id",
+        related_name="zone_schools",
+    )
+    school = models.ForeignKey(
+        School,
+        on_delete=models.CASCADE,
+        db_column="school_id",
+        to_field="school_id",
+        related_name="zone_links",
+    )
+
+    class Meta:
+        db_table = "school_zone_school"
+        constraints = [
+            models.UniqueConstraint(fields=["zone", "school"], name="school_zone_school_unique")
+        ]
+
+    def __str__(self):
+        return f"{self.zone_id}:{self.school_id}"

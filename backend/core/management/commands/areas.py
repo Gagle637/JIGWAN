@@ -10,7 +10,7 @@ from core.models import IndexRun, ServiceArea
 from crime.collect import FeatureCapNotConfigured
 from crime.collect import run_safety_sync as run_crime_sync
 from crime.models import CrimeFetchProgress, CrimeSegment
-from publicdata.models import Trade
+from publicdata.models import SchoolZone, Trade
 from publicdata.sync import months_back, sync_trades_for_months
 from satellite.backfill import _season_already_published, run_backfill, target_seasons
 from satellite.models import RasterProduct, SatelliteScene
@@ -221,6 +221,17 @@ class Command(BaseCommand):
             f"  범죄: 셀 done {progress_counts[CrimeFetchProgress.Status.DONE]}/{total_cells}"
             f"(failed {progress_counts[CrimeFetchProgress.Status.FAILED]}), 구간 {segment_note}"
         )
+
+        if not SchoolZone.objects.exists():
+            school_note = "아직 적재 안 됨"
+        elif region_sido is not None:
+            zone_count = SchoolZone.objects.filter(
+                is_active=True, geom__intersects=region_sido.geom
+            ).count()
+            school_note = f"전국 적재, 이 지역과 겹치는 통학구역 {zone_count}개"
+        else:
+            school_note = "전국 적재, 경계 없음, 측정 불가"
+        self.stdout.write(f"  학교: {school_note}")
 
     # ---- sync: 완료 판단은 전부 실제 데이터 기준(IndexRun은 실행 기록용) ----
 

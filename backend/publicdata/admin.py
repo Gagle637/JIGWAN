@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Trade
+from .models import School, SchoolZone, Trade
 
 
 @admin.register(Trade)
@@ -11,3 +11,17 @@ class TradeAdmin(admin.ModelAdmin):
     )
     list_filter = ("house_type", "deal_type", "sgg_code", "is_canceled")
     search_fields = ("pnu", "apt_seq", "building_name", "raw_bjd_name")
+
+
+@admin.register(School)
+class SchoolAdmin(admin.ModelAdmin):
+    list_display = ("school_id", "name", "level", "establishment", "is_branch", "is_active")
+    list_filter = ("level", "establishment", "is_branch", "is_active")
+    search_fields = ("school_id", "name")
+
+
+@admin.register(SchoolZone)
+class SchoolZoneAdmin(admin.ModelAdmin):
+    list_display = ("zone_id", "name", "is_shared", "education_office", "is_active")
+    list_filter = ("is_shared", "is_active")
+    search_fields = ("zone_id", "name")

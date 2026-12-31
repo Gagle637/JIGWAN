@@ -7,8 +7,10 @@ from publicdata.schools import find_assigned_elementary_school
 from publicdata.trade_stats import (
     jeonse_ratio_by_area,
     judge_percentile_level,
+    neighborhood_detached_rent_stats,
     price_by_area_same_complex,
     region_apartment_percentiles,
+    rent_recent_by_area,
 )
 
 
@@ -59,6 +61,14 @@ def build_question_materials(building, radius_m: int) -> dict:
     if price_reason:
         missing.append({"field": "price_by_area", "reason": price_reason})
 
+    rent_recent, rent_reason = rent_recent_by_area(building)
+    if rent_reason:
+        missing.append({"field": "rent_recent", "reason": rent_reason})
+
+    neighborhood_rent, neighborhood_reason = neighborhood_detached_rent_stats(building)
+    if neighborhood_reason:
+        missing.append({"field": "neighborhood_detached_rent", "reason": neighborhood_reason})
+
     violation = _build_violation_material(building)
 
     school = find_assigned_elementary_school(building)
@@ -71,7 +81,11 @@ def build_question_materials(building, radius_m: int) -> dict:
     change = insight.get("change")
     if change is None:
         change_material = None
-        missing.append({"field": "change", "reason": "no_satellite_data"})
+        change_reason = next(
+            (entry["reason"] for entry in insight.get("missing") or [] if entry.get("field") == "change"),
+            None,
+        )
+        missing.append({"field": "change", "reason": change_reason})
     else:
         change_material = {
             "periods": change.get("periods"),
@@ -83,6 +97,8 @@ def build_question_materials(building, radius_m: int) -> dict:
         "radius_m": radius_m,
         "jeonse_ratio": jeonse_ratio,
         "price_by_area": price_by_area,
+        "rent_recent": rent_recent,
+        "neighborhood_detached_rent": neighborhood_rent,
         "violation": violation,
         "assigned_elementary_school": school,
         "change": change_material,

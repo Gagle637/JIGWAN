@@ -11,8 +11,10 @@ from publicdata.models import Trade
 from publicdata.trade_stats import (
     jeonse_ratio_by_area,
     judge_percentile_level,
+    neighborhood_detached_rent_stats,
     price_by_area_same_complex,
     region_apartment_percentiles,
+    rent_recent_by_area,
 )
 
 pytestmark = pytest.mark.django_db
@@ -282,3 +284,224 @@ def test_region_apartment_percentiles_caches_and_invalidates(monkeypatch):
 
     region_apartment_percentiles(building, today=date(2027, 1, 15))  # 달이 바뀜 — 다시 계산
     assert len(calls) == 3
+
+
+def test_rent_recent_excludes_jeonse_renewal_blank_canceled_and_this_month():
+    building = _make_building(pnu="PNU_L")
+    _make_trade(  # 포함 — 신규 월세
+        pnu="PNU_L", deal_type=Trade.DealType.RENT, monthly_rent=50, deposit=1000,
+        contract_type=Trade.ContractType.NEW, deal_ym="2026-10",
+    )
+    _make_trade(  # 전세 — 빠져야 함
+        pnu="PNU_L", deal_type=Trade.DealType.RENT, monthly_rent=0, deposit=30000,
+        contract_type=Trade.ContractType.NEW, deal_ym="2026-10",
+    )
+    _make_trade(  # 갱신 — 빠져야 함
+        pnu="PNU_L", deal_type=Trade.DealType.RENT, monthly_rent=55, deposit=1000,
+        contract_type=Trade.ContractType.RENEWAL, deal_ym="2026-10",
+    )
+    _make_trade(  # 빈칸 — 빠져야 함
+        pnu="PNU_L", deal_type=Trade.DealType.RENT, monthly_rent=55, deposit=1000,
+        contract_type=None, deal_ym="2026-10",
+    )
+    _make_trade(  # 해제 — 빠져야 함
+        pnu="PNU_L", deal_type=Trade.DealType.RENT, monthly_rent=55, deposit=1000,
+        contract_type=Trade.ContractType.NEW, deal_ym="2026-10", is_canceled=True,
+    )
+    _make_trade(  # 이번 달 — 빠져야 함
+        pnu="PNU_L", deal_type=Trade.DealType.RENT, monthly_rent=55, deposit=1000,
+        contract_type=Trade.ContractType.NEW, deal_ym="2026-12",
+    )
+
+    result, reason = rent_recent_by_area(building, today=TODAY)
+
+    assert reason is None
+    assert len(result["by_area"]) == 1
+    area = result["by_area"][0]
+    assert area["count"] == 1
+    assert area["recent_contracts"] == [{"deal_ym": "2026-10", "deposit": 1000, "monthly_rent": 50}]
+
+
+def test_rent_recent_orders_most_recent_first_and_limits_to_three():
+    building = _make_building(pnu="PNU_M")
+    for i, deal_ym in enumerate(["2026-06", "2026-07", "2026-08", "2026-09", "2026-10"]):
+        _make_trade(
+            pnu="PNU_M", deal_type=Trade.DealType.RENT, monthly_rent=50 + i, deposit=1000 + i,
+            contract_type=Trade.ContractType.NEW, deal_ym=deal_ym,
+        )
+
+    result, reason = rent_recent_by_area(building, today=TODAY)
+
+    assert reason is None
+    area = result["by_area"][0]
+    assert area["count"] == 5
+    assert [c["deal_ym"] for c in area["recent_contracts"]] == ["2026-10", "2026-09", "2026-08"]
+
+
+def test_rent_recent_returns_entry_with_a_single_trade():
+    building = _make_building(pnu="PNU_N")
+    _make_trade(
+        pnu="PNU_N", deal_type=Trade.DealType.RENT, monthly_rent=50, deposit=1000,
+        contract_type=Trade.ContractType.NEW, deal_ym="2026-10",
+    )
+
+    result, reason = rent_recent_by_area(building, today=TODAY)
+
+    assert reason is None
+    assert result["by_area"][0]["count"] == 1
+
+
+def test_rent_recent_reason_detached_not_linkable():
+    building = _make_building(pnu="PNU_O", use_name="단독주택")
+    result, reason = rent_recent_by_area(building, today=TODAY)
+    assert result is None
+    assert reason == "detached_not_linkable"
+
+
+def test_rent_recent_no_trades_returns_insufficient_trades():
+    building = _make_building(pnu="PNU_P")
+    result, reason = rent_recent_by_area(building, today=TODAY)
+    assert result is None
+    assert reason == "insufficient_trades"
+
+
+def _make_detached_building(**overrides):
+    defaults = dict(pnu="PNU_DETACHED", use_name="단독주택", bjd_code="3017000100")
+    defaults.update(overrides)
+    return _make_building(**defaults)
+
+
+def _make_bjd_region(bjd_code="3017000100", name="갈마동"):
+    return Region.objects.create(
+        region_code=bjd_code, level="bjd", name=name, geom=_region_multipolygon_wkt(127.0, 36.0)
+    )
+
+
+def _make_neighborhood_rent_trade(**overrides):
+    defaults = dict(
+        sgg_code="30170",
+        raw_bjd_name="갈마동",
+        house_type=Trade.HouseType.DETACHED,
+        deal_type=Trade.DealType.RENT,
+        contract_type=Trade.ContractType.NEW,
+        deal_ym="2026-10",
+        area_m2=20.0,
+        monthly_rent=30,
+        deposit=300,
+        is_canceled=False,
+    )
+    defaults.update(overrides)
+    return Trade.objects.create(**defaults)
+
+
+def test_neighborhood_not_detached_building_returns_reason():
+    building = _make_building(use_name="공동주택")
+    result, reason = neighborhood_detached_rent_stats(building, today=TODAY)
+    assert result is None
+    assert reason == "not_detached_building"
+
+
+def test_neighborhood_region_not_found_when_bjd_missing():
+    """이 법정동(bjd_code)의 region 행이 아예 없으면(경계 데이터 미적재) 동 이름을 알 수
+    없어 비교할 수도 없다 — region_not_found로 통일."""
+    building = _make_detached_building()  # _make_bjd_region을 일부러 안 부름
+    result, reason = neighborhood_detached_rent_stats(building, today=TODAY)
+    assert result is None
+    assert reason == "region_not_found"
+
+
+def test_neighborhood_insufficient_trades_when_below_sample_min():
+    building = _make_detached_building()
+    _make_bjd_region()
+    for _ in range(9):  # NEIGHBORHOOD_SAMPLE_MIN(10) 미만
+        _make_neighborhood_rent_trade()
+
+    result, reason = neighborhood_detached_rent_stats(building, today=TODAY)
+
+    assert result is None
+    assert reason == "insufficient_trades"
+
+
+def test_neighborhood_excludes_noise_and_counts_only_matching_dong(monkeypatch):
+    monkeypatch.setattr(trade_stats_module, "NEIGHBORHOOD_SAMPLE_MIN", 1)
+    building = _make_detached_building()
+    _make_bjd_region()
+    _make_neighborhood_rent_trade()  # 포함
+    _make_neighborhood_rent_trade(deal_type=Trade.DealType.RENT, monthly_rent=0, deposit=20000)  # 전세(월세0) — 월세 집계엔 안 섞임
+    _make_neighborhood_rent_trade(contract_type=Trade.ContractType.RENEWAL)  # 갱신 — 빠짐
+    _make_neighborhood_rent_trade(contract_type=None)  # 빈칸 — 빠짐
+    _make_neighborhood_rent_trade(is_canceled=True)  # 해제 — 빠짐
+    _make_neighborhood_rent_trade(deal_ym="2026-12")  # 이번 달 — 빠짐
+    _make_neighborhood_rent_trade(sgg_code="30110")  # 다른 구, 같은 동 이름 — 빠짐(동명이인 방지)
+    _make_neighborhood_rent_trade(raw_bjd_name="괴정동")  # 다른 동 — 빠짐
+    _make_neighborhood_rent_trade(house_type=Trade.HouseType.APARTMENT)  # 다른 주택유형 — 빠짐
+
+    result, reason = neighborhood_detached_rent_stats(building, today=TODAY)
+
+    assert reason is None
+    assert sum(row["count"] for row in result["monthly_rent"]) == 1
+    assert sum(row["count"] for row in result["jeonse"]) == 1  # 전세(월세0)는 월세와 따로 집계된다
+
+
+def test_neighborhood_area_boundary_values_go_to_lower_bin(monkeypatch):
+    monkeypatch.setattr(trade_stats_module, "NEIGHBORHOOD_SAMPLE_MIN", 1)
+    building = _make_detached_building()
+    _make_bjd_region()
+    _make_neighborhood_rent_trade(area_m2=30.0, deposit=100, monthly_rent=30)  # 경계 — 30 이하
+    _make_neighborhood_rent_trade(area_m2=60.0, deposit=100, monthly_rent=30)  # 경계 — 60 이하
+
+    result, reason = neighborhood_detached_rent_stats(building, today=TODAY)
+
+    assert reason is None
+    labels = {row["area_bin"]["label"] for row in result["monthly_rent"]}
+    assert labels == {"30㎡ 이하", "30㎡ 초과 ~ 60㎡ 이하"}
+
+
+def test_neighborhood_deposit_boundary_values_go_to_lower_bin(monkeypatch):
+    monkeypatch.setattr(trade_stats_module, "NEIGHBORHOOD_SAMPLE_MIN", 1)
+    building = _make_detached_building()
+    _make_bjd_region()
+    _make_neighborhood_rent_trade(area_m2=20.0, deposit=500, monthly_rent=30)
+    _make_neighborhood_rent_trade(area_m2=20.0, deposit=1000, monthly_rent=30)
+    _make_neighborhood_rent_trade(area_m2=20.0, deposit=3000, monthly_rent=30)
+    _make_neighborhood_rent_trade(area_m2=20.0, deposit=3001, monthly_rent=30)
+
+    result, reason = neighborhood_detached_rent_stats(building, today=TODAY)
+
+    assert reason is None
+    labels = {row["deposit_bin"]["label"] for row in result["monthly_rent"]}
+    assert labels == {
+        "500만원 이하",
+        "500만원 초과 ~ 1,000만원 이하",
+        "1,000만원 초과 ~ 3,000만원 이하",
+        "3,000만원 초과",
+    }
+
+
+def test_neighborhood_jeonse_entries_have_no_deposit_bin(monkeypatch):
+    monkeypatch.setattr(trade_stats_module, "NEIGHBORHOOD_SAMPLE_MIN", 1)
+    building = _make_detached_building()
+    _make_bjd_region()
+    _make_neighborhood_rent_trade(monthly_rent=0, deposit=20000)
+
+    result, reason = neighborhood_detached_rent_stats(building, today=TODAY)
+
+    assert reason is None
+    assert result["monthly_rent"] == []
+    assert len(result["jeonse"]) == 1
+    assert "deposit_bin" not in result["jeonse"][0]
+    assert "area_bin" in result["jeonse"][0]
+
+
+def test_neighborhood_result_carries_dong_metadata(monkeypatch):
+    monkeypatch.setattr(trade_stats_module, "NEIGHBORHOOD_SAMPLE_MIN", 1)
+    building = _make_detached_building()
+    _make_bjd_region()
+    _make_neighborhood_rent_trade()
+
+    result, reason = neighborhood_detached_rent_stats(building, today=TODAY)
+
+    assert reason is None
+    assert result["bjd_name"] == "갈마동"  # building.bjd_name("대전광역시 서구 갈마동")이 아니라 법정동 이름만
+    assert result["sgg_code"] == "30170"
+    assert result["aggregation_unit"] == "법정동 전체"

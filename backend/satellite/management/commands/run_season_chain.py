@@ -6,9 +6,9 @@ from satellite.season_chain import run_season_chain_sync
 
 class Command(BaseCommand):
     help = (
-        "season_composite -> group(change_analysis, region_stat) -> catalog_publish를 "
-        "동기로 실행한다(수동/백필용). --season을 여러 번 줘서 여러 계절을 차례로 돌릴 수 있다. "
-        "--sido를 생략하면 활성화된 지역(service_area) 전체를 돈다."
+        "season_composite -> group(change_analysis, region_stat) -> catalog_publish -> "
+        "change_baseline을 동기로 실행한다(수동/백필용). --season을 여러 번 줘서 여러 계절을 "
+        "차례로 돌릴 수 있다. --sido를 생략하면 활성화된 지역(service_area) 전체를 돈다."
     )
 
     def add_arguments(self, parser):

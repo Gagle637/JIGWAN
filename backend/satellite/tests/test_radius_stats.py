@@ -170,9 +170,11 @@ def _make_change_mask_product(tmp_path, name, year=2026, season="summer", compar
 
 
 def _change_square_wkt(lon, lat, size):
+    # change_area.geom은 0009 마이그레이션으로 MultiPolygon이 됐다 — Polygon 문자열을
+    # 그대로 넣으면 SpatialProxy가 타입 불일치로 TypeError를 낸다.
     return (
-        f"POLYGON(({lon} {lat}, {lon + size} {lat}, "
-        f"{lon + size} {lat + size}, {lon} {lat + size}, {lon} {lat}))"
+        f"MULTIPOLYGON((({lon} {lat}, {lon + size} {lat}, "
+        f"{lon + size} {lat + size}, {lon} {lat + size}, {lon} {lat})))"
     )
 
 

@@ -52,6 +52,13 @@ def tracked_job(job_name: str, lock_ttl_seconds: int = 3600):
 
             try:
                 result = func(self, region_code, *args, **kwargs)
+            except SkipJob as exc:
+                run.status = IndexRun.Status.SKIPPED
+                run.error = str(exc)
+                run.finished_at = timezone.now()
+                run.save(update_fields=["status", "error", "finished_at"])
+                release_lock(lock)
+                return None
             except ExternalCallError as exc:
                 release_lock(lock)
                 retries = self.request.retries

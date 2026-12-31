@@ -41,12 +41,22 @@ def _all_signatures(canvas):
     body=d))로 자동 변환한다 — chord.tasks는 header(b,c), chord.body는 다음 단계(d)다.
     body를 안 챙기면 catalog_publish가 조용히 검사에서 빠진다(실제 Postgres/Celery로
     돌려보니 len(sigs)==3이 나와 걸림, 감사에서 발견).
+
+    change_baseline_task를 더해 group 뒤에 단계가 둘(catalog_publish, change_baseline_task)
+    남자, Celery는 chord.body 자체를 chain(catalog_publish, change_baseline_task)로 또
+    감싼다 — body가 리프 하나가 아니라 자기 자신도 .tasks를 가진 chain일 수 있어 재귀로
+    더 펼친다(실제로 돌려보니 body가 _chain이라 그냥 append하면 가짜 리프가 하나 섞여
+    len(sigs)==4로 틀리게 나왔다).
     """
     sigs = []
     for task in canvas.tasks:
         if hasattr(task, "body") and task.body is not None:  # chord
             sigs.extend(task.tasks)
-            sigs.append(task.body)
+            body = task.body
+            if hasattr(body, "tasks"):
+                sigs.extend(_all_signatures(body))
+            else:
+                sigs.append(body)
         elif hasattr(task, "tasks"):  # 순수 group(body 없음)
             sigs.extend(task.tasks)
         else:
@@ -61,7 +71,8 @@ def test_build_season_chain_uses_immutable_signatures():
 
     sigs = _all_signatures(canvas)
 
-    assert len(sigs) == 4  # season_composite, change_analysis, region_stat_task, catalog_publish
+    # season_composite, change_analysis, region_stat_task, catalog_publish, change_baseline_task
+    assert len(sigs) == 5
     assert all(sig.immutable for sig in sigs)
 
 

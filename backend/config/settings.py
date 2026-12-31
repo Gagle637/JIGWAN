@@ -205,6 +205,7 @@ CELERY_TASK_ROUTES = {
     "satellite.tasks.change_analysis": {"queue": "cpu"},
     "satellite.tasks.region_stat_task": {"queue": "cpu"},
     "satellite.tasks.catalog_publish": {"queue": "cpu"},
+    "satellite.tasks.change_baseline_task": {"queue": "cpu"},
     "satellite.tasks.trigger_season_chain_for_last_season": {"queue": "cpu"},
     "crime.tasks.safety_sync": {"queue": "io"},
     "crime.tasks.trigger_safety_sync_for_enabled_regions": {"queue": "io"},

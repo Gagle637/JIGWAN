@@ -6,7 +6,8 @@ from core.areas import enabled_and_ready_sido_codes
 from core.jobs import TrackedTask, tracked_job
 
 from .catalog import run_catalog_publish
-from .change_detection import run_change_analysis
+from .change_baseline import run_change_baseline
+from .change_detection import run_change_analysis_v2
 from .collect import collect_scenes
 from .composite import run_season_composite
 from .region_stats import run_region_stat
@@ -50,7 +51,9 @@ def season_composite(self, region_code, year, season, sido_code):
 @shared_task(bind=True, base=TrackedTask, max_retries=3)
 @tracked_job(job_name="change_analysis", lock_ttl_seconds=3600 * 2)
 def change_analysis(self, region_code, year, season, sido_code):
-    return run_change_analysis(year, season, sido_code)
+    """season이 여름이 아니면 run_change_analysis_v2가 SkipJob을 내고, tracked_job이
+    그걸 받아 skipped로 기록한다(core/jobs.py)."""
+    return run_change_analysis_v2(year, season, sido_code)
 
 
 @shared_task(bind=True, base=TrackedTask, max_retries=3)
@@ -63,6 +66,15 @@ def region_stat_task(self, region_code, year, season, sido_code):
 @tracked_job(job_name="catalog_publish", lock_ttl_seconds=3600)
 def catalog_publish(self, region_code, year, season, sido_code):
     return run_catalog_publish(year, season, sido_code)
+
+
+@shared_task(bind=True, base=TrackedTask, max_retries=3)
+@tracked_job(job_name="change_baseline", lock_ttl_seconds=3600)
+def change_baseline_task(self, region_code, year, season, sido_code):
+    """기준선은 "가장 최근 게시된 여름" 하나를 기준으로 다시 계산한다 — year·season은 다른
+    태스크와 서명을 맞추려고만 받고 안 쓴다(변화 계산과 같은 group이 아니라 게시 다음
+    순서로 돈다)."""
+    return run_change_baseline(sido_code)
 
 
 @shared_task(bind=True, base=TrackedTask, max_retries=3)
@@ -84,10 +96,13 @@ def cleanup_scene_cogs_task(self, region_code="global"):
 
 
 def build_season_chain(year: int, season: str, sido_code: str):
-    """season_composite → group(change_analysis, region_stat) → catalog_publish(spec 5-2).
+    """season_composite → group(change_analysis, region_stat) → catalog_publish →
+    change_baseline(spec 5-2).
 
-    전부 immutable(.si()) 서명이라 앞 단계 반환값이나 group 결과 리스트가 다음 태스크로
-    전달되지 않는다 — 체인은 순서·실패 전파만 담당한다(결정 사항 3)."""
+    change_baseline은 change_analysis와 같은 group에 넣지 않는다 — 게시(catalog_publish)
+    전의 change_mask는 아직 조회에 안 쓰이므로, 기준선은 게시가 끝난 뒤에 계산해야 그 해
+    변화를 반영한다. 전부 immutable(.si()) 서명이라 앞 단계 반환값이나 group 결과 리스트가
+    다음 태스크로 전달되지 않는다 — 체인은 순서·실패 전파만 담당한다(결정 사항 3)."""
     rc = _region_code(year, season, sido_code)
     return chain(
         season_composite.si(rc, year, season, sido_code),
@@ -96,6 +111,7 @@ def build_season_chain(year: int, season: str, sido_code: str):
             region_stat_task.si(rc, year, season, sido_code),
         ),
         catalog_publish.si(rc, year, season, sido_code),
+        change_baseline_task.si(rc, year, season, sido_code),
     )
 
 

@@ -5,10 +5,11 @@ from django.contrib.gis.geos import Polygon
 from rasterio.transform import Affine
 
 from core.models import ServiceArea
-from satellite.catalog import VALID_RATIO_MIN, validate_and_publish
+from satellite.catalog import VALID_RATIO_MIN, run_catalog_publish, validate_and_publish
+from satellite.change_detection import CHANGE_ALGO_VERSION
 from satellite.cog import grid_transform
 from satellite.composite import ALGO_VERSION
-from satellite.index_scaling import INDEX_NODATA
+from satellite.index_scaling import INDEX_NODATA, MASK_NODATA
 from satellite.models import RasterProduct
 
 pytestmark = pytest.mark.django_db
@@ -166,3 +167,70 @@ def test_grid_mismatch_rejected(tmp_path):
 
 def test_valid_ratio_min_constant():
     assert VALID_RATIO_MIN == 0.10
+
+
+# ---- run_catalog_publish: algo_version 필터·늦은 게시 뒤처리 ----
+
+
+def _make_published_ndvi(sido_code, year):
+    bbox = Polygon.from_bbox(_BBOX)
+    return RasterProduct.objects.create(
+        region_code=sido_code, product_type="ndvi", year=year, season="summer",
+        period_start=f"{year}-06-01", period_end=f"{year}-08-31",
+        bbox=bbox, cog_path="/tmp/fake_ndvi.tif", algo_version=ALGO_VERSION,
+        scene_ids=[], is_published=True,
+    )
+
+
+def test_run_catalog_publish_finds_change_mask_v2_candidates(tmp_path):
+    """algo_version 필터가 공용 ALGO_VERSION 하나뿐이면 change_mask(v2, CHANGE_ALGO_VERSION)가
+    영원히 안 걸려 게시되지 않는다 — Q(ALGO_VERSION)|Q(CHANGE_ALGO_VERSION)로 고친 뒤 실제로
+    게시되는지 확인한다."""
+    array = np.full((_GRID["height"], _GRID["width"]), 1, dtype=np.uint8)
+    path = tmp_path / "change_mask_v2.tif"
+    _write_raster(path, array, "uint8", MASK_NODATA)
+
+    bbox = Polygon.from_bbox(_BBOX)
+    product = RasterProduct.objects.create(
+        region_code="30", product_type="change_mask", year=2026, season="summer",
+        period_start="2026-06-01", period_end="2026-08-31", compare_period=None,
+        bbox=bbox, cog_path=str(path), algo_version=CHANGE_ALGO_VERSION, scene_ids=[],
+        is_published=False,
+    )
+
+    run_catalog_publish(2026, "summer", "30")
+
+    product.refresh_from_db()
+    assert product.is_published is True
+
+
+def test_catch_up_recomputes_and_republishes_latest_summer_once(monkeypatch):
+    """늦게 게시된 과거 여름(2024)을 게시해도, 이미 있는 "가장 최근 여름"(2026)의 변화
+    계산을 다시 하고 다시 게시해야 한다 — 그리고 딱 한 번만, 끝없이 반복되지 않아야
+    한다(catalog_publish가 자기 자신을 다시 부르는 구조라 감사가 필요했음)."""
+    _make_published_ndvi("30", 2024)
+    _make_published_ndvi("30", 2026)
+
+    calls = []
+    monkeypatch.setattr(
+        "satellite.catalog.run_change_analysis_v2",
+        lambda year, season, sido: calls.append((year, season, sido)),
+    )
+
+    run_catalog_publish(2024, "summer", "30")
+
+    assert calls == [(2026, "summer", "30")]
+
+
+def test_catch_up_does_nothing_when_just_published_year_is_already_latest(monkeypatch):
+    _make_published_ndvi("30", 2026)
+
+    calls = []
+    monkeypatch.setattr(
+        "satellite.catalog.run_change_analysis_v2",
+        lambda year, season, sido: calls.append((year, season, sido)),
+    )
+
+    run_catalog_publish(2026, "summer", "30")
+
+    assert calls == []

@@ -109,19 +109,38 @@ class RasterProduct(models.Model):
 
 
 class ChangeArea(models.Model):
-    """변화 분석이 만드는 변화 폴리곤(spec 3-1·5-4, plan.md 8-2)."""
+    """변화 분석이 만드는 변화 폴리곤(spec 3-1·5-4, plan.md 8-2).
+
+    v1(algo_version="green_v1")과 v2(algo_version="change_v2")가 같은 테이블에 공존한다.
+    v1 행은 kind·delta_brightness·soil_tone_median이 null이고 delta_ndbi가 채워져 있다.
+    v2 행은 반대로 delta_ndbi가 null이고 나머지가 채워진다 — 어느 쪽도 지우지 않는다
+    (되돌리기는 radius_stats의 조회 필터를 바꾸는 것만으로 되고, 이 테이블 자체는 안
+    건드린다).
+    """
+
+    class Kind(models.TextChoices):
+        CLEARED = "cleared", "cleared"  # 헐린 땅
+        FILLED = "filled", "filled"  # 채워진 땅
 
     product = models.ForeignKey(
         RasterProduct, on_delete=models.CASCADE, related_name="change_areas"
     )
-    period = models.CharField(max_length=5)  # "1y"/"2y"/"3y"
+    # "1y"/"2y"/"3y". v1은 "이 비교에서 나온 결과"의 뜻이었고, v2는 "구역 안 화소 중 가장
+    # 많은 화소가 걸린(가장 가까운) 비교 기간"의 뜻이다(각 화소의 최솟값 offset의 최빈값).
+    period = models.CharField(max_length=5)
     area_m2 = models.FloatField()
-    delta_ndbi = models.FloatField()
     delta_ndvi = models.FloatField()
-    geom = gis_models.PolygonField(srid=4326)
+    # v1 전용(ΔNDBI). v2는 안 쓰고 null로 둔다 — 지우지 않고 비울 수 있게만 한다.
+    delta_ndbi = models.FloatField(null=True, blank=True)
+    # v2 전용. v1 행은 null.
+    kind = models.CharField(max_length=10, choices=Kind.choices, null=True, blank=True)
+    delta_brightness = models.FloatField(null=True, blank=True)
+    soil_tone_median = models.FloatField(null=True, blank=True)
+    geom = gis_models.MultiPolygonField(srid=4326)
 
     class Meta:
         db_table = "change_area"
+        indexes = [models.Index(fields=["kind"], name="change_area_kind_idx")]
 
     def __str__(self):
         return f"change_area#{self.pk} ({self.period})"
@@ -149,3 +168,43 @@ class RegionStat(models.Model):
 
     def __str__(self):
         return f"{self.region_id} / {self.product_id}: {self.green_ratio}"
+
+
+class ChangeActivityBaseline(models.Model):
+    """"활발한 편" 판정에 쓸 분포 스냅샷.
+
+    대전 공동주택 전체(필지=PNU마다 한 번)를 표본으로, 반경 안 변화 면적 합계의 분포를
+    담는다. 건물별 결과는 저장하지 않는다(CLAUDE.md 원칙) — 지역(region) 단위로 반경마다
+    한 행뿐이다. p33/p67 같은 고정 분류 기준은 아직 없다 — 이 분포를 보고 사람이 기준을
+    정한다. product는 이 분포를 낼 때 쓴 최신 여름 change_mask 산출물(v2, compare_period
+    구분 없는 단일 행)이다.
+    """
+
+    region = models.ForeignKey(
+        "buildings.Region",
+        on_delete=models.CASCADE,
+        db_column="region_code",
+        to_field="region_code",
+    )
+    radius_m = models.IntegerField()
+    product = models.ForeignKey(RasterProduct, on_delete=models.CASCADE)
+    sample_count = models.IntegerField()
+    pct_zero = models.FloatField()  # 변화가 0인 표본 비율(0~1)
+    p25_area_m2 = models.FloatField()
+    p50_area_m2 = models.FloatField()
+    p67_area_m2 = models.FloatField()
+    p75_area_m2 = models.FloatField()
+    p90_area_m2 = models.FloatField()
+    computed_at = models.DateTimeField()
+
+    class Meta:
+        db_table = "change_activity_baseline"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["region", "radius_m", "product"],
+                name="uq_change_baseline_region_radius_product",
+            )
+        ]
+
+    def __str__(self):
+        return f"change_activity_baseline({self.region_id}, {self.radius_m}m, product={self.product_id})"

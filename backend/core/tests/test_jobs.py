@@ -137,6 +137,30 @@ def test_data_error_fails_immediately_without_retry(monkeypatch):
     assert "bad input" in run.error
 
 
+def test_skip_job_records_skipped_without_retry(monkeypatch):
+    """season != summer 등 "할 일이 없음"을 스스로 알리는 SkipJob은 실패가 아니라
+    건너뜀으로 기록돼야 한다 — tracked_run은 이미 이렇게 처리했지만 tracked_job(Celery
+    경로)엔 분기가 없어 FAILED로 잘못 떨어졌었다."""
+    monkeypatch.setattr("core.jobs.acquire_lock", lambda *a, **k: MagicMock())
+    release = MagicMock()
+    monkeypatch.setattr("core.jobs.release_lock", release)
+
+    @tracked_job(job_name="t_skip_job", lock_ttl_seconds=60)
+    def wrapped(self, region_code):
+        raise SkipJob("여름이 아님")
+
+    task = FakeBoundTask(retries=0)
+    result = wrapped(task, "region-skip")
+
+    assert result is None
+    assert task.retry_calls == []
+    release.assert_called_once()
+    run = IndexRun.objects.get(job="t_skip_job", region_code="region-skip")
+    assert run.status == IndexRun.Status.SKIPPED
+    assert run.error == "여름이 아님"
+    assert run.finished_at is not None
+
+
 # ---- tracked_run: Celery 없이 동기 실행되는 관리 명령용 컨텍스트 매니저 ----
 
 

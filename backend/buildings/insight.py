@@ -1,7 +1,7 @@
 """insight 응답 조립. building·spec은 2단계, trades는 4단계, green·change는 8단계,
 crime은 9단계에서 채웠다."""
 import json
-from datetime import date, timedelta
+from datetime import date
 
 from django.conf import settings
 from django.core.cache import cache
@@ -15,12 +15,12 @@ from demo.snapshots import apply_demo_overlay, get_demo_snapshot
 from crime.models import CrimeSegment
 from crime.radius_stats import compute_crime_stats
 from publicdata.matching import determine_house_types_for_building
+from publicdata.trade_window import TRADES_MONTHS, latest_trade_sync_finished_at, months_window
 from satellite.radius_stats import catalog_product_ids, compute_change_stats, compute_green_stats
 from satellite.seasons import parse_season
 
 ALLOWED_RADIUS_M = (500, 1000)
 TRADES_RADIUS_M = 500  # spec 8-1: trades는 radius_m 쿼리와 무관하게 항상 500m 고정
-TRADES_MONTHS = 24
 CACHE_TTL_SECONDS = 3600
 
 
@@ -41,15 +41,9 @@ def _null_if_zero(value: float | None) -> float | None:
 
 
 def _trades_window(today: date) -> tuple[str, str]:
-    """(from_ym, to_ym). 이번 달은 신고 지연으로 중앙값이 흔들려 제외하고, 직전 달까지
-    TRADES_MONTHS개월을 쓴다 — to_ym은 직전 달, from_ym은 거기서 TRADES_MONTHS - 1개월 더 전."""
-    last_month_end = today.replace(day=1) - timedelta(days=1)
-    to_ym = last_month_end.strftime("%Y-%m")
-    cursor = last_month_end.replace(day=1)
-    for _ in range(TRADES_MONTHS - 1):
-        cursor = (cursor - timedelta(days=1)).replace(day=1)
-    from_ym = cursor.strftime("%Y-%m")
-    return from_ym, to_ym
+    """publicdata.trade_window.months_window로 위임(TRADES_MONTHS 고정) — publicdata.
+    trade_stats도 같은 기간 계산을 쓰므로 본문을 복사하지 않는다."""
+    return months_window(today, TRADES_MONTHS)
 
 
 _TRADES_SQL = """
@@ -147,17 +141,8 @@ def _satellite_period_str(green: dict | None) -> str | None:
 
 
 def _latest_trade_sync_finished_at():
-    # 매일 도는 trade_sync 외에, backfill_trades 관리 명령(job=trade_backfill)으로도 실거래가
-    # 채워진다 — 둘 중 더 늦게 끝난 쪽을 기준일로 본다(사용자 지시 2026-12-24, 12차 2번).
-    run = (
-        IndexRun.objects.filter(
-            job__in=["trade_sync", "trade_backfill"], status=IndexRun.Status.SUCCEEDED
-        )
-        .exclude(finished_at__isnull=True)
-        .order_by("-finished_at")
-        .first()
-    )
-    return run.finished_at if run else None
+    """publicdata.trade_window.latest_trade_sync_finished_at로 위임(같은 이유로 공유)."""
+    return latest_trade_sync_finished_at()
 
 
 def _latest_safety_sync_finished_at():

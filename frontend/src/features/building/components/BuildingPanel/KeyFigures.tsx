@@ -113,7 +113,7 @@ function FigureCell({ figure, size }: { figure: Figure; size: 'lg' | 'md' }) {
               className={cn(
                 'flex h-full items-end gap-[3px] text-foreground',
                 figure.wordValue
-                  ? (size === 'lg' ? 'text-title-md' : 'text-title-sm')
+                  ? (size === 'lg' ? 'text-word-lg' : 'text-word-md')
                   : cn('tabular-nums', size === 'lg' ? 'text-number-xl' : 'text-number-md'),
               )}
             >

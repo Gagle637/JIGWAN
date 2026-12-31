@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 
+import { resolveActiveChangePeriod } from '@/features/building/changePeriodSelection';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { changeAreaCompareStyle, changeAreaStyle } from '@/features/map/layers/mapStyle';
@@ -26,10 +27,12 @@ export function ChangeAreasLayer() {
   const visible = useLayerVisible(layerSlugs.changeArea, layerDef?.default_visible ?? false);
   const { data: beforeAfterLayerDef } = useLayersQuery(selectBeforeAfterLayerDef);
   const isComparing = useLayerVisible(layerSlugs.beforeAfter, beforeAfterLayerDef?.default_visible ?? false);
-  const selectedPeriod = useChangePeriodStore((state) => state.selectedPeriod);
-  const areas = visible
-    ? insight?.change?.periods.find((period) => period.period === selectedPeriod)?.areas
-    : undefined;
+  const overridePeriod = useChangePeriodStore((state) => state.selectedPeriod);
+  const resolvedPeriod = useMemo(
+    () => resolveActiveChangePeriod(insight?.change?.periods, overridePeriod),
+    [insight, overridePeriod],
+  );
+  const areas = visible ? resolvedPeriod?.areas : undefined;
   const geometries = useMemo(() => areas?.map((area) => area.geometry) ?? null, [areas]);
 
   useGeoJsonLayer(geometries, {

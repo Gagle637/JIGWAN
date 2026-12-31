@@ -3,7 +3,9 @@ import { getRenderPixel } from 'ol/render';
 import type RenderEvent from 'ol/render/Event';
 
 import { getRegionTimeline } from '@/features/building/beforeAfterTimeline';
+import { resolveActiveChangePeriod } from '@/features/building/changePeriodSelection';
 import { getBuildingPanelWidthPx } from '@/features/building/panelLayout';
+import { useInsightQuery } from '@/features/building/queries';
 import { useBeforeAfterReferenceRegion } from '@/features/building/useBeforeAfterReferenceRegion';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { XyzLayer } from '@/features/map/layers/XyzLayer';
@@ -15,7 +17,9 @@ import { useOlLayer } from '@/features/map/useOlLayer';
 import { useIsMobile } from '@/lib/useIsMobile';
 import { useBeforeAfterSwipeStore } from '@/stores/beforeAfterSwipeStore';
 import { useBuildingPanelStore } from '@/stores/buildingPanelStore';
+import { useChangePeriodStore } from '@/stores/changePeriodStore';
 import { useLayerVisible } from '@/stores/layerPanelStore';
+import type { ChangeComparePeriod } from '@/types/insight';
 import type { MapLayer, MapLayerRegion } from '@/types/layer';
 
 const emptyRegions: MapLayerRegion[] = [];
@@ -27,7 +31,8 @@ function selectBeforeAfterLayerDef(layers: MapLayer[]) {
 export function BeforeAfterSwipeLayer() {
   const map = useMapInstance();
   const isMobile = useIsMobile();
-  const { buildingId } = useBuildingSelection();
+  const { buildingId, radius } = useBuildingSelection();
+  const { data: insight } = useInsightQuery(buildingId, radius);
   const isMinimized = useBuildingPanelStore((state) => state.isMinimized);
   const { data: layerDef } = useLayersQuery(selectBeforeAfterLayerDef);
   const isVisible = useLayerVisible(layerSlugs.beforeAfter, layerDef?.default_visible ?? false);
@@ -39,6 +44,13 @@ export function BeforeAfterSwipeLayer() {
   const setPositionPct = useBeforeAfterSwipeStore((state) => state.setPositionPct);
   const positionPctRef = useRef(positionPct);
   positionPctRef.current = positionPct;
+  const overridePeriod = useChangePeriodStore((state) => state.selectedPeriod);
+  const resolvedPeriod = useMemo(
+    () => resolveActiveChangePeriod(insight?.change?.periods, overridePeriod),
+    [insight, overridePeriod],
+  );
+  const resolvedPeriodKey: ChangeComparePeriod | null = resolvedPeriod?.period ?? null;
+  const syncedPeriodKeyRef = useRef<ChangeComparePeriod | null>(null);
 
   const regions = layerDef?.source_params.regions ?? emptyRegions;
   const referenceRegion = useBeforeAfterReferenceRegion(regions);
@@ -49,6 +61,7 @@ export function BeforeAfterSwipeLayer() {
       if (selectedYear !== null) setSelectedYear(null);
       if (selectedAfterYear !== null) setSelectedAfterYear(null);
       if (positionPct !== null) setPositionPct(null);
+      syncedPeriodKeyRef.current = null;
       return;
     }
     if (positionPct === null) {
@@ -64,10 +77,19 @@ export function BeforeAfterSwipeLayer() {
       const afterOptions = timeline.slice(1);
       const beforeValid = selectedYear !== null && beforeOptions.some((item) => item.year === selectedYear);
       const afterValid = selectedAfterYear !== null && afterOptions.some((item) => item.year === selectedAfterYear);
+      // 기간이 사라진 것만으로는(패널 닫힘 등) 보던 연도를 기본값으로 되돌리지 않는다.
+      const periodChanged = resolvedPeriodKey !== null && syncedPeriodKeyRef.current !== resolvedPeriodKey;
+      if (resolvedPeriodKey !== null) syncedPeriodKeyRef.current = resolvedPeriodKey;
       // 한쪽만 되돌리면 왼쪽이 오른쪽과 같거나 더 최신이 될 수 있어 둘 다 같이 기본값으로 되돌린다.
-      if (!beforeValid || !afterValid) {
-        setSelectedYear(beforeOptions[beforeOptions.length - 1]?.year ?? null);
-        setSelectedAfterYear(afterOptions[afterOptions.length - 1]?.year ?? null);
+      if (!beforeValid || !afterValid || periodChanged) {
+        const periodBeforeYear = resolvedPeriod && beforeOptions.some((item) => item.year === resolvedPeriod.from_year)
+          ? resolvedPeriod.from_year
+          : null;
+        const periodAfterYear = resolvedPeriod && afterOptions.some((item) => item.year === resolvedPeriod.to_year)
+          ? resolvedPeriod.to_year
+          : null;
+        setSelectedYear(periodBeforeYear ?? beforeOptions[beforeOptions.length - 1]?.year ?? null);
+        setSelectedAfterYear(periodAfterYear ?? afterOptions[afterOptions.length - 1]?.year ?? null);
       }
     }
   }, [
@@ -80,6 +102,8 @@ export function BeforeAfterSwipeLayer() {
     isMobile,
     buildingId,
     isMinimized,
+    resolvedPeriod,
+    resolvedPeriodKey,
     setSelectedYear,
     setSelectedAfterYear,
     setPositionPct,

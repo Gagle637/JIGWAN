@@ -5,5 +5,3 @@ export const buildingZIndex = 200;
 export const myBuildingsZIndex = 250;
 export const beforeAfterCompareZIndexBase = 260;
 export const selectionZIndexBase = 300;
-export const changeAreaSelectedZIndex = selectionZIndexBase + 3;
-export const changeAreaHoverZIndex = selectionZIndexBase + 4;

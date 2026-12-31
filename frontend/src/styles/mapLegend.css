@@ -1,0 +1,9 @@
+.jg-legend-swatch-hatch {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    var(--color-map-dev-zone) 0,
+    var(--color-map-dev-zone) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}

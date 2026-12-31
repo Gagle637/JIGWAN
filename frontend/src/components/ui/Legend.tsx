@@ -6,7 +6,6 @@ interface LegendProps {
   items: MapLayerLegendItem[];
   currentNo: number | null;
   ariaLabel: string;
-  compact?: boolean;
 }
 
 interface LegendBarProps {
@@ -31,14 +30,14 @@ function LegendBar({ sorted, currentNo, className, role, ariaLabel }: LegendBarP
   );
 }
 
-export function Legend({ title, items, currentNo, ariaLabel, compact }: LegendProps) {
+export function Legend({ title, items, currentNo, ariaLabel }: LegendProps) {
   const sorted = [...items].sort((a, b) => a.no - b.no);
 
-  if (compact) {
-    return (
-      <div className="flex h-6 items-center gap-1.5">
-        <span className="whitespace-nowrap text-label text-foreground-muted">{title}</span>
-        <span className="text-caption tabular-nums text-foreground-muted" aria-hidden="true">{sorted[0]?.no}</span>
+  return (
+    <>
+      <span className="whitespace-nowrap text-foreground-muted">{title}</span>
+      <div className="flex items-center justify-end gap-1.5">
+        <span className="tabular-nums text-foreground-muted" aria-hidden="true">{sorted[0]?.no}</span>
         <LegendBar
           sorted={sorted}
           currentNo={currentNo}
@@ -46,29 +45,8 @@ export function Legend({ title, items, currentNo, ariaLabel, compact }: LegendPr
           role="img"
           ariaLabel={ariaLabel}
         />
-        <span className="text-caption tabular-nums text-foreground-muted" aria-hidden="true">{sorted[sorted.length - 1]?.no}</span>
+        <span className="tabular-nums text-foreground-muted" aria-hidden="true">{sorted[sorted.length - 1]?.no}</span>
       </div>
-    );
-  }
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="text-label text-foreground-muted">{title}</div>
-      <LegendBar sorted={sorted} currentNo={currentNo} className="grid h-2.5 grid-cols-10" role="img" ariaLabel={ariaLabel} />
-      <div className="grid grid-cols-10 text-center text-caption tabular-nums text-foreground-muted" aria-hidden="true">
-        {sorted.map((item) => (
-          <span key={item.no}>{item.no}</span>
-        ))}
-      </div>
-      <div className="flex justify-between text-label text-foreground-muted">
-        <span>낮음</span>
-        <span>높음</span>
-      </div>
-      {currentNo !== null && (
-        <p className="text-label text-foreground">
-          선택한 건물 50m 안 {currentNo}등급 / {items.length}
-        </p>
-      )}
-    </div>
+    </>
   );
 }

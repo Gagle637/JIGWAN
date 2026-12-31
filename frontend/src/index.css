@@ -4,6 +4,7 @@
 @import "./styles/openlayers.css";
 @import "./styles/fonts.css";
 @import "./styles/skeleton.css";
+@import "./styles/mapLegend.css";
 
 @theme {
   --color-background: #f4efe6;
@@ -89,7 +90,6 @@
 
   --opacity-map-selected-fill: 0.28;
   --opacity-map-dev-fill: 0.12;
-  --opacity-map-dev-highlight-fill: 0.5;
 
   --map-tile-filter: saturate(0.2) contrast(0.88) brightness(1.08);
 
@@ -112,6 +112,14 @@
   --text-number-md--line-height: 36px;
   --text-number-md--font-weight: 500;
   --text-number-md--letter-spacing: -0.02em;
+  --text-word-lg: 36px;
+  --text-word-lg--line-height: 48px;
+  --text-word-lg--font-weight: 500;
+  --text-word-lg--letter-spacing: -0.02em;
+  --text-word-md: 26px;
+  --text-word-md--line-height: 36px;
+  --text-word-md--font-weight: 500;
+  --text-word-md--letter-spacing: -0.02em;
   --text-notice-sm: 11px;
   --text-notice-sm--line-height: 15px;
 

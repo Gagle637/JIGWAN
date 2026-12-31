@@ -10,22 +10,23 @@ import { BuildingClickHandler } from '@/features/building/components/BuildingCli
 import { BuildingHighlightLayer } from '@/features/building/components/BuildingHighlightLayer';
 import { BuildingPanel } from '@/features/building/components/BuildingPanel/BuildingPanel';
 import { BuildingSearch } from '@/features/building/components/BuildingSearch/BuildingSearch';
-import { ChangeAreaHighlightLayer } from '@/features/building/components/ChangeAreaHighlightLayer';
 import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLayer';
 import { ChangeCompareController } from '@/features/building/components/ChangeCompareController';
+import { ChangeLegendRow } from '@/features/building/components/ChangeLegendRow';
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { MobileRevealClickedBuilding } from '@/features/building/components/MobileRevealClickedBuilding';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
 import { getMobilePanPadding, mobileTopInsetPx } from '@/features/building/panelLayout';
 import { useInsightQuery } from '@/features/building/queries';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
+import { useChangeLegendPeriods } from '@/features/building/useChangeLegendPeriods';
 import { FavoritesPanel } from '@/features/favorites/components/FavoritesPanel';
 import { MyBuildingsLayer } from '@/features/favorites/components/MyBuildingsLayer';
 import { AnalysisTileLayers } from '@/features/map/components/AnalysisTileLayers';
 import { BackgroundLayer } from '@/features/map/components/BackgroundLayer';
 import { BuildingLayer } from '@/features/map/components/BuildingLayer';
-import { CrimeLegendOverlay } from '@/features/map/components/CrimeLegendOverlay';
 import { LayerControl } from '@/features/map/components/LayerControl/LayerControl';
+import { MapLegendOverlay } from '@/features/map/components/MapLegendOverlay';
 import { MapProvider } from '@/features/map/components/MapProvider';
 import { useLayersQuery } from '@/features/map/queries';
 import { zoomControlCollapsedPanelTopCss } from '@/features/map/zoomControlLayout';
@@ -46,6 +47,7 @@ export function MapPage() {
   const { isError, refetch } = useLayersQuery();
   const { buildingId, radius, select, clear } = useBuildingSelection();
   const { data: insight } = useInsightQuery(buildingId, radius);
+  const hasChangeLegendRow = useChangeLegendPeriods() !== null;
   const { reportId, openReport, closeReport } = useReportSelection();
   const isAuthenticated = useIsAuthenticated();
   const reportCreation = useReportCreation(buildingId, radius, isAuthenticated, openReport);
@@ -198,7 +200,6 @@ export function MapPage() {
       <BuildingHighlightLayer />
       <RadiusLayer />
       <ChangeAreasLayer />
-      <ChangeAreaHighlightLayer />
       <ChangeCompareController />
       <MyBuildingsLayer />
       <BeforeAfterSwipeLayer />
@@ -244,7 +245,10 @@ export function MapPage() {
               </div>
             </>
           )}
-      <CrimeLegendOverlay currentCrimeGrade={insight?.crime?.near_grad ?? null} />
+      <MapLegendOverlay
+        currentCrimeGrade={insight?.crime?.near_grad ?? null}
+        changeLegendSlot={hasChangeLegendRow ? <ChangeLegendRow /> : null}
+      />
       <ReportGenerationTracker onOpen={handleOpenTrackedReport} />
       {isError && (
         <ErrorState

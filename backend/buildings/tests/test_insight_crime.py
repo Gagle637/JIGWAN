@@ -5,7 +5,7 @@ from rest_framework.test import APIClient
 
 from core.models import IndexRun
 from crime.models import CrimeSegment
-from publicdata.models import Trade
+from publicdata.models import School, SchoolZone, SchoolZoneSchool, Trade
 
 from .test_insight_green_change import (
     _make_building,
@@ -131,6 +131,23 @@ def test_status_ready_when_every_section_is_present(tmp_path):
         data_period="2023-07/2024-06",
         geom="MULTIPOLYGON(((127.385 36.351, 127.3852 36.351, 127.3852 36.3512, 127.385 36.3512, 127.385 36.351)))",
     )
+    zone = SchoolZone.objects.create(
+        zone_id="CR5Z",
+        name="테스트통학구역",
+        is_shared=False,
+        geom="MULTIPOLYGON(((127.385 36.351, 127.395 36.351, 127.395 36.361, 127.385 36.361, 127.385 36.351)))",
+        source_date="2026-09-20",
+    )
+    school = School.objects.create(
+        school_id="CR5S",
+        name="테스트초등학교",
+        level=School.Level.ELEMENTARY,
+        is_branch=False,
+        is_active=True,
+        geom="POINT(127.385 36.3545)",
+        source_date="2026-10-01",
+    )
+    SchoolZoneSchool.objects.create(zone=zone, school=school)
 
     client = APIClient()
     response = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500})

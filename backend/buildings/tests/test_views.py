@@ -206,9 +206,10 @@ def test_insight_with_registry_data_fills_spec():
     assert body["change"] is None
     assert body["trades"] is None
     assert body["crime"] is None
+    assert body["education"] is None
     assert body["my"] is None
     missing_fields = {m["field"] for m in body["missing"]}
-    assert missing_fields == {"green", "change", "trades", "crime"}
+    assert missing_fields == {"green", "change", "trades", "crime", "education"}
 
 
 def test_insight_zero_registry_fields_become_null():

@@ -1,5 +1,8 @@
 import copy
 
+import pytest
+from django.core.cache import cache
+
 from crime.radius_stats import HIGH_GRAD_THRESHOLD
 
 from reports import snapshot, validator
@@ -35,6 +38,146 @@ def test_build_report_input_strips_geometry_tiles_my(monkeypatch):
     assert "geometry" in fake_response["building"]
     assert "tiles" in fake_response["change"]
     assert "radius_geometry" in fake_response
+
+
+def test_build_report_input_strips_education_section(monkeypatch):
+    fake_response = {
+        "status": "ready",
+        "building": {"id": 1},
+        "as_of": {"building_source_date": "2026-10-06", "school_zone_date": "2026-09-20"},
+        "education": {
+            "assigned_elementary": {
+                "zone_name": "한밭초통학구역",
+                "is_shared": False,
+                "schools": [
+                    {"school_id": "S1", "name": "한밭초등학교", "is_branch": False, "distance_m": 406.3}
+                ],
+            }
+        },
+        "missing": [],
+    }
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    result = snapshot.build_report_input(object(), 500)
+
+    assert "education" not in result
+    assert "school_zone_date" not in result["as_of"]
+    assert "education" in fake_response  # 원본은 변형되지 않음(deepcopy)
+
+
+def test_build_report_input_restores_ready_when_only_education_missing(monkeypatch):
+    fake_response = {
+        "status": "partial",
+        "building": {"id": 1},
+        "as_of": {"school_zone_date": None},
+        "education": None,
+        "missing": [{"field": "education", "reason": "no_school_data"}],
+    }
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    result = snapshot.build_report_input(object(), 500)
+
+    assert result["status"] == "ready"
+    assert result["missing"] == []
+
+
+def test_build_report_input_keeps_partial_when_other_section_also_missing(monkeypatch):
+    fake_response = {
+        "status": "partial",
+        "building": {"id": 1},
+        "as_of": {"school_zone_date": None},
+        "education": None,
+        "missing": [
+            {"field": "education", "reason": "no_school_data"},
+            {"field": "spec", "reason": "no_registry_data"},
+        ],
+    }
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    result = snapshot.build_report_input(object(), 500)
+
+    assert result["status"] == "partial"
+    assert result["missing"] == [{"field": "spec", "reason": "no_registry_data"}]
+
+
+def test_build_report_input_keeps_pending_even_with_education_missing(monkeypatch):
+    fake_response = {
+        "status": "pending",
+        "building": {"id": 1},
+        "as_of": {"school_zone_date": None},
+        "education": None,
+        "missing": [{"field": "education", "reason": "no_school_data"}],
+    }
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    result = snapshot.build_report_input(object(), 500)
+
+    assert result["status"] == "pending"
+    assert result["missing"] == []
+
+
+def test_build_report_input_does_not_revert_status_when_missing_already_empty(monkeypatch):
+    fake_response = {
+        "status": "partial",
+        "building": {"id": 1},
+        "as_of": {"school_zone_date": None},
+        "education": None,
+        "missing": [],
+    }
+    monkeypatch.setattr(snapshot, "get_insight_cached", lambda building, radius_m: fake_response)
+
+    result = snapshot.build_report_input(object(), 500)
+
+    assert result["status"] == "partial"
+
+
+@pytest.mark.django_db
+def test_build_report_input_identical_across_education_states():
+    """같은 건물에 대해 학교 데이터가 있을 때·구역이 없을 때·적재 전일 때의
+    build_report_input 결과가 똑같아야 한다(리포트 입력은 학교 정보로 안 바뀜).
+    가짜 응답이 아니라 실제 school/school_zone 행으로 확인한다."""
+    from publicdata.models import School, SchoolZone, SchoolZoneSchool
+
+    from buildings.tests.test_insight_green_change import _make_building
+
+    building = _make_building(
+        building_key="RPT1", gis_bldg_id="RPT1", pnu="3011010300101530099"
+    )
+
+    cache.clear()
+    before_load = snapshot.build_report_input(building, 500)
+
+    cache.clear()
+    SchoolZone.objects.create(
+        zone_id="RPTZ_FAR",
+        name="다른곳통학구역",
+        is_shared=False,
+        geom="MULTIPOLYGON(((127.1 36.1, 127.11 36.1, 127.11 36.11, 127.1 36.11, 127.1 36.1)))",
+        source_date="2026-09-20",
+    )
+    no_zone = snapshot.build_report_input(building, 500)
+
+    cache.clear()
+    zone = SchoolZone.objects.create(
+        zone_id="RPTZ",
+        name="테스트통학구역",
+        is_shared=False,
+        geom="MULTIPOLYGON(((127.385 36.351, 127.395 36.351, 127.395 36.361, 127.385 36.361, 127.385 36.351)))",
+        source_date="2026-09-20",
+    )
+    school = School.objects.create(
+        school_id="RPTS",
+        name="테스트초등학교",
+        level=School.Level.ELEMENTARY,
+        is_branch=False,
+        is_active=True,
+        geom="POINT(127.385 36.3545)",
+        source_date="2026-10-01",
+    )
+    SchoolZoneSchool.objects.create(zone=zone, school=school)
+    with_school = snapshot.build_report_input(building, 500)
+
+    assert before_load == no_zone == with_school
 
 
 def test_build_report_input_handles_pending_status_without_change_section(monkeypatch):

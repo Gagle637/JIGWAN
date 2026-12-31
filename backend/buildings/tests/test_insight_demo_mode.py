@@ -18,7 +18,8 @@ def test_demo_mode_returns_fixed_snapshot_for_demo_building(settings):
     response = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500})
     body = response.json()
 
-    assert body["status"] == "ready"
+    # DEMO...001은 education 데이터가 없는 데모 고정값이라 partial이다(F7 4-2).
+    assert body["status"] == "partial"
     assert body["green"]["ratio_pct"] == 23.4
     # 분석 섹션은 고정값이지만, 건물 식별자·geometry는 실제 DB 행을 따른다.
     assert body["building"]["id"] == building.id

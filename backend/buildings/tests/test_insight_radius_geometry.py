@@ -64,7 +64,8 @@ def test_radius_geometry_present_in_demo_mode_and_matches_radius_m(settings):
     response = client.get(f"/api/buildings/{building.id}/insight", {"radius": 1000})
     body = response.json()
 
-    assert body["status"] == "ready"
+    # DEMO...001은 education 데이터가 없는 데모 고정값이라 partial이다(F7 4-2).
+    assert body["status"] == "partial"
     assert body["radius_m"] == 500
     assert body["radius_geometry"]["type"] == "Polygon"
     expected = round_geojson_coordinates(building_radius_buffers(building.id, 500)["buffer_4326"])

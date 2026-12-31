@@ -40,6 +40,7 @@ def chat_completion(
     report_id: int | None = None,
     attempt: int | None = None,
     reasoning_effort: str | None = None,
+    timeout: int | None = None,
 ) -> ChatCompletionResult:
     if not settings.LLM_BASE_URL:
         raise ValueError("LLM_BASE_URL이 설정되지 않았습니다.")
@@ -58,7 +59,7 @@ def chat_completion(
     if reasoning_effort:
         body["reasoning_effort"] = reasoning_effort
     try:
-        response = httpx.post(url, json=body, timeout=settings.LLM_TIMEOUT_SECONDS)
+        response = httpx.post(url, json=body, timeout=timeout if timeout is not None else settings.LLM_TIMEOUT_SECONDS)
     except httpx.TimeoutException as exc:
         raise LLMTimeoutError(f"LLM 타임아웃: {exc}") from exc
     except httpx.HTTPError as exc:

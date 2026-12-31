@@ -51,6 +51,27 @@ def test_build_messages_v4_custom_uses_hae_yo_style():
     assert "평서문" not in system_content
 
 
+def test_build_messages_identical_with_and_without_tools_key():
+    """F10 1단계: tools는 리포트 글에 영향을 주면 안 된다(사용자 지시) — build_messages
+    결과가 tools 유무와 무관하게 완전히 같아야 한다."""
+    without_tools = {"green": {"ratio_pct": 23.4}, "missing": []}
+    with_tools = {
+        **without_tools,
+        "tools": {
+            "selected": ["assigned_elementary_school"],
+            "results": {},
+            "failed": {},
+            "plan_error": None,
+            "elapsed_s": 1.2,
+        },
+    }
+
+    messages_without = build_messages("custom", without_tools, "질문", version="v5")
+    messages_with = build_messages("custom", with_tools, "질문", version="v5")
+
+    assert messages_without == messages_with
+
+
 _V5_INTERP_SNAPSHOT = {
     "green": {"ratio_pct": 23.4, "region_avg_pct": 30.1, "diff_pp_abs": 6.7},
     "interp": {

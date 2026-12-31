@@ -35,8 +35,9 @@ def build_messages(
     # interp 섹션은 모델에게 보여주지 않는다(사용자 지시 2026-12-20 2번) — {"text",
     # "keys"} 모양 그대로 보여주면 모델이 {{interp.X.text}}처럼 그 모양을 베끼거나 문장틀을
     # 그대로 옮겨 적는다. 모델은 <<INTERP_CATALOG>>(이름+설명+글자 수)만 보고, 검증·렌더·
-    # evidence는 지금처럼 input_snapshot 전체(interp 포함)를 그대로 쓴다.
-    model_visible_snapshot = {k: v for k, v in input_snapshot.items() if k != "interp"}
+    # evidence는 지금처럼 input_snapshot 전체(interp 포함)를 그대로 쓴다. tools(F10 1단계
+    # 도구 고르기 결과)도 같은 이유로 숨긴다 — 리포트 글에 반영하는 건 2단계다.
+    model_visible_snapshot = {k: v for k, v in input_snapshot.items() if k not in ("interp", "tools")}
     input_json = json.dumps(model_visible_snapshot, ensure_ascii=False)
     resolved_version = version or (TEMPLATE_VERSION if report_type == "template" else PROMPT_VERSION)
     system_content = _prompt_file(report_type, resolved_version).read_text(encoding="utf-8")

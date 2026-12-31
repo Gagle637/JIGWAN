@@ -182,3 +182,73 @@ def test_generate_report_does_not_overwrite_if_status_changed_during_generation(
     report.refresh_from_db()
     assert report.status == Report.Status.FAILED
     assert report.payload == {"error": "다른 경로에서 실패 처리됨"}
+
+
+def test_generate_report_custom_report_saves_tools_before_run_generation(monkeypatch):
+    report = _make_report(report_type=Report.ReportType.CUSTOM, user_prompt="학교가 궁금해요")
+    tools_result = {
+        "selected": ["assigned_elementary_school"],
+        "results": {"assigned_elementary_school": {"schools": []}},
+        "failed": {},
+        "plan_error": None,
+        "elapsed_s": 1.2,
+    }
+    monkeypatch.setattr(tasks_module, "plan_and_run_tools", lambda r: tools_result)
+    seen_snapshot = {}
+
+    def fake_run_generation(r):
+        seen_snapshot.update(r.input_snapshot)
+        return _READY_PAYLOAD, "gpt-oss-20b"
+
+    monkeypatch.setattr(tasks_module, "run_generation", fake_run_generation)
+
+    tasks_module.generate_report(report.id)
+
+    assert seen_snapshot["tools"] == tools_result
+    report.refresh_from_db()
+    assert report.input_snapshot["tools"] == tools_result
+    assert report.status == Report.Status.READY
+
+
+def test_generate_report_template_report_does_not_call_plan_and_run_tools(monkeypatch):
+    report = _make_report(report_type=Report.ReportType.TEMPLATE)
+    called = False
+
+    def fake_plan_and_run_tools(r):
+        nonlocal called
+        called = True
+        return {}
+
+    monkeypatch.setattr(tasks_module, "plan_and_run_tools", fake_plan_and_run_tools)
+    monkeypatch.setattr(tasks_module, "run_generation", lambda r: (_READY_PAYLOAD, "gpt-oss-20b"))
+
+    tasks_module.generate_report(report.id)
+
+    assert called is False
+    report.refresh_from_db()
+    assert "tools" not in report.input_snapshot
+
+
+def test_generate_report_skips_tools_save_if_report_deleted_before_save(monkeypatch):
+    report = _make_report(report_type=Report.ReportType.CUSTOM, user_prompt="학교가 궁금해요")
+    report_id = report.id
+
+    def fake_plan_and_run_tools(r):
+        Report.objects.filter(id=r.id).delete()
+        return {"selected": [], "results": {}, "failed": {}, "plan_error": None, "elapsed_s": 0.1}
+
+    monkeypatch.setattr(tasks_module, "plan_and_run_tools", fake_plan_and_run_tools)
+
+    run_generation_called = False
+
+    def fake_run_generation(r):
+        nonlocal run_generation_called
+        run_generation_called = True
+        return _READY_PAYLOAD, "gpt-oss-20b"
+
+    monkeypatch.setattr(tasks_module, "run_generation", fake_run_generation)
+
+    tasks_module.generate_report(report_id)  # 예외 없이 끝나야 한다
+
+    assert run_generation_called is False
+    assert not Report.objects.filter(id=report_id).exists()

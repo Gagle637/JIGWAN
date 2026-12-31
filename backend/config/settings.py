@@ -243,6 +243,12 @@ LLM_TIMEOUT_SECONDS = env.int("LLM_TIMEOUT_SECONDS", default=480)
 # (실측 확인: reasoning_effort="low"를 보내면 reasoning이 짧아짐). 기본값 low는 바꾸기 전
 # 동작(프롬프트 문구로 "Reasoning: low"를 지시하던 것)과 같다.
 LLM_REASONING_EFFORT = env("LLM_REASONING_EFFORT", default="low")
+# 함수 고르기는 질문 하나 + 함수 하나뿐인 짧은 프롬프트라 리포트 쓰기(480초)보다는 훨씬
+# 빨리 끝나야 하지만, spec 7-7의 실측 평균 5.8초는 Ollama에 모델이 이미 올라와 있을 때
+# 값이다. keep_alive가 끝나 모델이 내려간 뒤 첫 요청은 모델을 다시 메모리에 올리는 시간이
+# 더해져 훨씬 오래 걸릴 수 있어, 그 콜드스타트를 감안해 120초로 둔다. 넘기면 함수 없이
+# 리포트를 그대로 만든다(재시도 없음).
+LLM_TOOL_PLAN_TIMEOUT_SECONDS = env.int("LLM_TOOL_PLAN_TIMEOUT_SECONDS", default=120)
 TITILER_BASE_URL = env("TITILER_BASE_URL", default="")
 # map_layer.source_params.tile_url·insight.change.tiles에 넣어 브라우저로 보내는 주소.
 # TITILER_BASE_URL(컨테이너 간 통신용, 예: http://titiler:8000)과 달리 브라우저가 실제로

@@ -11,6 +11,7 @@ from reports.generation import MAX_ATTEMPTS, ReportGenerationFailed, run_generat
 from reports.llm_client import ChatCompletionResult
 from reports.prompts import version_for
 from reports.snapshot import build_report_input
+from reports.tool_planning import plan_and_run_tools
 
 REASONING_CHOICES = ("low", "medium", "high")
 PROMPT_VERSION_CHOICES = ("v1", "v2", "v3", "v4", "v5")
@@ -48,6 +49,12 @@ class Command(BaseCommand):
             dest="reasoning_effort",
             help="추론 강도를 고정한다(기본: settings.LLM_REASONING_EFFORT)",
         )
+        parser.add_argument(
+            "--plan-only",
+            action="store_true",
+            dest="plan_only",
+            help="--type custom에서 도구 고르기·실행까지만 하고 리포트는 쓰지 않는다",
+        )
 
     def handle(self, *args, **options):
         building = Building.objects.filter(is_active=True, pk=options["building_id"]).first()
@@ -56,8 +63,11 @@ class Command(BaseCommand):
 
         report_type = options["report_type"]
         prompt = options["prompt"]
+        plan_only = options["plan_only"]
         if report_type == "custom" and not (prompt and prompt.strip()):
             raise CommandError("--type custom은 --prompt가 필요합니다.")
+        if plan_only and report_type != "custom":
+            raise CommandError("--plan-only는 --type custom에서만 씁니다.")
 
         version = options["prompt_version"] or version_for(report_type)
         input_snapshot = build_report_input(building, options["radius_m"], version=version)
@@ -68,6 +78,7 @@ class Command(BaseCommand):
             user_prompt=prompt,
             template_version=None,
             prompt_version=None,
+            building=building,
         )
 
         repeat = options["repeat"]
@@ -78,9 +89,35 @@ class Command(BaseCommand):
         length_truncations = 0
         total_attempts = 0
         durations: list[float] = []
+        tool_selected_counter: Counter = Counter()
+        tool_plan_errors = 0
+        tool_elapsed: list[float] = []
 
         for i in range(repeat):
             self.stdout.write(self.style.MIGRATE_HEADING(f"=== 반복 {i + 1}/{repeat} ==="))
+
+            report_for_attempt = fake_report
+            if report_type == "custom":
+                tools_result = plan_and_run_tools(fake_report)
+                tool_elapsed.append(tools_result["elapsed_s"])
+                if tools_result["plan_error"]:
+                    tool_plan_errors += 1
+                for name in tools_result["selected"]:
+                    tool_selected_counter[name] += 1
+                self.stdout.write(self.style.MIGRATE_HEADING("--- 도구 고르기 ---"))
+                self.stdout.write(json.dumps(tools_result, ensure_ascii=False, indent=2, default=str))
+                if plan_only:
+                    continue
+                report_for_attempt = SimpleNamespace(
+                    id=None,
+                    report_type=report_type,
+                    input_snapshot={**input_snapshot, "tools": tools_result},
+                    user_prompt=prompt,
+                    template_version=None,
+                    prompt_version=None,
+                    building=building,
+                )
+
             last_category: list[str | None] = [None]
 
             def on_attempt(
@@ -118,7 +155,7 @@ class Command(BaseCommand):
             started = time.monotonic()
             try:
                 payload, _model = run_generation(
-                    fake_report,
+                    report_for_attempt,
                     on_attempt=on_attempt,
                     prompt_version=options["prompt_version"],
                     reasoning_effort=options["reasoning_effort"],
@@ -130,6 +167,11 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.SUCCESS("최종 결과:"))
                 self.stdout.write(json.dumps(payload, ensure_ascii=False, indent=2))
             durations.append(time.monotonic() - started)
+
+        if plan_only:
+            if repeat > 1:
+                self._write_tool_summary(repeat, tool_selected_counter, tool_elapsed, tool_plan_errors)
+            return
 
         if repeat > 1:
             self.stdout.write(self.style.MIGRATE_HEADING(f"\n=== 요약(N={repeat}) ==="))
@@ -145,3 +187,17 @@ class Command(BaseCommand):
                 )
             self.stdout.write(f"finish_reason=length 횟수: {length_truncations}/{total_attempts}시도")
             self.stdout.write(f"평균 소요 시간: {sum(durations) / len(durations):.1f}초")
+            if report_type == "custom":
+                self._write_tool_summary(repeat, tool_selected_counter, tool_elapsed, tool_plan_errors)
+
+    def _write_tool_summary(
+        self, repeat: int, tool_selected_counter: Counter, tool_elapsed: list[float], tool_plan_errors: int
+    ) -> None:
+        self.stdout.write(self.style.MIGRATE_HEADING("\n=== 도구 고르기 요약 ==="))
+        if tool_selected_counter:
+            parts = ", ".join(f"{name}={count}" for name, count in tool_selected_counter.items())
+            self.stdout.write(f"선택 횟수: {parts}")
+        else:
+            self.stdout.write("선택 횟수: 없음")
+        self.stdout.write(f"평균 걸린 시간: {sum(tool_elapsed) / len(tool_elapsed):.2f}초")
+        self.stdout.write(f"plan_error 횟수: {tool_plan_errors}/{repeat}")

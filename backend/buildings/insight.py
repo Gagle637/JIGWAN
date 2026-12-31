@@ -15,8 +15,6 @@ from demo.snapshots import apply_demo_overlay, get_demo_snapshot
 from crime.models import CrimeSegment
 from crime.radius_stats import compute_crime_stats
 from publicdata.matching import determine_house_types_for_building
-from publicdata.models import SchoolZone
-from publicdata.schools import find_assigned_elementary_school
 from satellite.radius_stats import catalog_product_ids, compute_change_stats, compute_green_stats
 from satellite.seasons import parse_season
 
@@ -135,32 +133,6 @@ def _build_crime_section(building, radius_m: int) -> tuple[dict | None, dict | N
     return stats, None
 
 
-def _build_education_section(building) -> tuple[dict | None, dict | None, str | None]:
-    """(education, missing_entry, school_zone_date). 배정 학교는 반경과 무관하다(spec 8-8).
-    find_assigned_elementary_school은 "적재 전"과 "어느 구역에도 없음"을 둘 다 None으로
-    돌려주므로, school_zone에 활성 행이 있는지를 먼저 봐서 구분한다."""
-    if not SchoolZone.objects.filter(is_active=True).exists():
-        return None, {"field": "education", "reason": "no_school_data"}, None
-
-    result = find_assigned_elementary_school(building)
-    if result is None:
-        return None, {"field": "education", "reason": "no_school_zone"}, None
-
-    source_date = result["source_date"]
-    school_zone_date = source_date.isoformat() if source_date else None
-    if not result["schools"]:
-        return None, {"field": "education", "reason": "no_linked_school"}, school_zone_date
-
-    education = {
-        "assigned_elementary": {
-            "zone_name": result["zone_name"],
-            "is_shared": result["is_shared"],
-            "schools": result["schools"],
-        }
-    }
-    return education, None, school_zone_date
-
-
 def _crime_data_period() -> str | None:
     return CrimeSegment.objects.values_list("data_period", flat=True).first()
 
@@ -190,18 +162,6 @@ def _latest_trade_sync_finished_at():
 def _latest_safety_sync_finished_at():
     run = (
         IndexRun.objects.filter(job="safety_sync", status=IndexRun.Status.SUCCEEDED)
-        .exclude(finished_at__isnull=True)
-        .order_by("-finished_at")
-        .first()
-    )
-    return run.finished_at if run else None
-
-
-def _latest_school_load_finished_at():
-    # dry-run은 SkipJob으로 SKIPPED가 되므로(school_loading.py) status=SUCCEEDED 필터에서
-    # 저절로 빠진다 — 별도 처리 없이 캐시 키에 안 들어간다.
-    run = (
-        IndexRun.objects.filter(job="load_schools", status=IndexRun.Status.SUCCEEDED)
         .exclude(finished_at__isnull=True)
         .order_by("-finished_at")
         .first()
@@ -249,10 +209,6 @@ def build_insight_response(building, radius_m: int, buffers: dict | None = None)
     if crime_missing:
         missing.append(crime_missing)
 
-    education, education_missing, school_zone_date = _build_education_section(building)
-    if education_missing:
-        missing.append(education_missing)
-
     # spec 6-2: "pending"은 해당 범위의 위성 결과가 카탈로그에 전혀 없을 때만 쓴다.
     # 위성 결과가 있으면, 빠진 섹션이 하나도 없어야 "ready"고 그 외엔 "partial".
     if green is None and change is None:
@@ -283,14 +239,12 @@ def build_insight_response(building, radius_m: int, buffers: dict | None = None)
             "register_synced_at": None,
             "crime_data_period": _crime_data_period(),
             "building_source_date": building.source_date.isoformat(),
-            "school_zone_date": school_zone_date,
         },
         "green": green,
         "change": change,
         "spec": spec,
         "trades": trades,
         "crime": crime,
-        "education": education,
         "my": None,
         "missing": missing,
     }
@@ -302,33 +256,25 @@ def _cache_key_for(
     product_ids: list[int],
     trade_synced_at,
     safety_synced_at,
-    school_load_finished_at,
 ) -> str:
     ids_part = ",".join(str(pid) for pid in sorted(product_ids))
     trade_part = trade_synced_at.isoformat() if trade_synced_at else "none"
     safety_part = safety_synced_at.isoformat() if safety_synced_at else "none"
-    school_part = school_load_finished_at.isoformat() if school_load_finished_at else "none"
-    # v5: education(배정 초등학교) 추가 — v4 캐시와 섞이지 않게 버전을 올린다.
-    return (
-        f"insight:v5:{building_id}:{radius_m}:{ids_part}:{trade_part}:{safety_part}:"
-        f"{school_part}"
-    )
+    # v4: building.dong_name 추가 — v3 캐시와 섞이지 않게 버전을 올린다.
+    return f"insight:v4:{building_id}:{radius_m}:{ids_part}:{trade_part}:{safety_part}"
 
 
 def get_insight_cached(building, radius_m: int) -> dict:
     """캐시 가능한 섹션만(my 제외). 가벼운 카탈로그 조회(rasterio 없음)로 키를 먼저 만들고,
     캐시 미스일 때만 무거운 계산(build_insight_response)을 한다(결정 사항 7, 닭-달걀 회피).
     crime_segment는 연 1회(safety_sync)만 통째로 바뀌므로, 그 완료 시각도 키에 넣어
-    매년 수집이 끝나면 캐시가 자동으로 무효화되게 한다. load_schools가 새로 성공하면도
-    같은 식으로 무효화된다(dry-run은 skipped라 안 바뀜)."""
+    매년 수집이 끝나면 캐시가 자동으로 무효화되게 한다."""
     buffers = building_radius_buffers(building.id, radius_m)
     product_ids = catalog_product_ids(building, radius_m, buffers=buffers)
     trade_synced_at = _latest_trade_sync_finished_at()
     safety_synced_at = _latest_safety_sync_finished_at()
-    school_load_finished_at = _latest_school_load_finished_at()
     cache_key = _cache_key_for(
-        building.id, radius_m, product_ids, trade_synced_at, safety_synced_at,
-        school_load_finished_at,
+        building.id, radius_m, product_ids, trade_synced_at, safety_synced_at
     )
 
     cached = cache.get(cache_key)

@@ -29,20 +29,6 @@ def _strip_sensitive_sections(snapshot: dict) -> dict:
         snapshot["building"].pop("geometry", None)
     if snapshot.get("change"):
         snapshot["change"].pop("tiles", None)
-
-    snapshot.pop("education", None)
-    if snapshot.get("as_of"):
-        snapshot["as_of"].pop("school_zone_date", None)
-    missing = snapshot.get("missing")
-    if missing is not None:
-        remaining = [m for m in missing if m.get("field") != "education"]
-        snapshot["missing"] = remaining
-        if (
-            snapshot.get("status") == "partial"
-            and not remaining
-            and len(remaining) < len(missing)
-        ):
-            snapshot["status"] = "ready"
     return snapshot
 
 

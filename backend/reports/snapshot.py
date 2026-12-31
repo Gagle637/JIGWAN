@@ -426,24 +426,6 @@ def _strip_sensitive_sections(snapshot: dict) -> dict:
         snapshot["building"].pop("dong_name", None)
     if snapshot.get("change"):
         snapshot["change"].pop("tiles", None)
-
-    snapshot.pop("education", None)
-    if snapshot.get("as_of"):
-        snapshot["as_of"].pop("school_zone_date", None)
-    missing = snapshot.get("missing")
-    if missing is not None:
-        remaining = [m for m in missing if m.get("field") != "education"]
-        snapshot["missing"] = remaining
-        # education 하나만 빠져서 partial이 됐던 거라면(진짜로 뭔가 빠졌을 때만) ready로
-        # 되돌린다 — 원래부터 missing이 비어 있던 partial(있을 수 없지만 방어적으로)까지
-        # 건드리지 않으려고 len 비교로 "실제로 education을 뺐는지"를 확인한다. pending은
-        # 이 조건에 안 걸려 그대로 남는다.
-        if (
-            snapshot.get("status") == "partial"
-            and not remaining
-            and len(remaining) < len(missing)
-        ):
-            snapshot["status"] = "ready"
     return snapshot
 
 

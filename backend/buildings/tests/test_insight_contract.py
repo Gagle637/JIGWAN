@@ -90,34 +90,6 @@ _CRIME_SCHEMA = {
     },
 }
 
-_EDUCATION_SCHEMA = {
-    "type": ["object", "null"],
-    "required": ["assigned_elementary"],
-    "properties": {
-        "assigned_elementary": {
-            "type": "object",
-            "required": ["zone_name", "is_shared", "schools"],
-            "properties": {
-                "zone_name": {"type": "string"},
-                "is_shared": {"type": "boolean"},
-                "schools": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "required": ["school_id", "name", "is_branch", "distance_m"],
-                        "properties": {
-                            "school_id": {"type": "string"},
-                            "name": {"type": "string"},
-                            "is_branch": {"type": "boolean"},
-                            "distance_m": {"type": "number"},
-                        },
-                    },
-                },
-            },
-        },
-    },
-}
-
 INSIGHT_RESPONSE_SCHEMA = {
     "type": "object",
     "required": [
@@ -131,7 +103,6 @@ INSIGHT_RESPONSE_SCHEMA = {
         "spec",
         "trades",
         "crime",
-        "education",
         "my",
         "missing",
     ],
@@ -155,7 +126,6 @@ INSIGHT_RESPONSE_SCHEMA = {
                 "register_synced_at",
                 "crime_data_period",
                 "building_source_date",
-                "school_zone_date",
             ],
         },
         "green": _GREEN_SCHEMA,
@@ -163,7 +133,6 @@ INSIGHT_RESPONSE_SCHEMA = {
         "spec": {"type": ["object", "null"]},
         "trades": {"type": ["object", "null"]},
         "crime": _CRIME_SCHEMA,
-        "education": _EDUCATION_SCHEMA,
         "my": {"type": ["object", "null"]},
         "missing": {"type": "array", "items": _MISSING_ENTRY_SCHEMA},
     },
@@ -204,7 +173,7 @@ def test_ready_response_matches_contract(tmp_path):
     from django.core.cache import cache
 
     from crime.models import CrimeSegment
-    from publicdata.models import School, SchoolZone, SchoolZoneSchool, Trade
+    from publicdata.models import Trade
 
     from .test_insight_green_change import (
         _make_green_product,
@@ -240,24 +209,6 @@ def test_ready_response_matches_contract(tmp_path):
         data_period="2023-07/2024-06",
         geom="MULTIPOLYGON(((127.385 36.351, 127.3852 36.351, 127.3852 36.3512, 127.385 36.3512, 127.385 36.351)))",
     )
-    zone = SchoolZone.objects.create(
-        zone_id="CTB3Z",
-        name="테스트통학구역",
-        is_shared=False,
-        education_office="테스트교육지원청",
-        geom="MULTIPOLYGON(((127.385 36.351, 127.395 36.351, 127.395 36.361, 127.385 36.361, 127.385 36.351)))",
-        source_date="2026-09-20",
-    )
-    school = School.objects.create(
-        school_id="CTB3S",
-        name="테스트초등학교",
-        level=School.Level.ELEMENTARY,
-        is_branch=False,
-        is_active=True,
-        geom="POINT(127.385 36.3545)",
-        source_date="2026-10-01",
-    )
-    SchoolZoneSchool.objects.create(zone=zone, school=school)
 
     client = APIClient()
     response = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500})

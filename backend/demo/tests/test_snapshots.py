@@ -47,8 +47,7 @@ def test_get_demo_snapshot_returns_entry_for_known_pnu():
     snapshot = get_demo_snapshot("DEMO000000000000001")
 
     assert snapshot is not None
-    # education 데이터가 없는 데모 고정값이라 partial이다(F7 4-2).
-    assert snapshot["insight"]["status"] == "partial"
+    assert snapshot["insight"]["status"] == "ready"
 
 
 def test_apply_demo_overlay_uses_real_building_identity():

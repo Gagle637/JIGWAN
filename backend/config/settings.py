@@ -153,7 +153,7 @@ REST_FRAMEWORK = {
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "지관(JIGWAN) API",
-    "DESCRIPTION": "대전 건물 단위 입지 분석 서비스 API (docs/spec.md 6장 참고)",
+    "DESCRIPTION": "전국 건물 단위 입지 분석 서비스 API(지금은 대전에서 시범 운영) (docs/spec.md 6장 참고)",
     "VERSION": "1.0.0",
     # 뷰 자체(buildings/views.py 등)에 스키마 데코레이터가 아직 없어, 지금은 DRF가 추론한
     # 기본 스키마만 보인다 — 필요하면 나중에 @extend_schema로 설명·예시를 덧붙인다.

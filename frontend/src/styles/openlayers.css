@@ -1,15 +1,15 @@
 .ol-attribution {
-  right: auto;
-  left: var(--spacing-panel-inset);
-  bottom: var(--spacing-panel-inset);
+  left: auto;
+  right: var(--spacing-map-control-inset);
+  bottom: var(--spacing-map-control-inset);
   border: 0;
-  text-align: left;
+  text-align: right;
 }
 
 .ol-attribution.ol-uncollapsible {
-  right: auto;
-  left: var(--spacing-panel-inset);
-  bottom: var(--spacing-panel-inset);
+  left: auto;
+  right: var(--spacing-map-control-inset);
+  bottom: var(--spacing-map-control-inset);
   border-radius: 0;
 }
 
@@ -28,7 +28,7 @@
   font: 400 var(--text-notice-sm) / var(--text-notice-sm--line-height) var(--font-sans);
   color: var(--color-foreground-muted);
   text-shadow: var(--text-shadow-halo);
-  text-align: left;
+  text-align: right;
 }
 
 .basemap-tile-layer {
@@ -91,7 +91,13 @@
   .ol-attribution,
   .ol-attribution.ol-uncollapsible {
     left: 0.5em;
+    right: auto;
     bottom: calc(0.5em + var(--m-sheet-offset, 0px));
+    text-align: left;
+  }
+
+  .ol-attribution ul {
+    text-align: left;
   }
 
   .ol-attribution li:not(:last-child) {

@@ -3,6 +3,7 @@ import { cn } from '@/lib/cn';
 import { useIsMobile } from '@/lib/useIsMobile';
 import type { MapLayer } from '@/types/layer';
 
+import { LayerAttributionList } from './LayerAttributionList';
 import { LayerRow } from './LayerRow';
 
 function selectAnalysisLayers(layers: MapLayer[]) {
@@ -36,6 +37,7 @@ export function LayerPanelList() {
           </ul>
         </div>
       ))}
+      <LayerAttributionList />
     </div>
   );
 }

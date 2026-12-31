@@ -4,11 +4,7 @@ import type { ReactNode } from 'react';
 import { FloatPanel } from '@/components/ui/FloatPanel';
 import { Legend } from '@/components/ui/Legend';
 import { layerSlugs } from '@/features/map/layerSlugs';
-import {
-  desktopAttributionBottomOffset,
-  legendBottomGapPx,
-  mobileAttributionBottomOffset,
-} from '@/features/map/mobileOverlayOffset';
+import { legendBottomGapPx, mobileAttributionBottomOffset } from '@/features/map/mobileOverlayOffset';
 import { useLayersQuery } from '@/features/map/queries';
 import { cn } from '@/lib/cn';
 import { useIsMobile } from '@/lib/useIsMobile';
@@ -17,10 +13,6 @@ import type { MapLayer } from '@/types/layer';
 
 const mobileLegendStyle = {
   bottom: `calc(${mobileAttributionBottomOffset} + ${legendBottomGapPx}px)`,
-};
-
-const desktopLegendStyle = {
-  bottom: `calc(${desktopAttributionBottomOffset} + ${legendBottomGapPx}px)`,
 };
 
 interface MapLegendOverlayProps {
@@ -73,12 +65,12 @@ export function MapLegendOverlay({ currentCrimeGrade, changeLegendSlot }: MapLeg
         'absolute z-10 grid w-auto grid-cols-[auto_auto] items-center gap-x-3',
         isMobile
           ? 'left-m-inset px-2 text-caption motion-safe:transition-[bottom] motion-safe:duration-[240ms] motion-safe:ease-out'
-          : 'left-4 px-3 text-label',
+          : 'bottom-panel-inset left-4 px-3 text-label',
         isSingleRow
           ? (isMobile ? 'h-[26px] py-0' : 'h-map-control py-0')
           : (isMobile ? 'gap-y-0.5 py-1' : 'gap-y-0.5 py-1.5'),
       )}
-      style={isMobile ? mobileLegendStyle : desktopLegendStyle}
+      style={isMobile ? mobileLegendStyle : undefined}
     >
       {showChangeRow && changeLegendSlot}
       {showCrimeRow && crimeLayer?.legend && (

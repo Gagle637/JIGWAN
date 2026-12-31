@@ -7,6 +7,7 @@ from datetime import date, timedelta
 import httpx
 from django.conf import settings
 from django.db import connection, transaction
+from django.db.models import Count
 
 from core.areas import get_sgg_codes
 
@@ -133,6 +134,7 @@ def persist_batch(normalized_rows: list[dict]) -> dict:
                         build_year=row.get("build_year"),
                         is_canceled=row.get("is_canceled", False),
                         canceled_at=row.get("canceled_at"),
+                        contract_type=row.get("contract_type"),
                         match_failure_reason=failure_reason,
                         raw_bjd_name=row.get("bjd_name"),
                         raw_jibun=row.get("jibun_raw"),
@@ -185,6 +187,116 @@ def sync_trades_for_months(months: list[str], sido_code: str) -> dict:
             )
         overall[deal_ymd] = month_stats
     return overall
+
+
+def _deal_ymd_to_deal_ym(deal_ymd: str) -> str:
+    return f"{deal_ymd[:4]}-{deal_ymd[4:]}"
+
+
+def _dry_run_cell_stats(deal_ym: str, sgg_codes: list[str], normalized_rows: list[dict]) -> dict:
+    """(sgg_code, house_type, deal_type)별로 저장된 건수·새로 받을 건수·contract_type 분포를
+    비교한다. persist_batch가 이 키 단위(구 포함)로 지우고 다시 넣으므로, 경고도 이 단위로
+    판단해야 한다(다른 구의 건수에 묻히지 않도록)."""
+    stored_counts = {
+        (row["sgg_code"], row["house_type"], row["deal_type"]): row["n"]
+        for row in (
+            Trade.objects.filter(deal_ym=deal_ym, sgg_code__in=sgg_codes)
+            .values("sgg_code", "house_type", "deal_type")
+            .annotate(n=Count("id"))
+        )
+    }
+
+    groups = defaultdict(list)
+    for row in normalized_rows:
+        if row.get("deal_ym") != deal_ym:
+            continue
+        groups[(row["sgg_code"], row["house_type"], row["deal_type"])].append(row)
+
+    result = {}
+    for key in set(stored_counts) | set(groups):
+        rows = groups.get(key, [])
+        new_count = len(rows)
+        stored_count = stored_counts.get(key, 0)
+        contract_type_counts = {"new": 0, "renewal": 0, "blank": 0}
+        for row in rows:
+            contract_type = row.get("contract_type")
+            if contract_type == Trade.ContractType.NEW:
+                contract_type_counts["new"] += 1
+            elif contract_type == Trade.ContractType.RENEWAL:
+                contract_type_counts["renewal"] += 1
+            else:
+                contract_type_counts["blank"] += 1
+        result[key] = {
+            "stored": stored_count,
+            "new_count": new_count,
+            "contract_type": contract_type_counts,
+            # 0건 포함 — stored>0이면 new_count=0은 항상 stored/2 미만이라 이미 걸린다.
+            "warning": stored_count > 0 and new_count < stored_count / 2,
+        }
+    return result
+
+
+def dry_run_trades_for_months(months: list[str], sido_code: str) -> dict:
+    """월별로 API는 그대로 호출하되 persist_batch(저장)는 부르지 않는다 — index_run 기록도,
+    Trade 쓰기도 전혀 일어나지 않는다. 반환: {deal_ymd: {(sgg_code,house_type,deal_type): stat}}."""
+    service_key = settings.DATA_GO_KR_API_KEY
+    if not service_key:
+        raise ValueError("DATA_GO_KR_API_KEY가 설정되지 않았습니다.")
+
+    sgg_codes = get_sgg_codes(sido_code)
+    cell_stats_by_month = {}
+    for deal_ymd in months:
+        normalized_rows = asyncio.run(collect_month(sgg_codes, deal_ymd, service_key))
+        deal_ym = _deal_ymd_to_deal_ym(deal_ymd)
+        cell_stats_by_month[deal_ymd] = _dry_run_cell_stats(deal_ym, sgg_codes, normalized_rows)
+    return cell_stats_by_month
+
+
+def aggregate_dry_run_by_type(cell_stats: dict) -> dict:
+    """한 달치 {(sgg_code,house_type,deal_type): stat}을 구를 합쳐 (house_type,deal_type)별로
+    보여주기 좋게 더한다(평소 출력용 — 경고는 구 단위 원본에서 따로 뽑는다)."""
+    totals = defaultdict(
+        lambda: {"stored": 0, "new_count": 0, "contract_type": {"new": 0, "renewal": 0, "blank": 0}}
+    )
+    for (_, house_type, deal_type), stat in cell_stats.items():
+        total = totals[(house_type, deal_type)]
+        total["stored"] += stat["stored"]
+        total["new_count"] += stat["new_count"]
+        for key in ("new", "renewal", "blank"):
+            total["contract_type"][key] += stat["contract_type"][key]
+    return dict(totals)
+
+
+def dry_run_warnings(cell_stats_by_month: dict) -> list[dict]:
+    """구·유형별로 저장 대비 절반 미만(0건 포함)인 묶음 목록."""
+    warnings = []
+    for deal_ymd, cell_stats in cell_stats_by_month.items():
+        for (sgg_code, house_type, deal_type), stat in cell_stats.items():
+            if not stat["warning"]:
+                continue
+            warnings.append(
+                {
+                    "deal_ymd": deal_ymd,
+                    "sgg_code": sgg_code,
+                    "house_type": house_type,
+                    "deal_type": deal_type,
+                    "stored": stat["stored"],
+                    "new_count": stat["new_count"],
+                }
+            )
+    return warnings
+
+
+def dry_run_rent_contract_type_totals(cell_stats_by_month: dict) -> dict:
+    """모든 월·구를 합친 전월세 contract_type 전체 합계(신규/갱신/빈칸)."""
+    totals = {"new": 0, "renewal": 0, "blank": 0}
+    for cell_stats in cell_stats_by_month.values():
+        for (_, _house_type, deal_type), stat in cell_stats.items():
+            if deal_type != Trade.DealType.RENT:
+                continue
+            for key in totals:
+                totals[key] += stat["contract_type"][key]
+    return totals
 
 
 def current_and_previous_month() -> list[str]:

@@ -41,6 +41,20 @@ def _deal_ym(raw: dict) -> str | None:
     return f"{year:04d}-{month:02d}"
 
 
+_CONTRACT_TYPE_BY_TEXT = {
+    "신규": Trade.ContractType.NEW,
+    "갱신": Trade.ContractType.RENEWAL,
+}
+
+
+def _contract_type(raw: dict) -> str | None:
+    """빈칸이거나 모르는 값은 추측하지 않고 null로 둔다(spec 8-7 contractType)."""
+    text = _clean(raw.get("contracttype"))
+    if text is None:
+        return None
+    return _CONTRACT_TYPE_BY_TEXT.get(text)
+
+
 def _parse_cancel(raw: dict) -> tuple[bool, "datetime.date | None"]:
     """해제여부 'O' -> is_canceled=True. 해제사유발생일 'YY.MM.DD' -> date(spec 8-7)."""
     is_canceled = _clean(raw.get("cdealtype")) == "O"
@@ -74,6 +88,7 @@ def _base(raw: dict, house_type: str, deal_type: str) -> dict:
         "floor": _to_int(raw.get("floor")),
         "build_year": _to_int(raw.get("buildyear")),
         "pnu_hint": None,
+        "contract_type": None,
     }
 
 
@@ -109,6 +124,7 @@ def normalize_apt_rent(raw: dict) -> dict:
         area_m2=_to_float(raw.get("excluusear")),
         deposit=_to_amount(raw.get("deposit")),
         monthly_rent=_to_amount(raw.get("monthlyrent")),
+        contract_type=_contract_type(raw),
     )
     return item
 
@@ -134,6 +150,7 @@ def normalize_offi_rent(raw: dict) -> dict:
         area_m2=_to_float(raw.get("excluusear")),
         deposit=_to_amount(raw.get("deposit")),
         monthly_rent=_to_amount(raw.get("monthlyrent")),
+        contract_type=_contract_type(raw),
     )
     return item
 
@@ -159,6 +176,7 @@ def normalize_rh_rent(raw: dict) -> dict:
         area_m2=_to_float(raw.get("excluusear")),
         deposit=_to_amount(raw.get("deposit")),
         monthly_rent=_to_amount(raw.get("monthlyrent")),
+        contract_type=_contract_type(raw),
     )
     return item
 
@@ -186,6 +204,7 @@ def normalize_sh_rent(raw: dict) -> dict:
         deposit=_to_amount(raw.get("deposit")),
         monthly_rent=_to_amount(raw.get("monthlyrent")),
         floor=None,
+        contract_type=_contract_type(raw),
     )
     return item
 

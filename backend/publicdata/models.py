@@ -15,6 +15,10 @@ class Trade(models.Model):
         SALE = "sale", "매매"
         RENT = "rent", "전월세"
 
+    class ContractType(models.TextChoices):
+        NEW = "new", "신규"
+        RENEWAL = "renewal", "갱신"
+
     sgg_code = models.CharField(max_length=5)
     pnu = models.CharField(max_length=19, null=True, blank=True, db_index=True)
     house_type = models.CharField(max_length=20, choices=HouseType.choices)
@@ -25,6 +29,10 @@ class Trade(models.Model):
     price = models.IntegerField(null=True, blank=True)  # 매매, 만원
     deposit = models.IntegerField(null=True, blank=True)  # 전월세 보증금, 만원
     monthly_rent = models.IntegerField(null=True, blank=True)  # 전월세 월세, 만원
+    # 매매는 항상 null. 원본 contractType이 빈칸이거나 모르는 값이어도 null(추측하지 않음).
+    contract_type = models.CharField(
+        max_length=10, choices=ContractType.choices, null=True, blank=True
+    )
 
     # 매칭·모니터링용(plan.md 8-2 기본 목록에 없던 추가 컬럼, 4단계 플랜에서 확정)
     apt_seq = models.CharField(max_length=20, null=True, blank=True, db_index=True)

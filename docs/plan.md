@@ -59,7 +59,7 @@ MVP는 사용자 기능 여섯 가지(F1–F6)와 이를 받치는 위성 분석
 | 분석 모듈 | 데이터(해상도) | 단계 | 입지 분석에서의 쓰임 / 판단 근거 |
 | --- | --- | --- | --- |
 | NDVI 녹지 시계열 | Sentinel-2 (10m) | MVP | 주거 쾌적성 핵심 지표 |
-| NDBI 개발 변화 감지 | Sentinel-2 (20m) | MVP | 호재·공사 소음 징후 |
+| 개발 변화 감지(밝기·NDVI·흙빛) | Sentinel-2 (10m) | MVP | 호재·공사 소음 징후 |
 | 지역 뉴스 키워드 연동 | 네이버 검색 API(뉴스) | 추가개발(보류) | 개발 변화의 맥락 보강, 리포트 입력에 뉴스 제목 추가 |
 | 불투수면 비율 | Sentinel-2 (10–20m) | 2단계 | 도시화 수준, 녹지율과 쌍으로 표시 |
 | 도로·교통 인프라 공정 | Sentinel-2 + 노선 벡터 | 2단계 | 인근 신규 도로·역세권 호재 추적 |
@@ -167,7 +167,7 @@ MVP는 사용자 기능 여섯 가지(F1–F6)와 이를 받치는 위성 분석
 | --- | --- | --- | --- |
 | 위성 수집 | 5일마다 | STAC로 신규 L2A 장면 검색, 장면 구름양 70% 이하(설정값)만 대전 범위로 잘라 COG 저장 | `satellite_scene`, 장면 COG |
 | 계절 합성 | 분기 1회(계절 종료 후) | SCL 마스킹 → 계절 중앙값 → NDVI·NDBI·녹지 마스크·트루컬러 | 결과 COG + 카탈로그 등록 |
-| 변화 분석 | 합성 직후 | 같은 계절 1·2·3년 전 대비 ΔNDBI·ΔNDVI → 변화 마스크와 변화 폴리곤 | 변화 COG + `change_area` + 카탈로그 등록 |
+| 변화 분석 | 합성 직후 | 여름에만. 1·2·3년 전 여름과 밝기·NDVI·흙빛 비교 → 변화 마스크와 변화 폴리곤 | 변화 COG + `change_area` + 카탈로그 등록 |
 | 지역 기준선 | 합성 직후 | 구·시 단위 평균 녹지율 | `region_stat` |
 | 공공데이터 동기화 | 실거래 일 1회, 범죄주의구간 연 1회 | 실거래·범죄주의구간 API 호출, 지번 → PNU 매칭 | `trade`, `crime_segment` |
 
@@ -198,13 +198,13 @@ MVP는 사용자 기능 여섯 가지(F1–F6)와 이를 받치는 위성 분석
 ### 5-4. 주변 개발 변화 감지 (F3)
 
 ```latex
-\mathrm{NDBI} = \frac{B11_{SWIR} - B8_{NIR}}{B11_{SWIR} + B8_{NIR}}
+\text{밝기} = \frac{B04 + B03 + B02}{3}, \quad \text{흙빛} = \frac{B04 - B02}{B04 + B02}
 ```
 
-- **배치**: 최신 계절과 1·2·3년 전 **같은 계절** 합성을 비교해 ΔNDBI가 상승하고 ΔNDVI가 하락한 픽셀을 ‘개발 후보’로 두고, 0.1ha(약 10픽셀) 미만을 지운 뒤 대전 전역의 변화 폴리곤을 `change_area`에 저장한다.
+- **배치**: 가장 최근 여름과 1·2·3년 전 **같은 계절** 합성을 비교해, 밝기·NDVI·흙빛으로 헐린 땅과 채워진 땅을 찾는다. 3,000㎡ 미만을 지운 뒤 대전 전역의 변화 폴리곤을 `change_area`에 저장한다.
 - **조회**: 반경과 겹치는 변화 폴리곤을 검색해 면적·건물까지 거리·변화 시기를 집계한다. Before/After는 두 시점의 트루컬러 합성 COG를 타일로 보여준다.
 
-산출물: 변화 구역 GeoJSON, 반경 내 총 변화 면적(㎡), 가장 큰 변화 구역 3곳, Before/After 타일 경로.
+산출물: 변화 구역 GeoJSON, 기간별 변화 면적과 반경 대비 비율, 최근 1년 판정(활발·보통·적음), Before/After 타일 경로.
 
 ### 5-5. 건물 스펙·시세 (F4)
 
@@ -302,7 +302,7 @@ GIS건물통합정보에 붙은 건축물대장 속성에서 용도, 대지면�
 | `building` | id, building\_key(고정 키), gis\_bldg\_id, pnu, bjd\_code, bjd\_name, jibun, name, dong\_name, use\_code, use\_name, structure, building\_area\_m2, total\_floor\_area\_m2, land\_area\_m2, approval\_date, height\_m, bcr\_pct, far\_pct, is\_violation, floors\_above, floors\_below, source\_date, is\_active, geom(Polygon, 4326) | 건물 적재(새 파일을 받을 때 수동) |
 | `satellite_scene` | id, scene\_id, region\_code, sensed\_at, mgrs\_tile, cloud\_pct, processing\_baseline, band\_offsets, boa\_quantification\_value, valid\_ratio, status(listed·ready·excluded·failed·superseded), cog\_path, scl\_cog\_path, error, collected\_at, 유일(scene\_id, region\_code) | 위성 수집 |
 | `raster_product` | id, region\_code, product\_type(ndvi·ndbi·green\_mask·truecolor·change\_mask), year, season, period\_start, period\_end, compare\_period(변화만), bbox(Polygon, 4326), crs, resolution\_m, cog\_path, algo\_version, scene\_ids, valid\_ratio, is\_published, composited\_at | 계절 합성·변화 분석 |
-| `change_area` | id, product\_id, period, area\_m2, delta\_ndbi, delta\_ndvi, geom(Polygon, 4326) | 변화 분석 |
+| `change_area` | id, product\_id, period, kind(cleared·filled), area\_m2, delta\_ndvi, delta\_brightness, soil\_tone\_median, geom(MultiPolygon, 4326) | 변화 분석 |
 | `region_stat` | region\_code(→ region), product\_id, green\_ratio | 지역 기준선 |
 | `parcel_register` | MVP 제외(테이블 없음). 세대수·총괄표제부가 필요해지면 세움터 파일로 추가(2단계) | 공공데이터 동기화 |
 | `trade` | id, sgg\_code, pnu, house\_type, deal\_type, deal\_ym, deal\_day, area\_m2, price, deposit, monthly\_rent, apt\_seq, building\_name, floor, build\_year, is\_canceled, canceled\_at, match\_failure\_reason, raw\_bjd\_name, raw\_jibun, geom(Point, 4326: 매칭된 필지의 건물 중심점) | 공공데이터 동기화 |
@@ -339,7 +339,7 @@ MVP 다음은 2차 확장(3-3)을 아래 순서로 진행한다. 단계마다 �
 | 2. MVP 점검과 README | 빈 상태·오류 점검표, 문구, 접근성 | 점검표 전부 확인 |
 | 3. 도구 호출 실험 | 질문 → 함수 계획 JSON을 질문 10개로 측정 | 20b가 올바른 함수를 고르는 비율 확인(2026-12-31 완료: 추론 강도 medium으로 29/30, 기술 명세 7-7) |
 | 4. 함수 고르기(F10) | 학교·통학구역 적재, 질문 → 함수 선택 → 결과 저장(2026-12-31 완료). 리포트 글에는 아직 나오지 않는다 | 학교 질문에만 학교 함수를 고름(30번 중 27번) |
-| 5. 위성 변화 계산 고치기 | 빠진 2026년 여름 비교, 같은 땅을 여러 번 세는 것, 잘린 모양, 잠깐 달라졌다 돌아온 땅을 고친다. ‘맨땅이 됐는가, 맨땅이던 곳이 채워졌는가’로 찾고 두 가지를 나눠 저장한다. 화면에는 변화가 많은 편인지 결론 하나로 보여주고, 누르면 그 자리의 전후 사진으로 간다 | 도마·변동3구역, 용문동, 탄방동은 잡히고 관평동 1280 옆 8,002㎡는 안 잡힘 |
+| 5. 위성 변화 계산 고치기 | 빠진 2026년 여름 비교, 같은 땅을 여러 번 세는 것, 잘린 모양, 잠깐 달라졌다 돌아온 땅을 고친다. ‘맨땅이 됐는가, 맨땅이던 곳이 채워졌는가’로 찾고 두 가지를 나눠 저장한다. 패널에는 활발·보통·적음과 기간별 비율만 보여주고, 구역과 전후 사진은 지도 위에서 본다(2026-12-31 완료, 기술 명세 3-5·10-6) | 도마·변동3구역, 용문동, 탄방동은 잡히고 관평동 1280 옆 8,002㎡는 안 잡힘 |
 | 6. 새 답 모양과 질문 화면 | 질문형 리포트를 3-4의 순서로 다시 쓴다. 학교, 같은 단지의 평형별 가격, 전세가율, 위반건축물, 대전 아파트와의 비교를 재료에 더한다. 질문을 적고, 기다리고, 답과 근거를 읽는 화면을 만든다. **지인에게 보여줄 첫 버전이다** | 3-4의 시험 질문에 지어낸 사실 없이 답함 |
 | 7. 가게 데이터(F8) | 인허가 데이터 수집(좌표계 변환 테스트). 있는 가게와 함께 열고 닫은 기록도 쓴다. 함수로만 연결하고 패널 카드는 만들지 않는다 | 업종·상호 질문에 개수·거리로, 상권 질문에 개업·폐업으로 답함 |
 | 8. 웹 검색(F10) | Ollama 웹 검색, 출처 URL 검증기. 우리 데이터와 섞지 않고 출처를 달아 따로 보여준다 | 출처 없는 웹 문장 0건 |
@@ -362,7 +362,7 @@ MVP 다음은 2차 확장(3-3)을 아래 순서로 진행한다. 단계마다 �
 | 조회 시 계산 지연 | 수치 표시가 느려짐 | COG 로컬 저장·반경 창 읽기, 결과 캐시, P2에서 응답 시간 측정 |
 | 배치 실패의 연쇄 | 하위 단계 결과 누락 | `index_run` 기록, 실패 단계부터 재시작, 이전 결과 유지(실패 알림은 아직 없어 관리자 화면과 areas status로 확인) |
 | 결과 최신성 | 사용자가 지난 계절 결과를 현재로 오해 | 지표마다 위성 촬영 기간·데이터 기준일 표기 |
-| 10–20m 해상도의 한계 | 작은 공원·가로수, 소규모 공사 미탐지 | 최소 탐지 면적(0.1ha) 명시, ‘대규모 변화 감지’로 표현 범위 제한 |
+| 10–20m 해상도의 한계 | 작은 공원·가로수, 소규모 공사 미탐지 | 최소 탐지 면적(3,000㎡) 명시, ‘대규모 변화 감지’로 표현 범위 제한 |
 | 변화 감지가 ‘호재’를 보장하지 않음 | 사용자 오해 | ‘개발 징후’로 표현하고 무엇이 들어서는지는 말하지 않는다. 변화가 적은 곳은 이미 갖춰진 동네일 수도, 오래 그대로인 동네일 수도 있어 가게·거래 데이터와 함께 봐야 한다(9장 7·9단계) |
 | 실거래가 지번 ↔ 건물 매칭 실패 | 해당 건물 거래 누락 | 법정동+지번 → PNU 변환, 아파트 전월세는 단지 일련번호(aptSeq)로 연결, 실패 건은 사유와 함께 남겨 유형별 매칭률 모니터링(단지명 유사도 매칭은 미구현) |
 | 공공 API 호출 한도·장애 | 동기화 누락 | 야간 배치로 분산 호출, 실패 건 재시도 큐 |

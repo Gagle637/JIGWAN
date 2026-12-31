@@ -7,7 +7,7 @@ import { getBuildingPanelWidthPx } from '@/features/building/panelLayout';
 import { useBeforeAfterReferenceRegion } from '@/features/building/useBeforeAfterReferenceRegion';
 import { useBuildingSelection } from '@/features/building/useBuildingSelection';
 import { XyzLayer } from '@/features/map/layers/XyzLayer';
-import { selectionZIndexBase } from '@/features/map/layers/zIndex';
+import { beforeAfterCompareZIndexBase } from '@/features/map/layers/zIndex';
 import { layerSlugs } from '@/features/map/layerSlugs';
 import { useMapInstance } from '@/features/map/mapContext';
 import { useLayersQuery } from '@/features/map/queries';
@@ -96,7 +96,7 @@ export function BeforeAfterSwipeLayer() {
         return new XyzLayer({
           url: tile.tile_url,
           attributions: tile.attribution ?? undefined,
-          zIndex: selectionZIndexBase + 4,
+          zIndex: beforeAfterCompareZIndexBase + 1,
           sourceMaxZoom,
           slug: `before_after_after_${region.region_code}`,
         });
@@ -115,7 +115,7 @@ export function BeforeAfterSwipeLayer() {
           new XyzLayer({
             url: beforeTile.tile_url,
             attributions: beforeTile.attribution ?? undefined,
-            zIndex: selectionZIndexBase + 3,
+            zIndex: beforeAfterCompareZIndexBase,
             sourceMaxZoom,
             slug: `before_after_before_${region.region_code}`,
           }),

@@ -426,6 +426,9 @@ def _strip_sensitive_sections(snapshot: dict) -> dict:
         snapshot["building"].pop("dong_name", None)
     if snapshot.get("change"):
         snapshot["change"].pop("tiles", None)
+        snapshot["change"].pop("periods", None)
+        snapshot["change"].pop("activity_level", None)
+        snapshot["change"].pop("compare_year", None)
     return snapshot
 
 

@@ -13,4 +13,5 @@ export const mapTokens = {
   // 60% 투명과 비교해 가장 잘 구분돼 선택함(design/plans/D-3.md 참고).
   selectedFillOpacity: 0.28,
   devZoneFillOpacity: 0.12,
+  devZoneHighlightFillOpacity: 0.5,
 } as const;

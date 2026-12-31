@@ -57,3 +57,22 @@ export const changeAreaStyle = [
     fill: devZoneHatchPattern ? new Fill({ color: devZoneHatchPattern }) : undefined,
   }),
 ];
+
+export const changeAreaCompareStyle = [
+  new Style({ stroke: new Stroke({ color: mapTokens.radiusHalo, width: 4 }) }),
+  new Style({ stroke: new Stroke({ color: mapTokens.devZone, width: 2 }) }),
+];
+
+export const buildingHighlightCompareStyle = [
+  new Style({ stroke: new Stroke({ color: mapTokens.radiusHalo, width: 6 }) }),
+  new Style({ stroke: new Stroke({ color: mapTokens.selected, width: 2.5 }) }),
+];
+
+export const changeAreaSelectedStyle = new Style({
+  stroke: new Stroke({ color: mapTokens.devZone, width: 3 }),
+});
+
+export const changeAreaHoverStyle = new Style({
+  stroke: new Stroke({ color: mapTokens.devZone, width: 3 }),
+  fill: new Fill({ color: withAlpha(mapTokens.devZone, mapTokens.devZoneHighlightFillOpacity) }),
+});

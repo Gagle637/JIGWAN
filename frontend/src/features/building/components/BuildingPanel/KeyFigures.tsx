@@ -2,7 +2,7 @@ import { formatSignedPercentPoint } from '@/features/building/format';
 import { getSectionMessage } from '@/features/building/missingReasonText';
 import { cn } from '@/lib/cn';
 import { formatPeriodEndMeta } from '@/lib/formatDate';
-import type { Insight } from '@/types/insight';
+import type { ChangeActivityLevel, Insight } from '@/types/insight';
 
 interface KeyFiguresProps {
   insight: Insight;
@@ -16,7 +16,14 @@ interface Figure {
   note: string;
   dateMeta: string | null;
   emptyTitle: string | null;
+  wordValue?: boolean;
 }
+
+const activityLevelLabels: Record<ChangeActivityLevel, string> = {
+  active: '활발',
+  normal: '보통',
+  little: '적음',
+};
 
 function greenFigure(insight: Insight): Figure {
   const sectionMessage = getSectionMessage(insight.status, 'green', insight.missing);
@@ -54,15 +61,15 @@ function changeFigure(insight: Insight): Figure {
     };
   }
   const { change } = insight;
+  const latestPeriod = change.periods[0];
   return {
     label: '개발 징후',
-    value: String(change.area_count),
-    unit: '건',
-    note: change.nearest_distance_m !== null
-      ? `${change.nearest_distance_m.toLocaleString('ko-KR')}m 거리`
-      : '변화 없음',
+    value: activityLevelLabels[change.activity_level],
+    unit: null,
+    note: `${latestPeriod.from_year}–${latestPeriod.to_year}`,
     dateMeta: formatPeriodEndMeta(insight.as_of.satellite_period),
     emptyTitle: null,
+    wordValue: true,
   };
 }
 
@@ -104,12 +111,14 @@ function FigureCell({ figure, size }: { figure: Figure; size: 'lg' | 'md' }) {
         ? (
             <span
               className={cn(
-                'flex items-baseline gap-[3px] tabular-nums text-foreground',
-                size === 'lg' ? 'text-number-xl' : 'text-number-md',
+                'flex h-full items-end gap-[3px] text-foreground',
+                figure.wordValue
+                  ? (size === 'lg' ? 'text-title-md' : 'text-title-sm')
+                  : cn('tabular-nums', size === 'lg' ? 'text-number-xl' : 'text-number-md'),
               )}
             >
               {figure.value}
-              <span className="text-label font-medium text-foreground-muted">{figure.unit}</span>
+              {figure.unit && <span className="text-label font-medium text-foreground-muted">{figure.unit}</span>}
             </span>
           )
         : (

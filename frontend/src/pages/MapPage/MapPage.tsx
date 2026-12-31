@@ -10,7 +10,9 @@ import { BuildingClickHandler } from '@/features/building/components/BuildingCli
 import { BuildingHighlightLayer } from '@/features/building/components/BuildingHighlightLayer';
 import { BuildingPanel } from '@/features/building/components/BuildingPanel/BuildingPanel';
 import { BuildingSearch } from '@/features/building/components/BuildingSearch/BuildingSearch';
+import { ChangeAreaHighlightLayer } from '@/features/building/components/ChangeAreaHighlightLayer';
 import { ChangeAreasLayer } from '@/features/building/components/ChangeAreasLayer';
+import { ChangeCompareController } from '@/features/building/components/ChangeCompareController';
 import { MapPanOnSelection } from '@/features/building/components/MapPanOnSelection';
 import { MobileRevealClickedBuilding } from '@/features/building/components/MobileRevealClickedBuilding';
 import { RadiusLayer } from '@/features/building/components/RadiusLayer';
@@ -196,6 +198,8 @@ export function MapPage() {
       <BuildingHighlightLayer />
       <RadiusLayer />
       <ChangeAreasLayer />
+      <ChangeAreaHighlightLayer />
+      <ChangeCompareController />
       <MyBuildingsLayer />
       <BeforeAfterSwipeLayer />
       <BeforeAfterSwipeControl />

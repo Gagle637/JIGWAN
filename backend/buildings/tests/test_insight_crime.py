@@ -9,6 +9,7 @@ from publicdata.models import Trade
 
 from .test_insight_green_change import (
     _make_building,
+    _make_change_v2_product,
     _make_green_product,
     _make_truecolor_product,
     _write_all_green_covering_building,
@@ -125,6 +126,7 @@ def test_status_ready_when_every_section_is_present(tmp_path):
     _write_all_green_covering_building(tmp_path / "green.tif")
     _make_green_product(tmp_path, "green")
     _make_truecolor_product(tmp_path, "cur", 2026, "summer")
+    _make_change_v2_product(tmp_path, "chg_v2")
     CrimeSegment.objects.create(
         objt_id="SEG3",
         grad=5,

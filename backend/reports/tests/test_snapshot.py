@@ -17,6 +17,9 @@ def test_build_report_input_strips_geometry_tiles_my(monkeypatch):
         "change": {
             "total_area_m2": 10.0,
             "tiles": {"after": "...", "before": {}, "default_compare": None},
+            "periods": [{"period": "1y", "areas": []}],
+            "activity_level": "little",
+            "compare_year": 2026,
         },
         "my": {"is_favorite": True},
         "green": {"ratio_pct": 1.0},
@@ -30,10 +33,14 @@ def test_build_report_input_strips_geometry_tiles_my(monkeypatch):
     assert "geometry" not in result["building"]
     assert "dong_name" not in result["building"]
     assert "tiles" not in result["change"]
+    assert "periods" not in result["change"]
+    assert "activity_level" not in result["change"]
+    assert "compare_year" not in result["change"]
     assert result["green"] == {"ratio_pct": 1.0}
     # 원본은 변형되지 않아야 한다(deepcopy)
     assert "geometry" in fake_response["building"]
     assert "tiles" in fake_response["change"]
+    assert "periods" in fake_response["change"]
     assert "radius_geometry" in fake_response
 
 

@@ -115,10 +115,11 @@ def _build_green_section(building, radius_m: int) -> tuple[dict | None, dict | N
 
 
 def _build_change_section(building, radius_m: int) -> tuple[dict | None, dict | None]:
-    """(change, missing_entry). None이면 truecolor·change_mask가 전혀 없다(spec 3-2·5-4)."""
-    stats = compute_change_stats(building, radius_m)
+    """(change, missing_entry). None이면 truecolor·change_mask v2가 전혀 없거나(spec
+    3-2·5-4), change_v2 결과만 아직 이 지역에 없다(이 경우 변화 0으로 보여주지 않는다)."""
+    stats, reason = compute_change_stats(building, radius_m)
     if stats is None:
-        return None, {"field": "change", "reason": "no_satellite_data"}
+        return None, {"field": "change", "reason": reason}
     stats = dict(stats)
     stats.pop("product_ids", None)
     return stats, None
@@ -260,8 +261,9 @@ def _cache_key_for(
     ids_part = ",".join(str(pid) for pid in sorted(product_ids))
     trade_part = trade_synced_at.isoformat() if trade_synced_at else "none"
     safety_part = safety_synced_at.isoformat() if safety_synced_at else "none"
-    # v4: building.dong_name 추가 — v3 캐시와 섞이지 않게 버전을 올린다.
-    return f"insight:v4:{building_id}:{radius_m}:{ids_part}:{trade_part}:{safety_part}"
+    # v6: change.periods 추가, activity_level이 기준선 대신 비율로 계산되어 기준선을
+    # 더 이상 읽지 않는다.
+    return f"insight:v6:{building_id}:{radius_m}:{ids_part}:{trade_part}:{safety_part}"
 
 
 def get_insight_cached(building, radius_m: int) -> dict:
@@ -273,9 +275,7 @@ def get_insight_cached(building, radius_m: int) -> dict:
     product_ids = catalog_product_ids(building, radius_m, buffers=buffers)
     trade_synced_at = _latest_trade_sync_finished_at()
     safety_synced_at = _latest_safety_sync_finished_at()
-    cache_key = _cache_key_for(
-        building.id, radius_m, product_ids, trade_synced_at, safety_synced_at
-    )
+    cache_key = _cache_key_for(building.id, radius_m, product_ids, trade_synced_at, safety_synced_at)
 
     cached = cache.get(cache_key)
     if cached is not None:

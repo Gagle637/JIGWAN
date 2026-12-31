@@ -41,14 +41,53 @@ _GREEN_SCHEMA = {
     },
 }
 
+_CHANGE_PERIOD_AREA_SCHEMA = {
+    "type": "object",
+    "required": ["id", "area_m2", "distance_m", "geometry"],
+    "properties": {
+        "id": {"type": "integer"},
+        "area_m2": {"type": "number"},
+        "distance_m": {"type": "number"},
+        "geometry": {"type": "object"},
+    },
+}
+
+_CHANGE_PERIOD_SCHEMA = {
+    "type": "object",
+    "required": [
+        "period", "from_year", "to_year", "total_area_m2", "area_ratio_pct", "area_count",
+        "areas",
+    ],
+    "properties": {
+        "period": {"enum": ["1y", "2y", "3y"]},
+        "from_year": {"type": "integer"},
+        "to_year": {"type": "integer"},
+        "total_area_m2": {"type": "number"},
+        "area_ratio_pct": {"type": "number"},
+        "area_count": {"type": "integer"},
+        "areas": {"type": "array", "items": _CHANGE_PERIOD_AREA_SCHEMA},
+    },
+}
+
 _CHANGE_SCHEMA = {
     "type": ["object", "null"],
-    "required": ["total_area_m2", "area_count", "areas", "nearest_distance_m", "nearest_area_m2", "tiles"],
+    "required": [
+        "total_area_m2", "area_count", "areas", "nearest_distance_m", "nearest_area_m2",
+        "periods", "activity_level", "compare_year", "tiles",
+    ],
     "properties": {
         "total_area_m2": {"type": "number"},
         "area_count": {"type": "integer"},
         "nearest_distance_m": {"type": ["number", "null"]},
         "nearest_area_m2": {"type": ["number", "null"]},
+        "periods": {
+            "type": "array",
+            "minItems": 3,
+            "maxItems": 3,
+            "items": _CHANGE_PERIOD_SCHEMA,
+        },
+        "activity_level": {"enum": ["active", "normal", "little"]},
+        "compare_year": {"type": "integer"},
         "areas": {
             "type": "array",
             "maxItems": 3,
@@ -176,6 +215,7 @@ def test_ready_response_matches_contract(tmp_path):
     from publicdata.models import Trade
 
     from .test_insight_green_change import (
+        _make_change_v2_product,
         _make_green_product,
         _make_truecolor_product,
         _write_all_green_covering_building,
@@ -203,6 +243,7 @@ def test_ready_response_matches_contract(tmp_path):
     _write_all_green_covering_building(tmp_path / "green.tif")
     _make_green_product(tmp_path, "green")
     _make_truecolor_product(tmp_path, "cur", 2026, "summer")
+    _make_change_v2_product(tmp_path, "chg_v2")
     CrimeSegment.objects.create(
         objt_id="CTB3SEG",
         grad=5,

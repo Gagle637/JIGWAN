@@ -11,6 +11,7 @@ from rest_framework.test import APIClient
 
 import buildings.insight as insight_module
 from buildings.models import Building
+from satellite.change_detection import CHANGE_ALGO_VERSION
 from satellite.composite import ALGO_VERSION
 from satellite.models import RasterProduct
 
@@ -107,6 +108,25 @@ def _make_truecolor_product(tmp_path, name, year, season, **overrides):
     return RasterProduct.objects.create(**defaults)
 
 
+def _make_change_v2_product(tmp_path, name, year=2026, season="summer", region_code="30", **overrides):
+    defaults = dict(
+        product_type=RasterProduct.ProductType.CHANGE_MASK,
+        year=year,
+        season=season,
+        period_start=f"{year}-06-01",
+        period_end=f"{year}-08-31",
+        compare_period=None,
+        region_code=region_code,
+        bbox=Polygon.from_bbox(_BBOX),
+        cog_path=str(tmp_path / f"{name}.tif"),
+        algo_version=CHANGE_ALGO_VERSION,
+        scene_ids=[],
+        is_published=True,
+    )
+    defaults.update(overrides)
+    return RasterProduct.objects.create(**defaults)
+
+
 def test_status_pending_when_no_satellite_data_at_all():
     building = _make_building()
     client = APIClient()
@@ -146,6 +166,7 @@ def test_change_tiles_before_only_has_published_periods(tmp_path):
     building = _make_building()
     _make_truecolor_product(tmp_path, "cur", 2026, "summer")
     _make_truecolor_product(tmp_path, "y1", 2025, "summer")
+    _make_change_v2_product(tmp_path, "chg_v2")
 
     client = APIClient()
     response = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500})
@@ -155,7 +176,29 @@ def test_change_tiles_before_only_has_published_periods(tmp_path):
     assert body["change"]["tiles"]["after"] is not None
     assert set(body["change"]["tiles"]["before"].keys()) == {"1y"}
     assert body["change"]["tiles"]["default_compare"] == "1y"
+    assert body["change"]["compare_year"] == 2026
+    assert body["change"]["activity_level"] == "little"  # 변화 0, 기준선 없이도 바로 나옴
     assert "product_ids" not in body["change"]
+    assert "kind" not in body["change"]
+
+
+def test_change_is_null_with_reason_when_no_change_v2_data(tmp_path):
+    """truecolor는 있어도 이 지역에 게시된 change_v2 결과가 없으면 변화 0을 보여주지 않고
+    change 전체를 null로, missing에 사유를 넣는다."""
+    cache.clear()
+    building = _make_building()
+    _write_all_green_covering_building(tmp_path / "green.tif")
+    _make_green_product(tmp_path, "green")
+    _make_truecolor_product(tmp_path, "cur", 2026, "summer")
+
+    client = APIClient()
+    response = client.get(f"/api/buildings/{building.id}/insight", {"radius": 500})
+    body = response.json()
+
+    assert body["status"] == "partial"
+    assert body["change"] is None
+    reasons = {m["field"]: m["reason"] for m in body["missing"]}
+    assert reasons["change"] == "no_change_v2_data"
 
 
 def test_insight_cache_hit_avoids_recompute(tmp_path, monkeypatch):
@@ -188,6 +231,16 @@ def test_insight_cache_hit_avoids_recompute(tmp_path, monkeypatch):
     assert calls["green"] == 1  # 두 번째 요청은 캐시 히트라 다시 계산하지 않는다
     assert calls["change"] == 1
     assert first.json()["green"] == second.json()["green"]
+
+
+def test_cache_key_is_v6_and_changes_with_product_ids():
+    from buildings.insight import _cache_key_for
+
+    key_a = _cache_key_for(1, 500, [10, 20], None, None)
+    key_b = _cache_key_for(1, 500, [10, 30], None, None)
+
+    assert key_a.startswith("insight:v6:")
+    assert key_a != key_b
 
 
 def test_my_section_is_always_fresh_never_cached(monkeypatch):

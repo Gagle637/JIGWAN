@@ -89,6 +89,7 @@
 
   --opacity-map-selected-fill: 0.28;
   --opacity-map-dev-fill: 0.12;
+  --opacity-map-dev-highlight-fill: 0.5;
 
   --map-tile-filter: saturate(0.2) contrast(0.88) brightness(1.08);
 

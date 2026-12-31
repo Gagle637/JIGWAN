@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
@@ -79,7 +80,7 @@ export function Menu({ open, anchor, items, onClose, placement = 'bottom', itemM
 
   if (!open || !anchor) return null;
 
-  return (
+  return createPortal(
     <div
       ref={menuRef}
       role="menu"
@@ -92,7 +93,7 @@ export function Menu({ open, anchor, items, onClose, placement = 'bottom', itemM
           type="button"
           role="menuitem"
           className={cn(
-            'flex w-full items-center gap-2 px-3 py-1.5 text-left text-label focus:outline-none',
+            'flex w-full items-center gap-2 whitespace-nowrap px-3 py-1.5 text-left text-label focus:outline-none',
             item.variant === 'danger' ? 'text-danger hover:bg-danger-soft focus:bg-danger-soft' : 'text-foreground hover:bg-surface-muted focus:bg-surface-muted',
           )}
           style={itemMinHeightPx ? { minHeight: itemMinHeightPx } : undefined}
@@ -107,6 +108,7 @@ export function Menu({ open, anchor, items, onClose, placement = 'bottom', itemM
           {item.label}
         </button>
       ))}
-    </div>
+    </div>,
+    document.body,
   );
 }

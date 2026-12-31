@@ -1,4 +1,4 @@
-import type { Polygon } from 'geojson';
+import type { MultiPolygon, Polygon } from 'geojson';
 
 import type { Mark } from './favorite';
 
@@ -56,12 +56,31 @@ export interface InsightGreen {
 
 export type ChangeComparePeriod = '1y' | '2y' | '3y';
 
+export type ChangeActivityLevel = 'active' | 'normal' | 'little';
+
 export interface InsightChangeArea {
   id: number;
   area_m2: number;
   distance_m: number;
   period: ChangeComparePeriod;
-  geometry: Polygon;
+  geometry: Polygon | MultiPolygon;
+}
+
+export interface InsightChangePeriodArea {
+  id: number;
+  area_m2: number;
+  distance_m: number;
+  geometry: Polygon | MultiPolygon;
+}
+
+export interface InsightChangePeriod {
+  period: ChangeComparePeriod;
+  from_year: number;
+  to_year: number;
+  total_area_m2: number;
+  area_ratio_pct: number;
+  area_count: number;
+  areas: InsightChangePeriodArea[];
 }
 
 export interface InsightChangeTiles {
@@ -76,6 +95,9 @@ export interface InsightChange {
   areas: InsightChangeArea[];
   nearest_distance_m: number | null;
   nearest_area_m2: number | null;
+  periods: InsightChangePeriod[];
+  activity_level: ChangeActivityLevel;
+  compare_year: number;
   tiles: InsightChangeTiles;
 }
 

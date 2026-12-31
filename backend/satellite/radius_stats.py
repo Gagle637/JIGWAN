@@ -12,6 +12,7 @@ from rasterio.features import geometry_mask
 from buildings.radius_sql import building_radius_buffers
 from layers.tile_params import TRUECOLOR_TILE_PARAMS, build_titiler_url
 
+from .change_detection import CHANGE_ALGO_VERSION
 from .composite import ALGO_VERSION
 from .index_scaling import MASK_NODATA
 from .models import RasterProduct, RegionStat
@@ -22,7 +23,11 @@ MIN_VALID_RATIO_FOR_RATIO = 0.5  # spec 5-3: 유효 픽셀<50%면 insufficient_d
 MAX_SERIES_LENGTH = 13  # spec 5-2: 최신 계절 + 최근 3년 13개 계절
 COMPARE_PERIODS = ["1y", "2y", "3y"]
 COMPARE_YEAR_OFFSETS = (1, 2, 3)  # COMPARE_PERIODS와 같은 순서 — insight·map_layer 공용 기준
+_PERIOD_TO_OFFSET = dict(zip(COMPARE_PERIODS, COMPARE_YEAR_OFFSETS))
 _SEASON_ORDER = {"spring": 0, "summer": 1, "fall": 2, "winter": 3}
+CHANGE_LITTLE_AREA_RATIO_PCT = 1.0  # 최근 1년 변화가 반경의 이 비율(%) 미만이면 activity_level="little"
+CHANGE_ACTIVE_AREA_RATIO_PCT = 5.0  # 이 비율(%) 이상이면 "active"
+CHANGE_AREA_MERGE_DISTANCE_M = 1  # 같은 기간 안에서 이 거리(m) 이내로 맞닿은 구역은 하나로 합친다
 
 # GEOS 3.9.0(PostGIS 3.4.3이 쓰는 버전)의 OverlayNG가 한 지오메트리가 다른 지오메트리에
 # 완전히 포함되는(경계를 안 건너는) 경우 ST_Intersection을 빈 지오메트리로 돌리는 버그가 있다
@@ -47,6 +52,32 @@ WHERE ca.product_id = ANY(%(product_ids)s)
   AND ST_Intersects(ca.geom, ST_SetSRID(ST_GeomFromGeoJSON(%(buffer)s), 4326))
 """
 
+_BUFFER_AREA_SQL = "SELECT ST_Area(ST_SetSRID(ST_GeomFromGeoJSON(%(buffer)s), 4326)::geography)"
+
+_CHANGE_AREA_ADJACENCY_SQL = """
+SELECT a.id, b.id
+FROM change_area a
+JOIN change_area b ON a.period = b.period AND a.id < b.id
+WHERE a.id = ANY(%(ids)s) AND b.id = ANY(%(ids)s)
+  AND ST_DWithin(a.geom::geography, b.geom::geography, %(merge_distance_m)s)
+"""
+
+
+def _sido_code(building) -> str:
+    return (building.bjd_code or "")[:2]
+
+
+def _latest_change_v2_product(sido_code: str) -> RasterProduct | None:
+    """그 지역 change_v2의 가장 최근 여름 결과 한 벌. 다른 해의 v2·v1과 섞지 않는다."""
+    return (
+        RasterProduct.objects.filter(
+            region_code=sido_code, product_type="change_mask", season="summer",
+            algo_version=CHANGE_ALGO_VERSION, is_published=True,
+        )
+        .order_by("-year")
+        .first()
+    )
+
 
 def catalog_product_ids(building, radius_m: int, buffers: dict | None = None) -> list[int]:
     """캐시 키 계산용 가벼운 조회 — rasterio를 건드리지 않고 카탈로그 id만 모은다
@@ -56,8 +87,11 @@ def catalog_product_ids(building, radius_m: int, buffers: dict | None = None) ->
     if buffers is None:
         buffers = building_radius_buffers(building.id, radius_m)
     ids = set()
-    for product_type in ("green_mask", "truecolor", "change_mask"):
+    for product_type in ("green_mask", "truecolor"):
         ids.update(p.id for p in _search_catalog(product_type, buffers["buffer_4326"]))
+    change_product = _latest_change_v2_product(_sido_code(building))
+    if change_product is not None:
+        ids.add(change_product.id)
     return sorted(ids)
 
 
@@ -254,20 +288,86 @@ def _change_areas_in_radius(building_id: int, buffer_4326_geojson: dict, product
         return [dict(zip(columns, row)) for row in cur.fetchall()]
 
 
-def compute_change_stats(building, radius_m: int) -> dict | None:
-    """spec 3-2·5-4. None이면 truecolor·change_mask 둘 다 카탈로그에 없다는 뜻(= pending)."""
+def _change_area_adjacency_edges(ids: list[int], merge_distance_m: float) -> list[tuple[int, int]]:
+    if len(ids) < 2:
+        return []
+    with connection.cursor() as cur:
+        cur.execute(_CHANGE_AREA_ADJACENCY_SQL, {"ids": ids, "merge_distance_m": merge_distance_m})
+        return [(row[0], row[1]) for row in cur.fetchall()]
+
+
+def _merge_adjacent_rows(rows: list[dict], merge_distance_m: float) -> dict[str, list[dict]]:
+    """period별로 merge_distance_m 이내로 맞닿은 ChangeArea를 하나로 합친다(Union-Find).
+    반환은 {period: [{id, area_m2, distance_m, geometry}, ...]}(면적 desc, 빈 period도 포함)."""
+    by_period: dict[str, list[dict]] = {period: [] for period in COMPARE_PERIODS}
+    for row in rows:
+        by_period.setdefault(row["period"], []).append(row)
+
+    parent = {row["id"]: row["id"] for row in rows}
+
+    def find(x: int) -> int:
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+
+    for id_a, id_b in _change_area_adjacency_edges([row["id"] for row in rows], merge_distance_m):
+        root_a, root_b = find(id_a), find(id_b)
+        if root_a != root_b:
+            parent[root_a] = root_b
+
+    result: dict[str, list[dict]] = {}
+    for period, period_rows in by_period.items():
+        groups: dict[int, list[dict]] = {}
+        for row in period_rows:
+            groups.setdefault(find(row["id"]), []).append(row)
+
+        merged = []
+        for members in groups.values():
+            largest = max(members, key=lambda r: r["area_within_radius_m2"] or 0.0)
+            coordinates = []
+            for member in members:
+                coordinates.extend(json.loads(member["geometry"])["coordinates"])
+            merged.append(
+                {
+                    "id": largest["id"],
+                    "area_m2": sum(member["area_within_radius_m2"] or 0.0 for member in members),
+                    "distance_m": min(member["distance_m"] for member in members),
+                    "geometry": {"type": "MultiPolygon", "coordinates": coordinates},
+                }
+            )
+        merged.sort(key=lambda area: area["area_m2"], reverse=True)
+        result[period] = merged
+
+    return result
+
+
+def _activity_level(ratio_pct_raw: float) -> str:
+    if ratio_pct_raw < CHANGE_LITTLE_AREA_RATIO_PCT:
+        return "little"
+    if ratio_pct_raw >= CHANGE_ACTIVE_AREA_RATIO_PCT:
+        return "active"
+    return "normal"
+
+
+def compute_change_stats(building, radius_m: int) -> tuple[dict | None, str | None]:
+    """(change, missing_reason). change가 None이 아니면 missing_reason도 None이다.
+    "no_satellite_data": truecolor·change_v2 둘 다 카탈로그에 없음(= pending 신호).
+    "no_change_v2_data": truecolor는 있지만 이 지역에 게시된 change_v2 결과가 아직 없음 —
+    이 경우 변화 0으로 보여주지 않고 change 전체를 null로 둔다."""
     buffers = building_radius_buffers(building.id, radius_m)
 
     truecolor_products = _search_catalog("truecolor", buffers["buffer_4326"])
-    change_products = _search_catalog("change_mask", buffers["buffer_4326"])
+    change_product = _latest_change_v2_product(_sido_code(building))
 
-    if not truecolor_products and not change_products:
-        return None
+    if not truecolor_products and change_product is None:
+        return None, "no_satellite_data"
+    if change_product is None:
+        return None, "no_change_v2_data"
 
     tiles = _build_tiles(truecolor_products)
 
-    change_product_ids = [p.id for p in change_products]
-    rows = _change_areas_in_radius(building.id, buffers["buffer_4326"], change_product_ids)
+    rows = _change_areas_in_radius(building.id, buffers["buffer_4326"], [change_product.id])
 
     total_area_m2 = sum(row["area_within_radius_m2"] or 0.0 for row in rows)
     top_rows = sorted(rows, key=lambda r: r["area_within_radius_m2"] or 0.0, reverse=True)[:3]
@@ -288,13 +388,50 @@ def compute_change_stats(building, radius_m: int) -> dict | None:
     # 새 DB 쿼리가 아니라 이미 받아 둔 rows를 한 번 더 훑을 뿐이다.
     nearest_row = min(rows, key=lambda r: r["distance_m"]) if rows else None
 
-    product_ids = [p.id for p in truecolor_products] + change_product_ids
+    with connection.cursor() as cur:
+        cur.execute(_BUFFER_AREA_SQL, {"buffer": json.dumps(buffers["buffer_4326"])})
+        buffer_area_m2 = float(cur.fetchone()[0])
+
+    merged_by_period = _merge_adjacent_rows(rows, CHANGE_AREA_MERGE_DISTANCE_M)
+    periods = []
+    activity_level_1y_ratio_raw = 0.0
+    for period in COMPARE_PERIODS:
+        merged_groups = merged_by_period[period]
+        period_total_raw = sum(group["area_m2"] for group in merged_groups)
+        from_year = change_product.year - _PERIOD_TO_OFFSET[period]
+        ratio_raw = (period_total_raw / buffer_area_m2 * 100) if buffer_area_m2 > 0 else 0.0
+        if period == "1y":
+            activity_level_1y_ratio_raw = ratio_raw
+        periods.append(
+            {
+                "period": period,
+                "from_year": from_year,
+                "to_year": from_year + 1,
+                "total_area_m2": round(period_total_raw, 1),
+                "area_ratio_pct": round(ratio_raw, 1),
+                "area_count": len(merged_groups),
+                "areas": [
+                    {
+                        "id": group["id"],
+                        "area_m2": round(group["area_m2"], 1),
+                        "distance_m": round(group["distance_m"], 1),
+                        "geometry": group["geometry"],
+                    }
+                    for group in merged_groups
+                ],
+            }
+        )
+
+    product_ids = [p.id for p in truecolor_products] + [change_product.id]
     return {
         "total_area_m2": round(total_area_m2, 1),
         "area_count": len(rows),
         "areas": areas,
         "nearest_distance_m": round(nearest_row["distance_m"], 1) if nearest_row else None,
         "nearest_area_m2": round(nearest_row["area_within_radius_m2"], 1) if nearest_row else None,
+        "periods": periods,
+        "activity_level": _activity_level(activity_level_1y_ratio_raw),
+        "compare_year": change_product.year,
         "tiles": tiles,
         "product_ids": product_ids,
-    }
+    }, None

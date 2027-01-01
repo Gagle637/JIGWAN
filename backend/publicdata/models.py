@@ -21,8 +21,8 @@ class Trade(models.Model):
 
     sgg_code = models.CharField(max_length=5)
     pnu = models.CharField(max_length=19, null=True, blank=True, db_index=True)
-    house_type = models.CharField(max_length=20, choices=HouseType.choices)
-    deal_type = models.CharField(max_length=10, choices=DealType.choices)
+    house_type = models.CharField("집 종류", max_length=20, choices=HouseType.choices)
+    deal_type = models.CharField("거래 종류", max_length=10, choices=DealType.choices)
     deal_ym = models.CharField(max_length=7)  # "YYYY-MM"
     deal_day = models.SmallIntegerField(null=True, blank=True)
     area_m2 = models.FloatField(null=True, blank=True)
@@ -31,7 +31,7 @@ class Trade(models.Model):
     monthly_rent = models.IntegerField(null=True, blank=True)  # 전월세 월세, 만원
     # 매매는 항상 null. 원본 contractType이 빈칸이거나 모르는 값이어도 null(추측하지 않음).
     contract_type = models.CharField(
-        max_length=10, choices=ContractType.choices, null=True, blank=True
+        "계약 종류", max_length=10, choices=ContractType.choices, null=True, blank=True
     )
 
     # 매칭·모니터링용(plan.md 8-2 기본 목록에 없던 추가 컬럼, 4단계 플랜에서 확정)
@@ -49,6 +49,7 @@ class Trade(models.Model):
 
     class Meta:
         db_table = "trade"
+        verbose_name = verbose_name_plural = "실거래"
         indexes = [
             models.Index(fields=["pnu", "deal_ym"], name="trade_pnu_deal_ym_idx"),
             models.Index(
@@ -72,7 +73,7 @@ class School(models.Model):
 
     school_id = models.CharField(max_length=20, primary_key=True)
     name = models.CharField(max_length=100)
-    level = models.CharField(max_length=10, choices=Level.choices)
+    level = models.CharField("학교급", max_length=10, choices=Level.choices)
     establishment = models.CharField(max_length=20, null=True, blank=True)
     is_branch = models.BooleanField(default=False)
     status = models.CharField(max_length=20, null=True, blank=True)
@@ -83,6 +84,7 @@ class School(models.Model):
 
     class Meta:
         db_table = "school"
+        verbose_name = verbose_name_plural = "학교"
 
     def __str__(self):
         return f"{self.school_id} {self.name}"
@@ -103,6 +105,7 @@ class SchoolZone(models.Model):
 
     class Meta:
         db_table = "school_zone"
+        verbose_name = verbose_name_plural = "통학구역"
 
     def __str__(self):
         return f"{self.zone_id} {self.name}"
@@ -129,6 +132,7 @@ class SchoolZoneSchool(models.Model):
 
     class Meta:
         db_table = "school_zone_school"
+        verbose_name = verbose_name_plural = "통학구역과 학교 연결"
         constraints = [
             models.UniqueConstraint(fields=["zone", "school"], name="school_zone_school_unique")
         ]

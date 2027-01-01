@@ -6,14 +6,14 @@ class SatelliteScene(models.Model):
     """Sentinel-2 L2A 장면(spec 2장, plan.md 8-2 기본 목록 + 추가 컬럼, 6단계 플랜에서 확정)."""
 
     class Status(models.TextChoices):
-        LISTED = "listed", "listed"  # 백필 dry run이 STAC 검색만 하고 아직 다운로드 전(spec 4장)
-        READY = "ready", "ready"
-        EXCLUDED = "excluded", "excluded"  # 유효 화소 20% 미만(spec 2-3)
-        FAILED = "failed", "failed"
+        LISTED = "listed", "내려받기 전"  # 백필 dry run이 STAC 검색만 하고 아직 다운로드 전(spec 4장)
+        READY = "ready", "완료"
+        EXCLUDED = "excluded", "제외"  # 유효 화소 20% 미만(spec 2-3)
+        FAILED = "failed", "실패"
         # 같은 (타일, 촬영일)이 더 높은 processing_baseline으로 재수집돼 대체된 행(버그 수정,
         # 0007). 합성 쿼리(status=ready)에서 자동으로 빠지고, COG 파일은 기간 조건 없이
         # 다음 정리 때 지워진다(행은 유지).
-        SUPERSEDED = "superseded", "superseded"
+        SUPERSEDED = "superseded", "새 장면으로 대체"
 
     # 기본값을 일부러 안 둔다(다지역 지원 6단계, raster_product.region_code와 같은 이유).
     # scene_id는 더 이상 혼자 유일하지 않다 — 같은 MGRS 타일이 두 지역 모두에 걸치면
@@ -32,7 +32,7 @@ class SatelliteScene(models.Model):
     boa_quantification_value = models.IntegerField(null=True, blank=True)
 
     valid_ratio = models.FloatField(null=True, blank=True)
-    status = models.CharField(max_length=10, choices=Status.choices)
+    status = models.CharField("상태", max_length=10, choices=Status.choices)
     cog_path = models.CharField(max_length=255, null=True, blank=True)  # 반사율 5밴드(B02,B03,B04,B08,B11)
     scl_cog_path = models.CharField(max_length=255, null=True, blank=True)  # SCL 단일 밴드
     error = models.TextField(null=True, blank=True)
@@ -43,6 +43,7 @@ class SatelliteScene(models.Model):
 
     class Meta:
         db_table = "satellite_scene"
+        verbose_name = verbose_name_plural = "위성 장면"
         indexes = [
             models.Index(fields=["mgrs_tile", "sensed_at"], name="satellite_tile_sensed_idx")
         ]
@@ -60,24 +61,24 @@ class RasterProduct(models.Model):
     """결과 카탈로그(spec 3-1). 계절 합성·변화 분석이 만드는 모든 결과 COG를 여기 등록한다."""
 
     class ProductType(models.TextChoices):
-        NDVI = "ndvi", "ndvi"
-        NDBI = "ndbi", "ndbi"
-        GREEN_MASK = "green_mask", "green_mask"
-        TRUECOLOR = "truecolor", "truecolor"
-        CHANGE_MASK = "change_mask", "change_mask"
+        NDVI = "ndvi", "식생지수(NDVI)"
+        NDBI = "ndbi", "건물지수(NDBI)"
+        GREEN_MASK = "green_mask", "녹지"
+        TRUECOLOR = "truecolor", "위성사진"
+        CHANGE_MASK = "change_mask", "개발 징후"
 
     class Season(models.TextChoices):
-        SPRING = "spring", "spring"
-        SUMMER = "summer", "summer"
-        FALL = "fall", "fall"
-        WINTER = "winter", "winter"
+        SPRING = "spring", "봄"
+        SUMMER = "summer", "여름"
+        FALL = "fall", "가을"
+        WINTER = "winter", "겨울"
 
     # 기본값을 일부러 안 둔다(다지역 지원 5단계) — 지역 코드 없이 저장하면 안 되므로, 기존
     # 행을 채우는 "30"은 마이그레이션에만 있고(preserve_default=False) 모델에는 없다.
     region_code = models.CharField(max_length=2)
-    product_type = models.CharField(max_length=20, choices=ProductType.choices)
+    product_type = models.CharField("종류", max_length=20, choices=ProductType.choices)
     year = models.IntegerField()
-    season = models.CharField(max_length=10, choices=Season.choices)
+    season = models.CharField("계절", max_length=10, choices=Season.choices)
     period_start = models.DateField()
     period_end = models.DateField()
     compare_period = models.CharField(max_length=5, null=True, blank=True)  # "1y"/"2y"/"3y", change_mask만
@@ -97,6 +98,7 @@ class RasterProduct(models.Model):
 
     class Meta:
         db_table = "raster_product"
+        verbose_name = verbose_name_plural = "위성 결과"
         indexes = [
             models.Index(
                 fields=["region_code", "product_type", "period_start"],
@@ -119,8 +121,8 @@ class ChangeArea(models.Model):
     """
 
     class Kind(models.TextChoices):
-        CLEARED = "cleared", "cleared"  # 헐린 땅
-        FILLED = "filled", "filled"  # 채워진 땅
+        CLEARED = "cleared", "헐린 땅"  # 헐린 땅
+        FILLED = "filled", "채워진 땅"  # 채워진 땅
 
     product = models.ForeignKey(
         RasterProduct, on_delete=models.CASCADE, related_name="change_areas"
@@ -133,13 +135,14 @@ class ChangeArea(models.Model):
     # v1 전용(ΔNDBI). v2는 안 쓰고 null로 둔다 — 지우지 않고 비울 수 있게만 한다.
     delta_ndbi = models.FloatField(null=True, blank=True)
     # v2 전용. v1 행은 null.
-    kind = models.CharField(max_length=10, choices=Kind.choices, null=True, blank=True)
+    kind = models.CharField("종류", max_length=10, choices=Kind.choices, null=True, blank=True)
     delta_brightness = models.FloatField(null=True, blank=True)
     soil_tone_median = models.FloatField(null=True, blank=True)
     geom = gis_models.MultiPolygonField(srid=4326)
 
     class Meta:
         db_table = "change_area"
+        verbose_name = verbose_name_plural = "개발 징후 구역"
         indexes = [models.Index(fields=["kind"], name="change_area_kind_idx")]
 
     def __str__(self):
@@ -160,6 +163,7 @@ class RegionStat(models.Model):
 
     class Meta:
         db_table = "region_stat"
+        verbose_name = verbose_name_plural = "지역 평균 녹지율"
         constraints = [
             models.UniqueConstraint(
                 fields=["region", "product"], name="uq_region_stat_region_product"
@@ -199,6 +203,7 @@ class ChangeActivityBaseline(models.Model):
 
     class Meta:
         db_table = "change_activity_baseline"
+        verbose_name = verbose_name_plural = "개발 징후 분포"
         constraints = [
             models.UniqueConstraint(
                 fields=["region", "radius_m", "product"],

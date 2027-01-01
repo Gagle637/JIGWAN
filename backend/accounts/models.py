@@ -43,5 +43,8 @@ class User(AbstractUser):
 
     objects = UserManager()
 
+    class Meta:
+        verbose_name = verbose_name_plural = "회원"
+
     def __str__(self):
         return self.email

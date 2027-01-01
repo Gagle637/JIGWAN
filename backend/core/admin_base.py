@@ -1,6 +1,8 @@
 from django.contrib import admin
 from django.contrib.gis.db.models import GeometryField
 
+from config.admin_site import model_display_name
+
 GEOMETRY_SUMMARY_SUFFIX = "_summary"
 
 
@@ -22,7 +24,19 @@ def _geometry_summary(field):
     return summary
 
 
-class ViewOnlyAdmin(admin.ModelAdmin):
+def _geometry_names(model) -> list[str]:
+    return [field.name for field in model._meta.fields if isinstance(field, GeometryField)]
+
+
+class ListTitleMixin:
+    """목록 제목을 "리포트 목록"처럼 짧게 쓴다."""
+
+    def changelist_view(self, request, extra_context=None):
+        title = f"{model_display_name(self.model)} 목록"
+        return super().changelist_view(request, {"title": title, **(extra_context or {})})
+
+
+class ViewOnlyAdmin(ListTitleMixin, admin.ModelAdmin):
     """추가와 수정을 막고 보기와 삭제만 둔다."""
 
     def __init__(self, model, admin_site):
@@ -30,6 +44,28 @@ class ViewOnlyAdmin(admin.ModelAdmin):
         for field in model._meta.fields:
             if isinstance(field, GeometryField):
                 setattr(self, field.name + GEOMETRY_SUMMARY_SUFFIX, _geometry_summary(field))
+
+    def get_queryset(self, request):
+        """목록의 연결 칸을 한 번에 읽되, 목록에 안 쓰는 큰 도형은 읽지 않는다."""
+        relations = [
+            field for field in self.model._meta.fields
+            if field.is_relation and field.name in self.list_display
+        ]
+        deferred = _geometry_names(self.model) + [
+            f"{field.name}__{name}"
+            for field in relations
+            for name in _geometry_names(field.related_model)
+        ]
+        queryset = super().get_queryset(request)
+        if relations:
+            queryset = queryset.select_related(*(field.name for field in relations))
+        return queryset.defer(*deferred) if deferred else queryset
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        title = f"{model_display_name(self.model)} 보기"
+        return super().change_view(
+            request, object_id, form_url, {"title": title, **(extra_context or {})}
+        )
 
     def has_add_permission(self, request):
         return False

@@ -1,8 +1,12 @@
+from datetime import timedelta
+
 import pytest
 from django.contrib import admin
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.auth.models import Permission
+from django.db import connection
 from django.test import RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django_celery_beat.models import IntervalSchedule, PeriodicTask
@@ -151,9 +155,10 @@ def test_read_only_models_block_add_change_delete(operator, model):
 def test_geometry_is_shown_as_summary(operator):
     building = _make_building()
 
-    content = operator.get(_url(Building, "change", building.pk)).content.decode()
+    response = operator.get(_url(Building, "change", building.pk))
 
-    assert "Polygon, 점 5개" in content
+    assert response.context["title"] == "건물 보기"
+    assert "Polygon, 점 5개" in response.content.decode()
 
 
 @pytest.mark.parametrize("model", DELETE_ONLY_MODELS, ids=lambda m: m.__name__)
@@ -293,3 +298,137 @@ def test_service_area_without_grid_cannot_be_enabled(operator):
     assert "경계·격자가 아직 없습니다" in response.content.decode()
     area.refresh_from_db()
     assert area.enabled is False
+
+
+def test_site_app_and_model_names_are_korean(operator):
+    content = operator.get(reverse("admin:index")).content.decode()
+
+    for text in ("지관 관리", "리포트", "실행 기록", "예약 작업", "최근 1년 범죄 발생 밀도 구역"):
+        assert text in content
+    for text in ("위험", "안전", "Periodic tasks", "Crime", "Index runs"):
+        assert text not in content
+
+
+@pytest.mark.parametrize("model", list(admin.site._registry), ids=lambda m: m.__name__)
+def test_every_list_has_short_korean_title(operator, model):
+    title = operator.get(_url(model, "changelist")).context["title"]
+
+    assert title.endswith(" 목록")
+    assert not any(char.isascii() and char.isalpha() for char in title)
+
+
+def test_values_are_korean_in_list_filter_and_detail_but_stored_as_is(operator):
+    _, rows = _make_member("minji.kim@example.com", "ADM1")
+    report = rows[Report]
+    Report.objects.filter(pk=report.pk).update(
+        status="failed", report_type="custom", user_prompt="출퇴근하기 좋은가요?" * 10,
+        payload={"error": "형식에 맞지 않아요", "error_detail": "green.ratio 누락"},
+    )
+
+    listing = operator.get(_url(Report, "changelist"))
+    content = listing.content.decode()
+    row = content[content.index("<tbody>"):content.index("</tbody>")]
+    assert ">질문<" in row and ">실패<" in row
+    assert "형식에 맞지 않아요" in row
+    assert "출퇴근하기 좋은가요?" in row and "출퇴근하기 좋은가요?" * 5 not in row
+    sidebar = content[content.index('id="changelist-filter"'):]
+    for label in ("기본", "질문", "만드는 중", "완료", "실패"):
+        assert label in sidebar
+    assert operator.get(_url(Report, "changelist"), {"status__exact": "failed"}).context["cl"].result_count == 1
+
+    detail = operator.get(_url(Report, "change", report.pk)).content.decode()
+    assert "green.ratio 누락" in detail
+    report.refresh_from_db()
+    assert (report.status, report.report_type) == ("failed", "custom")
+
+
+@pytest.mark.parametrize("model", [Report, UserBuilding], ids=lambda m: m.__name__)
+def test_building_column_shows_name_then_address(operator, model):
+    _, rows = _make_member("minji.kim@example.com", "LONGKEY1")
+    building = rows[model].building
+
+    Building.objects.filter(pk=building.pk).update(
+        name="한빛아파트", bjd_name="대전광역시 서구 둔산동", jibun="12-3"
+    )
+    content = operator.get(_url(model, "changelist")).content.decode()
+    assert "한빛아파트" in content and "LONGKEY1" not in content
+
+    Building.objects.filter(pk=building.pk).update(name=None)
+    content = operator.get(_url(model, "changelist")).content.decode()
+    assert "대전광역시 서구 둔산동 12-3" in content and "LONGKEY1" not in content
+
+
+def test_building_search_and_link(operator, settings):
+    settings.FRONTEND_BASE_URL = "https://app.example.com/"
+    building = _make_building(name="한빛아파트", bjd_name="대전광역시 서구 둔산동", jibun="12-3")
+    _make_building("ADM2", name="샛별빌라", bjd_name="대전광역시 중구 대흥동", jibun="45")
+
+    for query in ("한빛", "둔산동 12-3"):
+        results = operator.get(_url(Building, "changelist"), {"q": query}).context["cl"].result_list
+        assert [row.pk for row in results] == [building.pk]
+    detail = operator.get(_url(Building, "change", building.pk)).content.decode()
+    assert f'href="https://app.example.com/?b={building.pk}"' in detail
+
+
+def test_index_run_shows_duration_and_first_error_line(operator):
+    start = timezone.now()
+    IndexRun.objects.create(
+        job="load_schools", region_code="KR", status="failed", started_at=start,
+        finished_at=start + timedelta(minutes=2, seconds=5), error="첫 줄 오류\n둘째 줄",
+    )
+    IndexRun.objects.create(job="safety_sync", region_code="30", status="running", started_at=start)
+
+    content = operator.get(_url(IndexRun, "changelist")).content.decode()
+
+    assert "2분 5초" in content
+    assert "첫 줄 오류" in content and "둘째 줄" not in content
+    assert "실행 중" in content
+
+
+@pytest.mark.parametrize("model", [Report, UserBuilding, FavoriteFolder], ids=lambda m: m.__name__)
+def test_member_lists_query_count_does_not_grow(
+    operator, model, django_assert_max_num_queries
+):
+    _make_member("minji.kim@example.com", "ADM1")
+    with CaptureQueriesContext(connection) as one:
+        operator.get(_url(model, "changelist"))
+    for number in range(2, 6):
+        _make_member(f"member{number}@example.com", f"ADM{number}")
+
+    with django_assert_max_num_queries(len(one)):
+        operator.get(_url(model, "changelist"))
+
+
+@pytest.mark.parametrize("model", [RegionStat, ChangeActivityBaseline], ids=lambda m: m.__name__)
+def test_region_lists_query_count_does_not_grow(operator, model, django_assert_max_num_queries):
+    row = _make_row(model)
+    with CaptureQueriesContext(connection) as one:
+        operator.get(_url(model, "changelist"))
+    for number in range(4):
+        region = Region.objects.create(
+            region_code=f"4{number}", level="sido", name=f"지역{number}", geom=MULTIPOLYGON
+        )
+        row.pk, row.region = None, region
+        row.save(force_insert=True)
+
+    with django_assert_max_num_queries(len(one)):
+        operator.get(_url(model, "changelist"))
+
+
+def test_operator_cannot_delete_own_account(operator, superuser):
+    url = _url(User, "delete", superuser.pk)
+    assert operator.get(url).status_code == 403
+    assert operator.post(url, {"post": "yes"}).status_code == 403
+
+    member, _ = _make_member("minji.kim@example.com", "ADM1")
+    for extra in ({}, {"post": "yes"}):
+        response = operator.post(
+            _url(User, "changelist"),
+            {
+                "action": "delete_selected",
+                ACTION_CHECKBOX_NAME: [superuser.pk, member.pk], **extra,
+            },
+            follow=True,
+        )
+        assert "지금 로그인한 계정은 지울 수 없습니다" in response.content.decode()
+    assert User.objects.filter(pk__in=[superuser.pk, member.pk]).count() == 2

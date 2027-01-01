@@ -1,15 +1,18 @@
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.contrib.admin.actions import delete_selected as default_delete_selected
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.core.exceptions import PermissionDenied
 from django.db.models import CASCADE
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
+from core.admin_base import ListTitleMixin
 from favorites.models import FavoriteFolder, UserBuilding
 
 from .models import User
 from .services import delete_users
 
 
-class UserAdmin(DjangoUserAdmin):
+class UserAdmin(ListTitleMixin, DjangoUserAdmin):
     model = User
     ordering = ("email",)
     list_display = ("email", "is_staff", "is_active", "privacy_consent_at")
@@ -33,6 +36,24 @@ class UserAdmin(DjangoUserAdmin):
         (None, {"fields": ("email", "password1", "password2")}),
     )
     search_fields = ("email",)
+
+    actions = ("delete_selected",)
+
+    def has_delete_permission(self, request, obj=None):
+        if obj is not None and obj.pk == request.user.pk:
+            return False
+        return super().has_delete_permission(request, obj)
+
+    @admin.action(permissions=["delete"], description=default_delete_selected.short_description)
+    def delete_selected(self, request, queryset):
+        if queryset.filter(pk=request.user.pk).exists():
+            self.message_user(
+                request,
+                "지금 로그인한 계정은 지울 수 없습니다. 선택에서 빼고 다시 시도하세요.",
+                messages.ERROR,
+            )
+            return None
+        return default_delete_selected(self, request, queryset)
 
     def get_deleted_objects(self, objs, request):
         # 기본 구현은 delete_users가 먼저 끊는 폴더 연결까지 PROTECT로 보고 확인 화면에서
@@ -74,6 +95,8 @@ class UserAdmin(DjangoUserAdmin):
         delete_users([obj])
 
     def delete_queryset(self, request, queryset):
+        if queryset.filter(pk=request.user.pk).exists():
+            raise PermissionDenied
         delete_users(queryset)
 
 

@@ -5,29 +5,30 @@ class IndexRun(models.Model):
     """모든 배치 잡의 실행 기록(spec 5-2, 8-2)."""
 
     class Status(models.TextChoices):
-        QUEUED = "queued", "queued"
-        RUNNING = "running", "running"
-        SUCCEEDED = "succeeded", "succeeded"
-        FAILED = "failed", "failed"
-        SKIPPED = "skipped", "skipped"
+        QUEUED = "queued", "대기"
+        RUNNING = "running", "실행 중"
+        SUCCEEDED = "succeeded", "성공"
+        FAILED = "failed", "실패"
+        SKIPPED = "skipped", "건너뜀"
 
-    job = models.CharField(max_length=100)
-    region_code = models.CharField(max_length=50)
+    job = models.CharField("작업", max_length=100)
+    region_code = models.CharField("지역", max_length=50)
     status = models.CharField(
-        max_length=20, choices=Status.choices, default=Status.QUEUED
+        "상태", max_length=20, choices=Status.choices, default=Status.QUEUED
     )
-    started_at = models.DateTimeField(null=True, blank=True)
-    finished_at = models.DateTimeField(null=True, blank=True)
-    error = models.TextField(null=True, blank=True)
+    started_at = models.DateTimeField("시작", null=True, blank=True)
+    finished_at = models.DateTimeField("끝", null=True, blank=True)
+    error = models.TextField("오류", null=True, blank=True)
 
     class Meta:
         db_table = "index_run"
+        verbose_name = verbose_name_plural = "실행 기록"
         indexes = [
             models.Index(fields=["job", "region_code"], name="index_run_job_region_code_idx")
         ]
 
     def __str__(self):
-        return f"{self.job}:{self.region_code} [{self.status}]"
+        return f"{self.job}:{self.region_code} [{self.get_status_display()}]"
 
 
 class ServiceArea(models.Model):
@@ -37,8 +38,8 @@ class ServiceArea(models.Model):
     이미 그 격자로 써 둔 위성 COG가 있을 수 있어서다."""
 
     sido_code = models.CharField(max_length=2, primary_key=True)
-    name = models.CharField(max_length=50)
-    enabled = models.BooleanField(default=True)
+    name = models.CharField("이름", max_length=50)
+    enabled = models.BooleanField("켜짐", default=True)
     added_at = models.DateTimeField(auto_now_add=True)
     bbox_minx = models.FloatField(null=True, blank=True)
     bbox_miny = models.FloatField(null=True, blank=True)
@@ -48,6 +49,7 @@ class ServiceArea(models.Model):
 
     class Meta:
         db_table = "service_area"
+        verbose_name = verbose_name_plural = "서비스 지역"
 
     def __str__(self):
         return f"{self.sido_code} {self.name}"

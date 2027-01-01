@@ -36,5 +36,11 @@ class BuildingAdmin(ReadOnlyAdmin):
 @admin.register(Region)
 class RegionAdmin(ReadOnlyAdmin):
     list_display = ("region_code", "level", "name", "parent", "source_date")
+    column_labels = {
+        "region_code": "행정구역 코드",
+        "name": "이름",
+        "parent": "상위 구역",
+        "source_date": "기준일",
+    }
     list_filter = ("level",)
     search_fields = ("region_code", "name")

@@ -107,7 +107,10 @@ class RasterProduct(models.Model):
         ]
 
     def __str__(self):
-        return f"{self.product_type} {self.year} {self.season} ({self.algo_version})"
+        return (
+            f"{self.get_product_type_display()} {self.year}년 {self.get_season_display()} "
+            f"({self.algo_version})"
+        )
 
 
 class ChangeArea(models.Model):

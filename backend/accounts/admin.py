@@ -5,17 +5,22 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import CASCADE
 from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
-from core.admin_base import ListTitleMixin
+from core.admin_base import KoreanListMixin
 from favorites.models import FavoriteFolder, UserBuilding
 
 from .models import User
 from .services import delete_users
 
 
-class UserAdmin(ListTitleMixin, DjangoUserAdmin):
+class UserAdmin(KoreanListMixin, DjangoUserAdmin):
     model = User
     ordering = ("email",)
     list_display = ("email", "is_staff", "is_active", "privacy_consent_at")
+    column_labels = {
+        "email": "이메일",
+        "is_staff": "관리자 화면 사용",
+        "privacy_consent_at": "개인정보 동의한 때",
+    }
     fieldsets = (
         (None, {"fields": ("email", "password")}),
         ("권한", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),

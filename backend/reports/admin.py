@@ -15,7 +15,7 @@ class ReportAdmin(ViewOnlyAdmin):
         "building", "report_type", "question", "status", "failure_reason",
         "model", "prompt_version", "created_at",
     )
-    list_filter = ("report_type", "status")
+    list_filter = ("created_at", "report_type", "status")
 
     def get_queryset(self, request):
         return (

@@ -1,0 +1,79 @@
+{% extends "admin/index.html" %}
+
+{% block content %}
+<div id="jigwan-summary">
+  {% if summary.data_rows %}
+  <h2>데이터 기준일</h2>
+  <table>
+    <thead><tr><th scope="col">데이터</th><th scope="col">기준일</th><th scope="col">마지막 수집</th></tr></thead>
+    <tbody>
+      {% for row in summary.data_rows %}
+      <tr>
+        <td><a href="{{ row.url }}">{{ row.name }}</a></td>
+        <td>{{ row.base_date }}</td>
+        <td>{{ row.collected_at|date:"Y-m-d H:i"|default:"기록 없음" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  {% if summary.show_jobs %}
+  <h2>최근 {{ summary.failed_job_days }}일 안에 실패했거나, 끊긴 것으로 보이는 작업</h2>
+  {% if summary.job_rows %}
+  <table>
+    <thead><tr><th scope="col">작업</th><th scope="col">지역</th><th scope="col">상태</th><th scope="col">때</th><th scope="col">내용</th></tr></thead>
+    <tbody>
+      {% for row in summary.job_rows %}
+      <tr>
+        <td><a href="{{ row.url }}">{{ row.name }}</a></td>
+        <td>{{ row.region_code }}</td>
+        <td>{{ row.state }}</td>
+        <td>{{ row.at|date:"Y-m-d H:i" }}</td>
+        <td>{{ row.detail|default:"-" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if summary.more_jobs %}<p><a href="{{ summary.jobs_url }}">더 있습니다. 실행 기록 모두 보기</a></p>{% endif %}
+  {% else %}
+  <p>없습니다.</p>
+  {% endif %}
+  {% endif %}
+
+  {% if summary.show_schedules %}
+  <h2>켜져 있는 예약 작업</h2>
+  {% if summary.cleanup_enabled %}<p class="errornote">파일을 지우는 예약 작업이 켜져 있습니다.</p>{% endif %}
+  {% if summary.schedule_rows %}
+  <table>
+    <thead><tr><th scope="col">작업</th><th scope="col">주기</th><th scope="col">마지막으로 예약이 돈 때</th></tr></thead>
+    <tbody>
+      {% for row in summary.schedule_rows %}
+      <tr>
+        <td><a href="{{ row.url }}">{{ row.name }}</a>{% if row.deletes_files %} <strong>(파일을 지움)</strong>{% endif %}</td>
+        <td>{{ row.schedule }}</td>
+        <td>{{ row.last_run_at|date:"Y-m-d H:i"|default:"기록 없음" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>없습니다.</p>
+  {% endif %}
+  {% endif %}
+
+  {% if summary.show_reports %}
+  <h2>최근 {{ summary.report_days }}일 리포트</h2>
+  <table>
+    <thead><tr><th scope="col">결과</th><th scope="col">건수</th></tr></thead>
+    <tbody>
+      {% for row in summary.report_rows %}
+      <tr><td><a href="{{ row.url }}">{{ row.name }}</a></td><td>{{ row.count }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+<h2>모든 목록</h2>
+{{ block.super }}
+{% endblock %}

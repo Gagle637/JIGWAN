@@ -18,6 +18,15 @@ class JigwanAdminSite(admin.AdminSite):
     site_title = "지관 관리"
     site_header = "지관 관리"
     index_title = "관리 항목"
+    index_template = "core/admin_index.html"
+
+    def index(self, request, extra_context=None):
+        from core.admin_summary import build_summary  # 모델이 준비된 뒤에 불러야 한다
+
+        def can_view(model):
+            return self.get_model_admin(model).has_view_permission(request)
+
+        return super().index(request, {"summary": build_summary(can_view), **(extra_context or {})})
 
     def get_app_list(self, request, app_label=None):
         app_list = super().get_app_list(request, app_label)

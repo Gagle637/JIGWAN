@@ -1,9 +1,13 @@
 from django.contrib import admin
+from django.contrib.admin.utils import lookup_field
 from django.contrib.gis.db.models import GeometryField
+from django.core.exceptions import FieldDoesNotExist
+from django.db.models import BooleanField
 
 from config.admin_site import model_display_name
 
 GEOMETRY_SUMMARY_SUFFIX = "_summary"
+COLUMN_SUFFIX = "_column"
 
 
 def describe_geometry(geom) -> str:
@@ -24,19 +28,69 @@ def _geometry_summary(field):
     return summary
 
 
+def _labeled_filter(label):
+    def create(*args, **kwargs):
+        list_filter = admin.FieldListFilter.create(*args, **kwargs)
+        list_filter.title = label
+        return list_filter
+
+    return create
+
+
 def _geometry_names(model) -> list[str]:
     return [field.name for field in model._meta.fields if isinstance(field, GeometryField)]
 
 
-class ListTitleMixin:
-    """목록 제목을 "리포트 목록"처럼 짧게 쓴다."""
+class KoreanListMixin:
+    """목록 제목을 "리포트 목록"처럼 짧게 쓰고, 목록에 보이는 칸 이름을 한국어로 바꾼다.
+
+    칸 이름을 모델의 verbose_name에 넣으면 마이그레이션이 생기므로 column_labels에 적는다.
+    """
+
+    column_labels = {}
+
+    def __init__(self, model, admin_site):
+        super().__init__(model, admin_site)
+        for name, label in self.column_labels.items():
+            if name in self.list_display:
+                setattr(self, name + COLUMN_SUFFIX, self._labeled_column(name, label))
+
+    def _labeled_column(self, name, label):
+        try:
+            field = self.model._meta.get_field(name)
+        except FieldDoesNotExist:
+            field = None
+        source = getattr(self, name, None) or getattr(self.model, name, None)
+        ordering = name if field else getattr(source, "admin_order_field", None)
+
+        @admin.display(
+            description=label, ordering=ordering, boolean=isinstance(field, BooleanField) or None
+        )
+        def column(obj):
+            value = lookup_field(name, obj, self)[2]
+            return dict(field.flatchoices).get(value, value) if field else value
+
+        return column
+
+    def get_list_display(self, request):
+        return [
+            name + COLUMN_SUFFIX if name in self.column_labels else name
+            for name in super().get_list_display(request)
+        ]
+
+    def get_list_filter(self, request):
+        return [
+            (name, _labeled_filter(self.column_labels[name]))
+            if isinstance(name, str) and name in self.column_labels else name
+            for name in super().get_list_filter(request)
+        ]
 
     def changelist_view(self, request, extra_context=None):
         title = f"{model_display_name(self.model)} 목록"
         return super().changelist_view(request, {"title": title, **(extra_context or {})})
 
 
-class ViewOnlyAdmin(ListTitleMixin, admin.ModelAdmin):
+class ViewOnlyAdmin(KoreanListMixin, admin.ModelAdmin):
     """추가와 수정을 막고 보기와 삭제만 둔다."""
 
     def __init__(self, model, admin_site):

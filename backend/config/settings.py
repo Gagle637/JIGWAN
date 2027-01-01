@@ -123,7 +123,9 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": REDIS_CACHE_URL,
-    }
+    },
+    # 프로세스 안 메모리. Redis가 꺼져도 열려야 하는 관리자 첫 화면이 쓴다.
+    "local": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"},
 }
 
 # --- DRF ---

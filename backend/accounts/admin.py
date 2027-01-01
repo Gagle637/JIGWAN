@@ -1,7 +1,12 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
+from django.db.models import CASCADE
+from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+
+from favorites.models import FavoriteFolder, UserBuilding
 
 from .models import User
+from .services import delete_users
 
 
 class UserAdmin(DjangoUserAdmin):
@@ -29,5 +34,49 @@ class UserAdmin(DjangoUserAdmin):
     )
     search_fields = ("email",)
 
+    def get_deleted_objects(self, objs, request):
+        # 기본 구현은 delete_users가 먼저 끊는 폴더 연결까지 PROTECT로 보고 확인 화면에서
+        # 삭제를 막는다. 함께 지워질 데이터를 직접 세고, 다른 회원이 걸린 연결만 막는다.
+        users = list(objs)
+        to_delete = [f"{User._meta.verbose_name}: {user}" for user in users]
+        model_count = {User._meta.verbose_name_plural: len(users)}
+        perms_needed = set()
+        if not self.has_delete_permission(request):
+            perms_needed.add(User._meta.verbose_name)
+
+        for relation in User._meta.related_objects:
+            if getattr(relation, "on_delete", None) is not CASCADE:
+                continue
+            related_model = relation.related_model
+            count = related_model._base_manager.filter(
+                **{f"{relation.field.name}__in": users}
+            ).count()
+            if not count:
+                continue
+            opts = related_model._meta
+            to_delete.append(f"{opts.verbose_name}: {count}건")
+            model_count[opts.verbose_name_plural] = count
+            if self.admin_site.is_registered(related_model):
+                related_admin = self.admin_site.get_model_admin(related_model)
+                if not related_admin.has_delete_permission(request):
+                    perms_needed.add(opts.verbose_name)
+
+        protected = [
+            f"{model._meta.verbose_name}: {obj}"
+            for model, owner_lookup in ((UserBuilding, "folder"), (FavoriteFolder, "parent"))
+            for obj in model.objects.filter(
+                **{f"{owner_lookup}__user__in": users}
+            ).exclude(user__in=users)
+        ]
+        return to_delete, model_count, perms_needed, protected
+
+    def delete_model(self, request, obj):
+        delete_users([obj])
+
+    def delete_queryset(self, request, queryset):
+        delete_users(queryset)
+
 
 admin.site.register(User, UserAdmin)
+
+admin.site.unregister([BlacklistedToken, OutstandingToken])

@@ -2,7 +2,6 @@ from django.contrib.auth.password_validation import validate_password
 from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import validate_email
-from django.db import transaction
 from django.utils import timezone
 from django.utils.encoding import force_str
 from django.utils.http import urlsafe_base64_decode
@@ -18,9 +17,8 @@ from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, Ou
 from rest_framework_simplejwt.utils import datetime_from_epoch
 from rest_framework_simplejwt.views import TokenBlacklistView, TokenObtainPairView, TokenRefreshView
 
-from favorites.models import FavoriteFolder, UserBuilding
-
 from .models import User
+from .services import delete_users
 from .tasks import send_password_reset_email
 from .throttling import PasswordResetEmailThrottle
 
@@ -139,10 +137,7 @@ class MeView(APIView):
     """GET /api/auth/me — 로그인한 내 정보. DELETE /api/auth/me — 본인 탈퇴(spec 9-1: 탈퇴
     시 표시·폴더를 함께 삭제).
 
-    UserBuilding.folder·FavoriteFolder.parent가 PROTECT라 user.delete()의 기본 CASCADE에
-    맡기면 Django의 삭제 수집기가 "이 폴더를 참조하는 UserBuilding/하위 폴더가 같은
-    트랜잭션에서 같이 지워진다"는 걸 못 보고 ProtectedError(500)를 낸다(감사 중 실제
-    Postgres로 재현됨). PROTECT로 막히는 참조를 먼저 직접 끊고 지운다.
+    관리자 화면의 회원 삭제와 같은 accounts.services.delete_users를 쓴다.
     """
 
     permission_classes = [IsAuthenticated]
@@ -151,12 +146,7 @@ class MeView(APIView):
         return Response({"id": request.user.id, "email": request.user.email})
 
     def delete(self, request):
-        user = request.user
-        with transaction.atomic():
-            UserBuilding.objects.filter(user=user).delete()
-            FavoriteFolder.objects.filter(user=user).update(parent=None)
-            FavoriteFolder.objects.filter(user=user).delete()
-            user.delete()
+        delete_users([request.user])
         return Response(status=204)
 
 

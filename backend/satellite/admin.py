@@ -1,10 +1,12 @@
 from django.contrib import admin
 
-from .models import ChangeArea, RasterProduct, RegionStat, SatelliteScene
+from core.admin_base import ReadOnlyAdmin
+
+from .models import ChangeActivityBaseline, ChangeArea, RasterProduct, RegionStat, SatelliteScene
 
 
 @admin.register(SatelliteScene)
-class SatelliteSceneAdmin(admin.ModelAdmin):
+class SatelliteSceneAdmin(ReadOnlyAdmin):
     list_display = (
         "scene_id", "mgrs_tile", "sensed_at", "cloud_pct", "processing_baseline",
         "valid_ratio", "status",
@@ -14,7 +16,7 @@ class SatelliteSceneAdmin(admin.ModelAdmin):
 
 
 @admin.register(RasterProduct)
-class RasterProductAdmin(admin.ModelAdmin):
+class RasterProductAdmin(ReadOnlyAdmin):
     list_display = (
         "id", "product_type", "year", "season", "compare_period",
         "algo_version", "valid_ratio", "is_published",
@@ -23,11 +25,18 @@ class RasterProductAdmin(admin.ModelAdmin):
 
 
 @admin.register(ChangeArea)
-class ChangeAreaAdmin(admin.ModelAdmin):
+class ChangeAreaAdmin(ReadOnlyAdmin):
     list_display = ("id", "product", "period", "area_m2", "delta_ndbi", "delta_ndvi")
     list_filter = ("period",)
 
 
 @admin.register(RegionStat)
-class RegionStatAdmin(admin.ModelAdmin):
+class RegionStatAdmin(ReadOnlyAdmin):
     list_display = ("id", "region", "product", "green_ratio")
+
+
+@admin.register(ChangeActivityBaseline)
+class ChangeActivityBaselineAdmin(ReadOnlyAdmin):
+    list_display = (
+        "id", "region", "radius_m", "product", "sample_count", "pct_zero", "computed_at",
+    )

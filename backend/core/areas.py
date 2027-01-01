@@ -58,18 +58,25 @@ def enabled_sido_codes() -> list[str]:
     )
 
 
+def is_area_ready(area: ServiceArea) -> bool:
+    """경계(region level=sido)와 격자가 모두 준비됐는지."""
+    from buildings.models import Region
+
+    return (
+        area.grid is not None
+        and Region.objects.filter(level="sido", region_code=area.sido_code).exists()
+    )
+
+
 def enabled_and_ready_sido_codes() -> list[str]:
     """활성화됐고(enabled=True) 경계·격자까지 준비된(region level=sido 존재 + grid 있음)
     지역만 돌려준다(다지역 지원 10단계 중간 점검) — Beat 정기 배치 디스패처가 이 목록을
     돈다. 사람이 안 보는 백그라운드 배치라, 준비 안 된 지역(예: service_area는
     enabled=True로 시딩됐지만 load_regions/areas sync를 아직 안 돌린 경우)을 조용히
     건너뛰지 않으면 매번 예외로 태스크가 깨진다 — 경고만 남기고 건너뛴다."""
-    from buildings.models import Region
-
     ready = []
     for area in ServiceArea.objects.filter(enabled=True).order_by("sido_code"):
-        has_sido_region = Region.objects.filter(level="sido", region_code=area.sido_code).exists()
-        if area.grid is not None and has_sido_region:
+        if is_area_ready(area):
             ready.append(area.sido_code)
         else:
             logger.warning(
